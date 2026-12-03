@@ -158,13 +158,13 @@
         <div class="text-[11px] text-slate-400 mt-1">Dentro de ventana normal</div>
       </div>
 
-      <div onclick="setQuickStatus('SIN_MEDICION')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-sky-500/60 transition border-l-4 border-l-sky-500">
-        <div class="flex items-center justify-between text-sky-400 text-xs font-semibold">
-          <span>PEND. / SIN EJEC.</span>
-          <i class="fa-solid fa-ban"></i>
+      <div onclick="setQuickStatus('FUERA_DE_LINEA')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-slate-500/60 transition border-l-4 border-l-slate-500">
+        <div class="flex items-center justify-between text-slate-400 text-xs font-semibold">
+          <span>STAND BY / F/S</span>
+          <i class="fa-solid fa-power-off"></i>
         </div>
-        <div id="kpiSinMed" class="text-2xl font-extrabold text-sky-400 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Detenidos o sin fecha 2026</div>
+        <div id="kpiFueraLinea" class="text-2xl font-extrabold text-slate-400 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Fuera de línea (plomo)</div>
       </div>
     </section>
 
@@ -215,6 +215,7 @@
             <option value="VENCIDO">🔴 Vencidos (&lt; 0 días)</option>
             <option value="SEGUIMIENTO">🟣 En Seguimiento (Ciclo ≠ 30D)</option>
             <option value="ALDIA">🟢 Al día (&gt; 7 días)</option>
+            <option value="FUERA_DE_LINEA">⚪ Stand By / F/S (Plomo)</option>
             <option value="SIN_MEDICION">🔵 Sin ejecución registrada</option>
           </select>
         </div>
@@ -350,10 +351,14 @@
             <label class="block text-xs font-semibold text-slate-300 mb-1">Última Fecha Ejecución</label>
             <input type="date" id="editLastDate" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mono focus:outline-none focus:border-amber-500" />
           </div>
-          <div class="flex items-end pb-1">
+          <div class="flex flex-col justify-end gap-2 pb-1">
             <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
               <input type="checkbox" id="editCritico" class="rounded bg-slate-900 border-slate-700 text-amber-500 focus:ring-amber-500" />
-              <span>Marcar como Equipo Crítico 🔥</span>
+              <span>Equipo Crítico 🔥</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-400">
+              <input type="checkbox" id="editStandBy" class="rounded bg-slate-900 border-slate-700 text-slate-500 focus:ring-slate-500" />
+              <span>Stand By / Fuera de Línea (Plomo)</span>
             </label>
           </div>
         </div>
@@ -562,6 +567,23 @@ function resetToBaseHistory() {
   saveConfig();
 }
 
+function isStoppageReason(text) {
+  const s = String(text || '').toLowerCase();
+  return (
+    s.includes('f/s') ||
+    s.includes('fuera de servicio') ||
+    s.includes('fuera de linea') ||
+    s.includes('fuera de línea') ||
+    s.includes('detenido') ||
+    s.includes('detenida') ||
+    s.includes('reserva') ||
+    s.includes('stand by') ||
+    s.includes('standby') ||
+    s.includes('desarmado') ||
+    s.includes('desenergizado')
+  );
+}
+
 function getConsolidatedEquipments() {
   const refStr = document.getElementById('refDateInput').value || '2026-12-03';
   const refDate = new Date(refStr + 'T00:00:00');
@@ -569,8 +591,9 @@ function getConsolidatedEquipments() {
 
   for (const r of records) {
     if (!r) continue;
-    const eq = (r.e || '').trim();
-    if (!eq) continue;
+    const eq = (r.e || '').trim().toUpperCase();
+    // Descartar estrictamente todo equipo que no comience con MH
+    if (!eq.startsWith('MH')) continue;
 
     if (!map.has(eq)) {
       map.set(eq, {
@@ -582,6 +605,8 @@ function getConsolidatedEquipments() {
         lastEjecSem: '',
         lastProgDate: '',
         lastMotivo: '',
+        latestRecordDate: '',
+        autoStandBy: false,
         totalMediciones: 0,
         totalPendientes: 0
       });
@@ -590,6 +615,16 @@ function getConsolidatedEquipments() {
     const item = map.get(eq);
     if (r.a && r.a !== 'S/A') item.area = r.a;
     if (r.c === 1) item.critico = true;
+
+    const recDate = r.fe || r.fp || '';
+    if (recDate >= item.latestRecordDate) {
+      item.latestRecordDate = recDate;
+      if (r.r === 1 && r.fe) {
+        item.autoStandBy = false;
+      } else if (r.r === 0 && isStoppageReason(r.m)) {
+        item.autoStandBy = true;
+      }
+    }
 
     if (r.r === 1 && r.fe) {
       item.totalMediciones++;
@@ -614,7 +649,8 @@ function getConsolidatedEquipments() {
     const cycleDays = cfg.cycleDays ? Number(cfg.cycleDays) : 30;
     const effectiveLastDate = cfg.overrideLastDate || item.lastEjecDate;
     const isCritico = cfg.critico !== undefined ? cfg.critico : item.critico;
-    const isSeguimiento = cycleDays !== 30;
+    const isStandBy = cfg.standby !== undefined ? Boolean(cfg.standby) : item.autoStandBy;
+    const isSeguimiento = !isStandBy && cycleDays !== 30;
 
     let diasTranscurridos = null;
     let diasRestantes = null;
@@ -629,7 +665,11 @@ function getConsolidatedEquipments() {
       const nextDt = new Date(lastDt);
       nextDt.setDate(nextDt.getDate() + cycleDays);
       nextDateStr = nextDt.toISOString().slice(0, 10);
+    }
 
+    if (isStandBy) {
+      status = 'FUERA_DE_LINEA';
+    } else if (effectiveLastDate) {
       if (diasRestantes < 0) {
         status = 'VENCIDO';
       } else if (diasRestantes <= 7) {
@@ -642,6 +682,7 @@ function getConsolidatedEquipments() {
     result.push({
       ...item,
       critico: isCritico,
+      isStandBy,
       cycleDays,
       isSeguimiento,
       effectiveLastDate,
@@ -658,22 +699,23 @@ function getConsolidatedEquipments() {
 
 function renderAll() {
   const allEquipments = getConsolidatedEquipments();
+  const mhRecordsCount = records.filter(r => r && (r.e || '').trim().toUpperCase().startsWith('MH')).length;
 
   const total = allEquipments.length;
   const vencidos = allEquipments.filter(x => x.status === 'VENCIDO').length;
   const proximos = allEquipments.filter(x => x.status === 'PROXIMO').length;
   const seguimiento = allEquipments.filter(x => x.isSeguimiento).length;
   const alDia = allEquipments.filter(x => x.status === 'ALDIA').length;
-  const sinMed = allEquipments.filter(x => x.status === 'SIN_MEDICION').length;
+  const fueraLinea = allEquipments.filter(x => x.status === 'FUERA_DE_LINEA').length;
 
   document.getElementById('kpiTotal').textContent = total;
-  document.getElementById('kpiRecordsSub').textContent = `${records.length.toLocaleString('es-CL')} registros en nube`;
+  document.getElementById('kpiRecordsSub').textContent = `${mhRecordsCount.toLocaleString('es-CL')} registros MH en nube`;
   document.getElementById('kpiVencidos').textContent = vencidos;
   document.getElementById('kpiProximos').textContent = proximos;
   document.getElementById('kpiSeguimiento').textContent = seguimiento;
   document.getElementById('kpiAlDia').textContent = alDia;
-  document.getElementById('kpiSinMed').textContent = sinMed;
-  document.getElementById('histCountBadge').textContent = records.length;
+  document.getElementById('kpiFueraLinea').textContent = fueraLinea;
+  document.getElementById('histCountBadge').textContent = mhRecordsCount;
 
   renderConsolidadoTable(allEquipments);
   if (currentTab === 'historial') renderHistorial();
@@ -704,6 +746,8 @@ function renderConsolidadoTable(allEquipments) {
 
   filtered.sort((a, b) => {
     if (sortVal === 'URGENCIA') {
+      // Enviar Stand By / Plomo al final para no ensuciar las urgencias activas
+      if (a.isStandBy !== b.isStandBy) return a.isStandBy ? 1 : -1;
       const scoreA = a.diasRestantes === null ? 9999 : a.diasRestantes;
       const scoreB = b.diasRestantes === null ? 9999 : b.diasRestantes;
       return scoreA - scoreB;
@@ -725,7 +769,11 @@ function renderConsolidadoTable(allEquipments) {
     let rowTint = 'hover:bg-slate-800/40';
     let restBadge = '<span class="text-slate-500">—</span>';
 
-    if (item.status === 'VENCIDO') {
+    if (item.status === 'FUERA_DE_LINEA') {
+      badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-700/60 text-slate-300 border border-slate-600"><i class="fa-solid fa-power-off text-[10px]"></i> Stand By / F/S</span>`;
+      rowTint = 'bg-slate-900/80 text-slate-400 opacity-75 hover:opacity-100';
+      restBadge = `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-semibold mono text-[11px]">En pausa</span>`;
+    } else if (item.status === 'VENCIDO') {
       badge = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30"><i class="fa-solid fa-circle-exclamation"></i> Vencido</span>`;
       rowTint = 'bg-rose-950/10 hover:bg-rose-950/20';
       restBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold mono">${item.diasRestantes} d</span>`;
@@ -741,7 +789,7 @@ function renderConsolidadoTable(allEquipments) {
     }
 
     const critIcon = item.critico
-      ? `<span title="Equipo Crítico" class="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/40">CRÍTICO</span>`
+      ? `<span title="Equipo Crítico" class="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-bold ${item.isStandBy ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'bg-orange-500/20 text-orange-400 border border-orange-500/40'}">CRÍTICO</span>`
       : '';
 
     const segTag = item.isSeguimiento
@@ -749,46 +797,55 @@ function renderConsolidadoTable(allEquipments) {
       : '';
 
     const noteText = item.note
-      ? `<span class="text-purple-300 font-medium"><i class="fa-solid fa-pin mr-1 text-[10px]"></i>${escapeHtml(item.note)}</span>`
+      ? `<span class="${item.isStandBy ? 'text-slate-400' : 'text-purple-300'} font-medium"><i class="fa-solid fa-pin mr-1 text-[10px]"></i>${escapeHtml(item.note)}</span>`
       : (item.lastMotivo ? `<span class="text-slate-400 italic">${escapeHtml(item.lastMotivo)}</span>` : '<span class="text-slate-600">—</span>');
+
+    const standByBtn = item.isStandBy
+      ? `<button onclick="toggleStandBy('${escapeHtml(item.equipo)}', false)" title="Reactivar equipo (volver a en servicio)" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-500/40 text-[11px] font-semibold">
+           <i class="fa-solid fa-play"></i>
+         </button>`
+      : `<button onclick="toggleStandBy('${escapeHtml(item.equipo)}', true)" title="Dejar en Stand By / Fuera de Línea (Plomo)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 text-[11px]">
+           <i class="fa-solid fa-power-off"></i>
+         </button>`;
 
     return `
       <tr class="${rowTint} transition">
         <td class="py-2.5 px-3.5 whitespace-nowrap">${badge}</td>
-        <td class="py-2.5 px-3 font-semibold text-slate-300 mono">${escapeHtml(item.area)}</td>
+        <td class="py-2.5 px-3 font-semibold ${item.isStandBy ? 'text-slate-500' : 'text-slate-300'} mono">${escapeHtml(item.area)}</td>
         <td class="py-2.5 px-3 whitespace-nowrap">
-          <button onclick="openEqDetail('${escapeHtml(item.equipo)}')" class="font-bold text-white hover:text-amber-400 mono underline decoration-slate-700 underline-offset-2">
+          <button onclick="openEqDetail('${escapeHtml(item.equipo)}')" class="font-bold ${item.isStandBy ? 'text-slate-400' : 'text-white hover:text-amber-400'} mono underline decoration-slate-700 underline-offset-2">
             ${escapeHtml(item.equipo)}
           </button>
           ${critIcon}
         </td>
-        <td class="py-2.5 px-3 max-w-[240px] truncate text-slate-300" title="${escapeHtml(item.lastEjecAct)}">
+        <td class="py-2.5 px-3 max-w-[240px] truncate ${item.isStandBy ? 'text-slate-500' : 'text-slate-300'}" title="${escapeHtml(item.lastEjecAct)}">
           ${escapeHtml(item.lastEjecAct || '—')}
         </td>
-        <td class="py-2.5 px-3 whitespace-nowrap mono text-slate-200">
+        <td class="py-2.5 px-3 whitespace-nowrap mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-200'}">
           ${item.effectiveLastDate || '<span class="text-slate-500">Sin registro</span>'}
           ${item.lastEjecSem ? `<span class="text-[10px] text-slate-500 ml-1">(S${item.lastEjecSem})</span>` : ''}
         </td>
-        <td class="py-2.5 px-3 text-center mono text-slate-300">
+        <td class="py-2.5 px-3 text-center mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-300'}">
           ${item.diasTranscurridos !== null ? `${item.diasTranscurridos} d` : '—'}
         </td>
         <td class="py-2.5 px-3 text-center">
           <div class="inline-flex flex-col items-center">
-            <input type="number" min="1" max="365" value="${item.cycleDays}"
+            <input type="number" min="1" max="365" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''}
               onchange="quickUpdateCycle('${escapeHtml(item.equipo)}', this.value)"
-              class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded border ${item.isSeguimiento ? 'bg-purple-950/60 border-purple-500 text-purple-300' : 'bg-slate-900 border-slate-700 text-white'} focus:outline-none focus:border-amber-500"
+              class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded border ${item.isStandBy ? 'bg-slate-900/50 border-slate-800 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-950/60 border-purple-500 text-purple-300' : 'bg-slate-900 border-slate-700 text-white')} focus:outline-none focus:border-amber-500"
               title="Modificar días de ciclo para este equipo" />
             ${segTag}
           </div>
         </td>
         <td class="py-2.5 px-3 text-center whitespace-nowrap">${restBadge}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap mono text-slate-300">${item.nextDateStr}</td>
+        <td class="py-2.5 px-3 whitespace-nowrap mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-300'}">${item.isStandBy ? '—' : item.nextDateStr}</td>
         <td class="py-2.5 px-3 max-w-[230px] truncate" title="${escapeHtml(item.note || item.lastMotivo)}">${noteText}</td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-          <button onclick="markMeasuredToday('${escapeHtml(item.equipo)}', '${escapeHtml(item.area)}')" title="Marcar medido hoy (reinicia ciclo)" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
+          ${standByBtn}
+          <button onclick="markMeasuredToday('${escapeHtml(item.equipo)}', '${escapeHtml(item.area)}')" title="Marcar medido hoy (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold">
             <i class="fa-solid fa-check"></i>
           </button>
-          <button onclick="openEditModal('${escapeHtml(item.equipo)}')" title="Configurar seguimiento y nota" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">
+          <button onclick="openEditModal('${escapeHtml(item.equipo)}')" title="Configurar seguimiento, estado y nota" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]">
             <i class="fa-solid fa-pen"></i>
           </button>
         </td>
@@ -805,6 +862,8 @@ function renderHistorial() {
 
   const filtered = records.filter(r => {
     if (!r) return false;
+    const eq = (r.e || '').trim().toUpperCase();
+    if (!eq.startsWith('MH')) return false;
     if (areaVal !== 'ALL' && r.a !== areaVal) return false;
     if (semVal !== 'ALL' && r.s !== semVal) return false;
     if (realVal === 'TRUE' && r.r !== 1) return false;
@@ -854,8 +913,8 @@ function handleExcelUpload(event) {
       if (workbook.SheetNames.includes('Equipos Criticos')) {
         const critRows = XLSX.utils.sheet_to_json(workbook.Sheets['Equipos Criticos'], { header: 1 });
         critRows.forEach(r => {
-          const val = String(r[0] || '').trim();
-          if (val && val !== 'Equipos') critSet.add(val);
+          const val = String(r[0] || '').trim().toUpperCase();
+          if (val && val.startsWith('MH')) critSet.add(val);
         });
       }
 
@@ -865,7 +924,9 @@ function handleExcelUpload(event) {
       const existingMap = new Map();
       records.forEach(r => {
         if (!r) return;
-        const key = `${r.s}_${r.e}_${r.om}_${r.ac}`;
+        const eq = (r.e || '').trim().toUpperCase();
+        if (!eq.startsWith('MH')) return;
+        const key = `${r.s}_${eq}_${r.om}_${r.ac}`;
         existingMap.set(key, r);
       });
 
@@ -893,8 +954,9 @@ function handleExcelUpload(event) {
 
         for (let i = headerIdx + 1; i < rows.length; i++) {
           const row = rows[i];
-          const eq = String(row[colIdx['Equipo']] || '').trim();
-          if (!eq || eq === '0' || eq === 'Equipo') continue;
+          const eq = String(row[colIdx['Equipo']] || '').trim().toUpperCase();
+          // Descartar estrictamente todo lo que no comience con MH
+          if (!eq || !eq.startsWith('MH')) continue;
 
           const om = String(row[colIdx['OM']] || '').trim();
           const act = String(row[colIdx['Actividad']] || '').trim();
@@ -937,7 +999,7 @@ function handleExcelUpload(event) {
       const banner = document.getElementById('uploadBanner');
       const bannerText = document.getElementById('uploadBannerText');
       banner.classList.remove('hidden');
-      bannerText.textContent = `Excel "${file.name}" sincronizado en Firebase (${addedOrUpdated} filas).`;
+      bannerText.textContent = `Excel "${file.name}" sincronizado en Firebase (${addedOrUpdated} registros MH).`;
       setTimeout(() => banner.classList.add('hidden'), 8000);
     } catch (err) {
       alert('Error al leer el archivo Excel: ' + err.message);
@@ -967,6 +1029,17 @@ function formatExcelDate(val) {
   return '';
 }
 
+function toggleStandBy(equipo, setStandBy) {
+  if (!eqConfig[equipo]) eqConfig[equipo] = {};
+  eqConfig[equipo].standby = setStandBy;
+  if (setStandBy && !eqConfig[equipo].note) {
+    eqConfig[equipo].note = 'Stand By / Fuera de línea';
+  } else if (!setStandBy && eqConfig[equipo].note === 'Stand By / Fuera de línea') {
+    eqConfig[equipo].note = '';
+  }
+  saveConfig();
+}
+
 function quickUpdateCycle(equipo, newDaysVal) {
   const days = Math.max(1, Math.min(365, parseInt(newDaysVal, 10) || 30));
   if (!eqConfig[equipo]) eqConfig[equipo] = {};
@@ -976,7 +1049,7 @@ function quickUpdateCycle(equipo, newDaysVal) {
 
 function markMeasuredToday(equipo, area) {
   const refStr = document.getElementById('refDateInput').value || '2026-12-03';
-  if (!confirm(`¿Registrar medición ejecutada hoy (${refStr}) para ${equipo} y reiniciar su ciclo?`)) return;
+  if (!confirm(`¿Registrar medición ejecutada hoy (${refStr}) para ${equipo}, reactivarlo si estaba en Stand By y reiniciar su ciclo?`)) return;
 
   records.push({
     s: '49+',
@@ -993,11 +1066,12 @@ function markMeasuredToday(equipo, area) {
     c: (eqConfig[equipo] && eqConfig[equipo].critico) ? 1 : 0
   });
 
-  if (eqConfig[equipo] && eqConfig[equipo].overrideLastDate) {
+  if (!eqConfig[equipo]) eqConfig[equipo] = {};
+  eqConfig[equipo].standby = false;
+  if (eqConfig[equipo].overrideLastDate) {
     delete eqConfig[equipo].overrideLastDate;
-    saveConfig();
   }
-
+  saveConfig();
   saveRecords();
 }
 
@@ -1011,6 +1085,7 @@ function openEditModal(equipo) {
   document.getElementById('editCycleDays').value = item.cycleDays;
   document.getElementById('editLastDate').value = item.effectiveLastDate || '';
   document.getElementById('editCritico').checked = item.critico;
+  document.getElementById('editStandBy').checked = item.isStandBy;
   document.getElementById('editNote').value = item.note || '';
 
   document.getElementById('editModal').classList.remove('hidden');
@@ -1025,12 +1100,14 @@ function saveEquipmentConfig() {
   const days = Math.max(1, Math.min(365, parseInt(document.getElementById('editCycleDays').value, 10) || 30));
   const lastDt = document.getElementById('editLastDate').value;
   const critico = document.getElementById('editCritico').checked;
+  const standby = document.getElementById('editStandBy').checked;
   const note = document.getElementById('editNote').value.trim();
 
   eqConfig[editingEquipo] = {
     cycleDays: days,
     overrideLastDate: lastDt,
     critico: critico,
+    standby: standby,
     note: note
   };
 
@@ -1053,8 +1130,12 @@ function saveNewMeasurement() {
   const sem = document.getElementById('nmSemana').value.trim() || '50';
   const act = document.getElementById('nmActividad').value.trim() || 'MONCON VIB Y TERMG';
 
-  if (!eq || !fecha) {
-    alert('Debes ingresar el código de equipo y la fecha de ejecución.');
+  if (!eq || !eq.startsWith('MH')) {
+    alert('El código de equipo debe comenzar estrictamente con "MH" (ej. MH2702).');
+    return;
+  }
+  if (!fecha) {
+    alert('Debes ingresar la fecha de ejecución.');
     return;
   }
 
@@ -1073,6 +1154,9 @@ function saveNewMeasurement() {
     c: 0
   });
 
+  if (!eqConfig[eq]) eqConfig[eq] = {};
+  eqConfig[eq].standby = false;
+  saveConfig();
   saveRecords();
   closeModal('newMedModal');
 }
@@ -1083,12 +1167,12 @@ function openBatchCycleModal() {
 
 function applyBatchCycles() {
   const raw = document.getElementById('batchEquipos').value.toUpperCase();
-  const codes = raw.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  const codes = raw.split(/[\s,;]+/).map(s => s.trim()).filter(s => s && s.startsWith('MH'));
   const days = Math.max(1, Math.min(365, parseInt(document.getElementById('batchDays').value, 10) || 14));
   const note = document.getElementById('batchNote').value.trim();
 
   if (codes.length === 0) {
-    alert('Ingresa al menos un código de equipo.');
+    alert('Ingresa al menos un código de equipo válido que comience con MH.');
     return;
   }
 
@@ -1138,6 +1222,7 @@ function openWhatsappModal() {
   const proximos = all.filter(x => x.status === 'PROXIMO').sort((a, b) => a.diasRestantes - b.diasRestantes);
   const seguimientos = all.filter(x => x.isSeguimiento).sort((a, b) => (a.diasRestantes ?? 999) - (b.diasRestantes ?? 999));
   const vencidosRec = all.filter(x => x.status === 'VENCIDO' && x.diasRestantes >= -15).sort((a, b) => b.diasRestantes - a.diasRestantes);
+  const standByList = all.filter(x => x.isStandBy);
 
   let msg = `*CONTROL DE CICLOS MONCON - MINA LOS COLORADOS*\n`;
   msg += `📅 Fecha corte: ${refStr}\n\n`;
@@ -1160,6 +1245,10 @@ function openWhatsappModal() {
   vencidosRec.slice(0, 20).forEach(e => {
     msg += `• *${e.equipo}* (${e.area})${e.critico ? ' 🔥' : ''} | Últ: ${e.effectiveLastDate} | Atraso: *${Math.abs(e.diasRestantes)}d*\n`;
   });
+
+  if (standByList.length > 0) {
+    msg += `\n⚪ *EN STAND BY / FUERA DE LÍNEA: ${standByList.length}* (${standByList.map(x => x.equipo).join(', ')})\n`;
+  }
 
   document.getElementById('waText').value = msg;
   document.getElementById('waModal').classList.remove('hidden');
@@ -1184,7 +1273,7 @@ function exportConsolidatedCSV() {
     e.diasTranscurridos !== null ? e.diasTranscurridos : '',
     e.cycleDays,
     e.diasRestantes !== null ? e.diasRestantes : '',
-    e.nextDateStr,
+    e.isStandBy ? 'STAND BY' : e.nextDateStr,
     `"${(e.note || '').replace(/"/g, '""')}"`,
     `"${(e.lastMotivo || '').replace(/"/g, '""')}"`
   ]);
@@ -1227,17 +1316,18 @@ function setQuickStatus(status) {
 }
 
 function populateFilterDropdowns() {
-  const areas = Array.from(new Set(records.filter(Boolean).map(r => r.a).filter(Boolean))).sort();
+  const mhRecords = records.filter(r => r && (r.e || '').trim().toUpperCase().startsWith('MH'));
+  const areas = Array.from(new Set(mhRecords.map(r => r.a).filter(Boolean))).sort();
   const areaSel = document.getElementById('areaFilter');
   const currArea = areaSel.value;
   areaSel.innerHTML = '<option value="ALL">Todas las Áreas</option>' + areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
   if (areas.includes(currArea)) areaSel.value = currArea;
 
-  const sems = Array.from(new Set(records.filter(Boolean).map(r => r.s).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+  const sems = Array.from(new Set(mhRecords.map(r => r.s).filter(Boolean))).sort((a, b) => b.localeCompare(a));
   const semSel = document.getElementById('semanaFilter');
   semSel.innerHTML = '<option value="ALL">Todas las semanas (01–49+)</option>' + sems.map(s => `<option value="${escapeHtml(s)}">Semana ${escapeHtml(s)}</option>`).join('');
 
-  const eqs = Array.from(new Set(records.filter(Boolean).map(r => r.e).filter(Boolean))).sort();
+  const eqs = Array.from(new Set(mhRecords.map(r => r.e.trim().toUpperCase()).filter(Boolean))).sort();
   document.getElementById('equiposDatalist').innerHTML = eqs.map(e => `<option value="${escapeHtml(e)}">`).join('');
 }
 
@@ -1264,6 +1354,7 @@ Object.assign(window, {
   openBatchCycleModal,
   quickUpdateCycle,
   markMeasuredToday,
+  toggleStandBy,
   openEditModal,
   setModalDays,
   saveEquipmentConfig,

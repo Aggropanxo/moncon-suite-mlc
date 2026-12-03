@@ -666,7 +666,7 @@ function saveFindings() {
 }
 
 function populateDatalistAndFilters() {
-  const eqKeys = Object.keys(EQ_AREA_MAP).sort();
+  const eqKeys = Object.keys(EQ_AREA_MAP).filter(k => k.startsWith('MH')).sort();
   document.getElementById('eqList').innerHTML = eqKeys.map(eq => `<option value="${eq}">${EQ_AREA_MAP[eq]}</option>`).join('');
 
   const areas = Array.from(new Set([
@@ -1056,8 +1056,12 @@ function saveFinding() {
   const descripcion = document.getElementById('fDescripcion').value.trim();
   const accion = document.getElementById('fAccion').value.trim();
 
-  if (!equipo || !descripcion) {
-    alert('Por favor ingresa al menos el Código de Equipo y la Descripción del Hallazgo.');
+  if (!equipo || !equipo.startsWith('MH')) {
+    alert('El Código de Equipo debe comenzar estrictamente con "MH" (ej. MH2702).');
+    return;
+  }
+  if (!descripcion) {
+    alert('Por favor ingresa la Descripción del Hallazgo.');
     return;
   }
 
@@ -1236,7 +1240,7 @@ function handleImportFile(event) {
         rows.forEach((r, idx) => {
           const eq = String(r.Equipo || r.equipo || '').trim().toUpperCase();
           const desc = String(r.Descripcion || r.descripcion || '').trim();
-          if (!eq || !desc) return;
+          if (!eq || !eq.startsWith('MH') || !desc) return;
 
           const fDet = fmtDateVal(r.Fecha_Deteccion || r.fecha_deteccion) || '2026-12-03';
           const freq = parseInt(r.Frecuencia_Dias || r.frecuencia_dias || 7, 10) || 7;
