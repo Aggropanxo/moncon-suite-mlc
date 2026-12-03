@@ -53,8 +53,8 @@
 
   <main class="max-w-5xl w-full mx-auto my-auto py-8 space-y-6">
     <div class="text-center max-w-xl mx-auto space-y-1.5">
-      <h2 class="text-lg font-bold text-white">Selecciona la microapp de trabajo</h2>
-      <p class="text-xs text-slate-400">La información de ciclos y hallazgos está sincronizada en tiempo real para todo el equipo en terreno y sala.</p>
+      <h2 class="text-lg font-bold text-white">Selecciona la herramienta de trabajo</h2>
+      <p class="text-xs text-slate-400">Información aislada en nodos limpios (v3) sincronizada en tiempo real para todo el equipo.</p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -72,18 +72,18 @@
           <div>
             <h3 class="text-lg font-extrabold text-white">Control de Ciclos y Frecuencias</h3>
             <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-              Consolidado SAP, detección de última ejecución por TAG, semáforos de vencimiento (30D) y seguimiento personalizado (7D, 14D).
+              Consolidado SAP, detección de última ejecución por TAG, alertas de vencimiento (30D) y ajuste rápido de ciclos personalizados (7D, 14D, 15D).
             </p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-slate-800/80">
           <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800">
-            <span class="block text-[10px] uppercase text-slate-400 font-semibold">Estado SAP</span>
-            <span class="text-sm font-extrabold text-amber-400 mono">Sincronizado</span>
+            <span class="block text-[10px] uppercase text-slate-400 font-semibold">Registros Nube</span>
+            <span id="statCiclosTotal" class="text-lg font-extrabold text-amber-400 mono">—</span>
           </div>
           <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800">
-            <span class="block text-[10px] uppercase text-slate-400 font-semibold">Equipos Activos</span>
-            <span class="text-sm font-extrabold text-purple-400 mono">264 TAGs</span>
+            <span class="block text-[10px] uppercase text-slate-400 font-semibold">En Seguimiento</span>
+            <span id="statCiclosSeg" class="text-lg font-extrabold text-purple-400 mono">—</span>
           </div>
         </div>
       </a>
@@ -101,18 +101,18 @@
           <div>
             <h3 class="text-lg font-extrabold text-white">Bitácora de Hallazgos y Terreno</h3>
             <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-              Registro con fotos, analizador inteligente de WhatsApp, botón de resolución de problemas, minuta OCR y ranking de reincidencia.
+              Registro de anomalías con foto referencial, analizador automático de WhatsApp, cierre con botón <em>Problema Resuelto</em>, minuta OCR y ranking histórico.
             </p>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-slate-800/80">
           <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800">
             <span class="block text-[10px] uppercase text-slate-400 font-semibold">Condiciones Activas</span>
-            <span id="statHallazgosActivos" class="text-lg font-extrabold text-sky-400 mono">0</span>
+            <span id="statHallazgosActivos" class="text-lg font-extrabold text-sky-400 mono">—</span>
           </div>
           <div class="bg-slate-900/80 rounded-xl p-3 border border-slate-800">
             <span class="block text-[10px] uppercase text-slate-400 font-semibold">Severidad Crítica</span>
-            <span id="statHallazgosCrit" class="text-lg font-extrabold text-rose-400 mono">0</span>
+            <span id="statHallazgosCrit" class="text-lg font-extrabold text-rose-400 mono">—</span>
           </div>
         </div>
       </a>
@@ -130,21 +130,33 @@
     const dot = document.getElementById('syncDot');
     const txt = document.getElementById('syncText');
 
-    onValue(ref(db, 'moncon_hallazgos'), (snap) => {
+    onValue(ref(db, 'moncon_hallazgos_v3'), (snap) => {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      txt.textContent = 'Sincronizado en vivo · Firebase';
+      txt.textContent = 'Sincronizado en vivo · Firebase (v3)';
       txt.className = 'text-emerald-400 font-medium';
 
       const val = snap.val();
-      const list = val ? Object.values(val) : [];
-      const activos = list.filter(x => x.estado === 'ACTIVO');
+      const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+      const activos = list.filter(x => x && x.estado === 'ACTIVO');
       const criticos = activos.filter(x => x.severidad === 'CRITICA');
 
       document.getElementById('statHallazgosActivos').textContent = activos.length;
       document.getElementById('statHallazgosCrit').textContent = criticos.length;
-    }, (err) => {
+    }, () => {
       dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-      txt.textContent = 'Sin conexión Firebase';
+      txt.textContent = 'Error de conexión Firebase';
+    });
+
+    onValue(ref(db, 'moncon_ciclos_records_v3'), (snap) => {
+      const val = snap.val();
+      const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+      document.getElementById('statCiclosTotal').textContent = list.length;
+    });
+
+    onValue(ref(db, 'moncon_ciclos_config_v3'), (snap) => {
+      const cfg = snap.val() || {};
+      const enSeg = Object.values(cfg).filter(c => c && Number(c.cycleDays) && Number(c.cycleDays) !== 30).length;
+      document.getElementById('statCiclosSeg').textContent = enSeg;
     });
   </script>
 </body>

@@ -47,6 +47,7 @@
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
   </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -540,7 +541,8 @@
     </div>
   </div>
 
-<script>
+<script type="module">
+import { db, ref, onValue, set } from './js/firebase-config.js';
 // Diccionario de equipos de Mina Los Colorados para autocompletar Área
 const EQ_AREA_MAP = {"MH3121":"AR61","MH3471":"AR82","MH3479":"AR82","MH2716":"AR53","MH2717":"AR53","MH27100A":"AR61","MH27100B":"AR61","MH3410":"AR53","MH3403":"AR53","MH2793":"AR61","MH2709":"AR52","MH3411":"AR53","MH3412":"AR53","MH3421":"AR53","MH3422":"AR53","MH3423":"AR53","MH3020":"AR84","MH3321":"AR82","MH3322":"AR82","MH3323":"AR82","MH3324":"AR82","MH3003":"AR54","MH2713":"AR52","MH2728":"AR54","MH3280":"AR61","MH2726":"AR54","MH2724":"AR54","MH27155":"AR54","MH2421":"AR82","MH27203":"AR82","MH27206":"AR82","MH27207":"AR82","MH27210":"AR82","MH27153":"AR54","MH3443":"AR61","MH3442":"AR61","MH3444":"AR61","MH3445":"AR61","MH3446":"AR61","MH3447":"AR61","MH27306":"AR84","MH3448":"AR61","MH3449":"AR61","MH3450":"AR61","MH3451":"AR61","MH27138":"AR54","MH27136":"AR54","MH27144":"AR54","MH27143":"AR54","MH2702":"AR50","MH3472":"AR82","MH3473":"AR82","MH3474":"AR82","MH3475":"AR82","MH3476":"AR82","MH3477":"AR82","MH3478":"AR82","MH3480":"AR82","MH27100":"AR61","MH27101":"AR61","MH3120":"AR61","MH3481":"AR82","MH3482":"AR82","MH3483":"AR82","MH3484":"AR82","MH3485":"AR82","MH3486":"AR82","MH27501":"AR84","MH27502":"AR84","MH27504":"AR84","MH27505":"AR84","MH3103":"AR52","MH2401":"AR51","MH2701":"AR51","MH2730":"AR54","MH2727":"AR54","MH2501":"AR52","MH2708":"AR52","MH2710":"AR52","MH2712":"AR52","MH2714":"AR52","MH27141":"AR54","MH2729":"AR54","MH2798":"AR61","AR52":"AR52","AR82":"AR82","MH2720":"AR52","MH2721":"AR52","MH27401":"AR55","MH27402":"AR55","MH27403":"AR55","MH27404":"AR55","MH27405":"AR55","MH27406":"AR55","MH27407":"AR55","MH27408":"AR55","MH3141":"AR55","MH3142":"AR55","MH2741":"AR55","MH3401":"AR53","MH3402":"AR53","MH3404":"AR53","MH3405":"AR53","MH3406":"AR53","MH3407":"AR53","MH3408":"AR53","MH3409":"AR53","MH3424":"AR53","MH27133":"AR54","MH27134":"AR54","MH27135":"AR54","MH2718A":"AR49","MH2718":"AR49","MH2718B":"AR49","MH2703":"AR52","MH2704":"AR52","MH2705":"AR52","MH2706":"AR52","MH2711":"AR52","MH27204":"AR52","MH27205":"AR52","MH3102":"AR52","MH27208":"AR82","MH27211":"AR82","MH27213":"AR82","MH27214":"AR82","MH27215":"AR82","MH27216":"AR82","MH27219":"AR82","MH27220":"AR82","MH3105":"AR82","MH27302":"AR84","MH27303":"AR84","MH27304":"AR84","MH27305":"AR84","MH2790":"AR61","MH2791":"AR61","MH27310":"AR84","MH3130":"AR84","MH27150":"AR61","MH27151":"AR61","MH2780":"AR61","MH2781":"AR61","MH2782":"AR61","MH2783":"AR61","MH2785":"AR61","MH2786":"AR61","MH2787":"AR61","MH2788":"AR61","MH2715":"AR52","MH3104":"AR82","MH4044":"AR82","MH4045":"AR82","MH2784":"AR61","MH2792":"AR61","MH2794":"AR61","MH2795":"AR61","MH2796":"AR61","MH2797":"AR61","MH2799":"AR61","MH3101":"AR51","MH3413":"AR53","MH3414":"AR53","MH3415":"AR53","MH3416":"AR53","MH3417":"AR53","MH3418":"AR53","MH3419":"AR53","MH3420":"AR53","MH3002":"AR54","MH27209":"AR82","MH27212":"AR82","MH2402":"AR52","MH2502":"AR82","MH8005C":"SSEE","MH8005D":"SSEE","MH8100":"SSEE","MH27503":"AR54","MH81100":"SSEE","MH8005B":"LINEA ELECTRICA","MH4004":"AR50","MH4043":"AR82","MH8001":"SSEE","MH8004B":"LITR","MH2723":"AR54","MH8005A":"LINEA ELECTRICA","MH4041":"AR82","MH3256":"AR61","MH3257":"AR61","MH3258":"AR61","MH3259":"AR61","MH3260":"AR61","MH3261":"AR61","MH3262":"AR61","MH3263":"AR61","MH3264":"AR61","MH3265":"AR61","MH3266":"AR61","MH3267":"AR61","MH3268":"AR61","MH3269":"AR61","MH3270":"AR61","MH3271":"AR61","MH3001":"AR54","MH27137":"AR54","MH27120":"AR61","MH27148":"AR61","MH27149":"AR61","MH3212":"AR53","MH3213":"AR53","MH3216":"AR53","MH3217":"AR53","MH3218":"AR53","MH3219":"AR53","MH3220":"AR53","MH3221":"AR53","MH3222":"AR53","MH3223":"AR53","MH3252":"AR61","MH3253":"AR61","MH3254":"AR61","MH3255":"AR61","MH4042":"AR82","MH3201":"AR50","MH3202":"AR50","MH3203":"AR50","MH3204":"AR50","MH3205":"AR50","MH4001":"AR51","MH4005":"AR52","MH27142":"AR54","MH4069":"AR49","M22402":"AR52","MH3287":"AR82","MH3288":"AR82","AR55":"AR55","AR84":"AR84","AR49":"AR49","AR53":"AR53","MH3290":"AR82","MH3293":"AR82","MH3294":"AR82","MH3295":"AR82","MH3296":"AR82","MH3297":"AR82","MH3291":"AR82","MH3292":"AR82","MH3207":"AR52","MH3208":"AR52","MH3209":"AR52","MH3210":"AR52","MH3289":"AR82","MH27147":"AR61"};
 
@@ -620,7 +622,7 @@ const INITIAL_FINDINGS = [
   }
 ];
 
-const STORAGE_KEY = 'moncon_hallazgos_terreno_v1';
+const NODE_HALLAZGOS = 'moncon_hallazgos_v3';
 let findings = [];
 let editingId = null;
 let resolvingId = null;
@@ -643,25 +645,24 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function loadFindings() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      findings = JSON.parse(raw);
+  onValue(ref(db, NODE_HALLAZGOS), (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      findings = Array.isArray(data) ? data : Object.values(data);
     } else {
       findings = [...INITIAL_FINDINGS];
-      saveFindings();
+      set(ref(db, NODE_HALLAZGOS), INITIAL_FINDINGS);
     }
-  } catch (e) {
-    findings = [...INITIAL_FINDINGS];
-  }
+    populateDatalistAndFilters();
+    renderAll();
+  }, (err) => {
+    console.error('Error sincronizando hallazgos con Firebase:', err);
+  });
 }
 
 function saveFindings() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(findings));
-  } catch (e) {
-    alert('Aviso: El almacenamiento local está casi lleno por las imágenes. Exporta un respaldo JSON y limpia fotos antiguas si es necesario.');
-  }
+  set(ref(db, NODE_HALLAZGOS), findings)
+    .catch(err => alert('Error al sincronizar con Firebase: ' + err.message));
 }
 
 function populateDatalistAndFilters() {
@@ -1557,6 +1558,38 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+Object.assign(window, {
+  openNewFindingModal,
+  downloadExcelTemplate,
+  openGerenciaModal,
+  openWhatsappReport,
+  exportBackupJSON,
+  filterByQuick,
+  switchMainTab,
+  exportHistoryExcel,
+  closeModal,
+  processWhatsappScreenshot,
+  generateGerenciaReportFromText,
+  copyGerenciaReport,
+  downloadGerenciaTxt,
+  parseWhatsappMessage,
+  autoFillArea,
+  setFollowFreq,
+  recalcNextFollowup,
+  handlePhotoSelected,
+  clearCurrentPhoto,
+  saveFinding,
+  openEditFindingModal,
+  postponeFollowup,
+  openResolveModal,
+  confirmResolveFinding,
+  reopenFinding,
+  deleteFinding,
+  openPhotoViewer,
+  openEquipmentHistory,
+  copyWaText
+});
 </script>
 </body>
 </html>
