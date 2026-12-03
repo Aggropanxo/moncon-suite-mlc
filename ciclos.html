@@ -606,6 +606,7 @@ function getConsolidatedEquipments() {
         lastProgDate: '',
         lastMotivo: '',
         latestRecordDate: '',
+        latestSem: '',
         autoStandBy: false,
         totalMediciones: 0,
         totalPendientes: 0
@@ -613,17 +614,25 @@ function getConsolidatedEquipments() {
     }
 
     const item = map.get(eq);
-    if (r.a && r.a !== 'S/A') item.area = r.a;
     if (r.c === 1) item.critico = true;
 
     const recDate = r.fe || r.fp || '';
-    if (recDate >= item.latestRecordDate) {
+    const recSem = String(r.s || '').padStart(2, '0');
+    const isMoreRecent = (recDate > item.latestRecordDate) || (recDate === item.latestRecordDate && recSem >= item.latestSem);
+
+    if (isMoreRecent) {
       item.latestRecordDate = recDate;
+      if (recSem) item.latestSem = recSem;
+      if (r.a && r.a !== 'S/A') {
+        item.area = r.a.trim().toUpperCase();
+      }
       if (r.r === 1 && r.fe) {
         item.autoStandBy = false;
       } else if (r.r === 0 && isStoppageReason(r.m)) {
         item.autoStandBy = true;
       }
+    } else if ((!item.area || item.area === 'S/A') && r.a && r.a !== 'S/A') {
+      item.area = r.a.trim().toUpperCase();
     }
 
     if (r.r === 1 && r.fe) {
