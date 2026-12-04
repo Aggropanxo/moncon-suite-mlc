@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bitácora de Hallazgos y Seguimiento MONCON | Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -24,84 +25,104 @@
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
     body {
       font-family: 'Inter', sans-serif;
-      background-color: #090d16;
-      color: #e2e8f0;
+      background-color: #F4F6F8;
+      color: #1F2937;
       background-image:
-        radial-gradient(at 0% 0%, rgba(245, 158, 11, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.06) 0px, transparent 50%);
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
     }
     .mono { font-family: 'JetBrains Mono', monospace; }
     .glass-card {
-      background: rgba(15, 23, 42, 0.8);
+      background: #FFFFFF;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.13);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
     }
     .glass-header {
-      background: rgba(9, 13, 22, 0.9);
+      background: #0B2545;
       backdrop-filter: blur(14px);
-      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: #0f172a; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+
+  <!-- Guard de sesión: oculta el contenido hasta validar el login -->
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('moncon_auth_v2');
+        var ok = !!raw && Number(raw) > Date.now();
+        var isLogin = /(?:^|\/)index\.html$/.test(location.pathname) || /\/$/.test(location.pathname);
+        if (!ok) {
+          document.documentElement.classList.add('auth-pending');
+          if (!isLogin) location.replace('./index.html');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
-    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-white transition">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
       <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
     </a>
   </div>
 
   <!-- HEADER -->
-  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2" z-30 px-4 lg:px-8 py-3.5">
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
-        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-slate-950 font-black text-xl">
-          <i class="fa-solid fa-clipboard-check"></i>
+        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
         </div>
         <div>
           <div class="flex items-center gap-2.5 flex-wrap">
             <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">HALLAZGOS Y SEGUIMIENTO MONCON</h1>
-            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30">Mina Los Colorados</span>
-            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30">Terreno + Historial Fallas</span>
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + Plataformas + Historial</span>
           </div>
-          <p class="text-xs text-slate-400 mt-0.5">CPF Ingeniería Ltda · Registro de Condiciones, Evidencia Fotográfica y Reincidencia por Activo</p>
+          <p class="text-xs text-blue-100/80 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <button onclick="openNewFindingModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-md shadow-amber-500/20">
+        <button onclick="openNewFindingModal()" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-plus"></i>
           <span>Nuevo Hallazgo</span>
         </button>
 
-        <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-slate-700" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
-          <i class="fa-solid fa-file-import text-amber-400"></i>
+        <label class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
+          <i class="fa-solid fa-file-import text-blue-200"></i>
           <span class="hidden sm:inline">Importar Excel / JSON</span>
           <input type="file" id="importFileInput" accept=".xlsx,.xls,.json" class="hidden" />
         </label>
 
-        <button onclick="downloadExcelTemplate()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-slate-700" title="Descargar plantilla Excel con el formato exacto">
-          <i class="fa-solid fa-file-excel text-emerald-400"></i>
+        <button onclick="downloadExcelTemplate()" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/15" title="Descargar plantilla Excel con el formato exacto">
+          <i class="fa-solid fa-file-excel text-emerald-300"></i>
           <span class="hidden lg:inline">Plantilla .xlsx</span>
         </button>
 
         
-        <button onclick="openGerenciaModal()" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-500/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
+        <button onclick="openGerenciaModal()" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span class="hidden md:inline">Minuta Gerencia (IA OCR)</span>
         </button>
-        <button onclick="openWhatsappReport()" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-500/40">
+        <button onclick="openWhatsappReport()" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40">
           <i class="fa-brands fa-whatsapp text-sm"></i>
           <span class="hidden md:inline">Reporte WhatsApp</span>
         </button>
 
-        <button onclick="exportBackupJSON()" class="bg-slate-900 hover:bg-slate-800 text-slate-300 text-xs px-2.5 py-2 rounded-lg transition border border-slate-800" title="Exportar respaldo completo con fotos (.json)">
+        <button onclick="exportBackupJSON()" class="bg-white/5 hover:bg-white/15 text-blue-100 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Exportar respaldo completo con fotos (.json)">
           <i class="fa-solid fa-floppy-disk"></i>
         </button>
       </div>
@@ -112,91 +133,101 @@
 
     <!-- KPI CARDS -->
     <section class="grid grid-cols-2 md:grid-cols-5 gap-3.5">
-      <div onclick="filterByQuick('ACTIVOS')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-500/60 transition border-l-4 border-l-amber-500">
-        <div class="flex items-center justify-between text-amber-400 text-xs font-semibold">
+      <div onclick="filterByQuick('ACTIVOS')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-blue-400 transition border-l-4 border-l-blue-600">
+        <div class="flex items-center justify-between text-blue-700 text-xs font-semibold">
           <span>CONDICIONES ACTIVAS</span>
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
-        <div id="kpiActivos" class="text-2xl font-extrabold text-white mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Pendientes de solución</div>
+        <div id="kpiActivos" class="text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Pendientes de solución</div>
       </div>
 
       <div onclick="filterByQuick('CRITICOS')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
-        <div class="flex items-center justify-between text-rose-400 text-xs font-semibold">
+        <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
           <span>SEVERIDAD ALTA / CRÍTICA</span>
           <i class="fa-solid fa-fire"></i>
         </div>
-        <div id="kpiCriticos" class="text-2xl font-extrabold text-rose-400 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Prioridad de intervención</div>
+        <div id="kpiCriticos" class="text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Prioridad de intervención</div>
       </div>
 
-      <div onclick="filterByQuick('SEGUIMIENTO_HOY')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-purple-500/60 transition border-l-4 border-l-purple-500">
-        <div class="flex items-center justify-between text-purple-400 text-xs font-semibold">
+      <div onclick="filterByQuick('SEGUIMIENTO_HOY')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-purple-300/60 transition border-l-4 border-l-purple-500">
+        <div class="flex items-center justify-between text-purple-700 text-xs font-semibold">
           <span>SEGUIMIENTO VENCIDO / HOY</span>
           <i class="fa-solid fa-clock"></i>
         </div>
-        <div id="kpiSegVencido" class="text-2xl font-extrabold text-purple-400 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Toca revisar en terreno</div>
+        <div id="kpiSegVencido" class="text-2xl font-extrabold text-purple-700 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Toca revisar en terreno</div>
       </div>
 
       <div onclick="switchMainTab('historico')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
-        <div class="flex items-center justify-between text-emerald-400 text-xs font-semibold">
+        <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
           <span>PROBLEMAS RESUELTOS</span>
           <i class="fa-solid fa-circle-check"></i>
         </div>
-        <div id="kpiResueltos" class="text-2xl font-extrabold text-emerald-400 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Cerrados y archivados</div>
+        <div id="kpiResueltos" class="text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Cerrados y archivados</div>
       </div>
 
       <div onclick="switchMainTab('ranking')" class="glass-card rounded-xl p-4 cursor-pointer hover:border-sky-500/60 transition border-l-4 border-l-sky-500">
-        <div class="flex items-center justify-between text-sky-400 text-xs font-semibold">
+        <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
           <span>ACTIVOS CON HISTORIAL</span>
           <i class="fa-solid fa-ranking-star"></i>
         </div>
-        <div id="kpiEquiposHist" class="text-2xl font-extrabold text-sky-400 mt-1.5 mono">0</div>
-        <div class="text-[11px] text-slate-400 mt-1">Ver ranking de fallas</div>
+        <div id="kpiEquiposHist" class="text-2xl font-extrabold text-sky-700 mt-1.5 mono">0</div>
+        <div class="text-[11px] text-slate-500 mt-1">Ver ranking de fallas</div>
       </div>
     </section>
 
     <!-- NAVIGATION TABS + FILTERS -->
     <section class="glass-card rounded-xl p-4 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
         <div class="flex flex-wrap items-center gap-2">
-          <button id="tabActivosBtn" onclick="switchMainTab('activos')" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition flex items-center gap-2">
+          <button id="tabActivosBtn" onclick="switchMainTab('activos')" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2">
             <i class="fa-solid fa-clipboard-list"></i>
             <span>Condiciones Activas en Terreno (<span id="badgeActivosCount">0</span>)</span>
           </button>
-          <button id="tabHistoricoBtn" onclick="switchMainTab('historico')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition flex items-center gap-2">
+          <button id="tabHistoricoBtn" onclick="switchMainTab('historico')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-box-archive"></i>
             <span>Histórico de Resueltos (<span id="badgeResueltosCount">0</span>)</span>
           </button>
-          <button id="tabRankingBtn" onclick="switchMainTab('ranking')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition flex items-center gap-2">
+          <button id="tabRankingBtn" onclick="switchMainTab('ranking')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-chart-bar"></i>
-            <span>Análisis de Frecuencia por Equipo (Dónde falla más)</span>
+            <span>Análisis por Área y Equipo (Dónde falla más)</span>
           </button>
         </div>
 
-        <div class="flex items-center gap-2 text-xs text-slate-400">
+        <div class="flex items-center gap-2 text-xs text-slate-500">
           <span>Fecha referencia:</span>
-          <input type="date" id="todayRefInput" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white mono" />
+          <input type="date" id="todayRefInput" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs text-slate-900 mono" />
         </div>
       </div>
 
       <!-- FILTERS -->
-      <div id="filtersBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div id="filtersBar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         <div class="lg:col-span-2 relative">
-          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-          <input type="text" id="searchInput" placeholder="Buscar equipo (ej. MH2702, MH3321), componente, aviso A1/A2, falla..." class="w-full bg-slate-900/90 border border-slate-700/80 rounded-lg pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input type="text" id="searchInput" placeholder="Buscar equipo, componente, aviso, falla o seguimiento..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <select id="areaFilter" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Áreas</option>
           </select>
         </div>
 
         <div>
-          <select id="sevFilter" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <select id="origenFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Todos los Orígenes</option>
+            <option value="TERRENO">Terreno / Inspección</option>
+            <option value="PLATAFORMA">Plataforma de Análisis</option>
+            <option value="SAP">Aviso SAP / OM</option>
+            <option value="EXTERNO">Reporte Externo</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="sevFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Severidades</option>
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA">🟠 Alta (Alarma)</option>
@@ -205,7 +236,7 @@
         </div>
 
         <div>
-          <select id="techFilter" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <select id="techFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Técnicas</option>
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
@@ -219,23 +250,23 @@
 
     <!-- TAB 1: CONDICIONES ACTIVAS (CARDS CON FOTO Y BOTÓN RESUELTO) -->
     <section id="viewActivos" class="space-y-4">
-      <div id="activosGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <div id="activosGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3"></div>
     </section>
 
     <!-- TAB 2: HISTÓRICO DE PROBLEMAS RESUELTOS -->
     <section id="viewHistorico" class="hidden glass-card rounded-xl overflow-hidden">
-      <div class="px-4 py-3 bg-slate-900/70 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs text-slate-300">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs text-slate-500">
           Registro histórico de hallazgos solucionados. Puedes reabrir un caso si la falla vuelve a presentarse o ver su foto original.
         </div>
-        <button onclick="exportHistoryExcel()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+        <button onclick="exportHistoryExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Exportar Todo a Excel</span>
+          <span>Exportar Análisis (5 hojas)</span>
         </button>
       </div>
       <div class="overflow-x-auto max-h-[620px]">
         <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-slate-900/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+          <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
               <th class="py-3 px-3.5">Foto</th>
               <th class="py-3 px-3">Área</th>
@@ -249,23 +280,77 @@
               <th class="py-3 px-3 text-right">Opciones</th>
             </tr>
           </thead>
-          <tbody id="historicoTableBody" class="divide-y divide-slate-800/70"></tbody>
+          <tbody id="historicoTableBody" class="divide-y divide-slate-200"></tbody>
         </table>
       </div>
     </section>
 
-    <!-- TAB 3: ANÁLISIS DE REINCIDENCIA POR EQUIPO -->
+    <!-- TAB 3: ANÁLISIS DE REINCIDENCIA POR ÁREA Y EQUIPO -->
     <section id="viewRanking" class="hidden space-y-4">
       <div class="glass-card rounded-xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 class="text-sm font-bold text-white uppercase tracking-wider">Mapa de Reincidencia y Frecuencia de Fallas por Activo</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Consolida tanto condiciones activas como problemas ya resueltos para identificar qué equipos y componentes fallan más.</p>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Resumen de Fallas por Área</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Totales, condiciones activas y equipo con mayor reincidencia en cada área.</p>
           </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-[11px] font-semibold text-slate-500" for="analysisPeriod">Periodo:</label>
+            <select id="analysisPeriod" onchange="setAnalysisPeriod(this.value)" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-sky-500">
+              <option value="ALL">Todo el histórico</option>
+              <option value="12">Últimos 12 meses</option>
+              <option value="6">Últimos 6 meses</option>
+              <option value="3">Últimos 3 meses</option>
+            </select>
+            <button onclick="exportHistoryExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Informe Excel (5 hojas)</span>
+            </button>
+          </div>
+        </div>
+        <div id="areaSummaryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="glass-card rounded-xl p-5">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Tendencia Mensual</h2>
+              <p id="trendSubtitle" class="text-xs text-slate-500 mt-0.5">Hallazgos detectados vs. resueltos en los últimos 6 meses.</p>
+            </div>
+            <div class="flex items-center gap-3 text-[10px] font-semibold text-slate-500">
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-sky-500"></span>Detectados</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Resueltos</span>
+            </div>
+          </div>
+          <div id="trendChart" class="space-y-3"></div>
+          <div id="trendSummary" class="mt-4 grid grid-cols-3 gap-2 text-center"></div>
+        </div>
+
+        <div class="glass-card rounded-xl p-5">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Fallas por Técnica</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Qué especialidad concentra más hallazgos y cuántos siguen activos.</p>
+            </div>
+          </div>
+          <div id="techniqueSummary" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Mapa de Reincidencia y Frecuencia de Fallas por Activo</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Consolida tanto condiciones activas como problemas ya resueltos para identificar qué equipos y componentes fallan más.</p>
+          </div>
+          <button onclick="openAnalysisWhatsappReport()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+            <i class="fa-brands fa-whatsapp"></i>
+            <span>Informe de Reincidencia</span>
+          </button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-900/95 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+            <thead class="bg-white/95 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <tr>
                 <th class="py-3 px-3">#</th>
                 <th class="py-3 px-3">Área</th>
@@ -275,10 +360,11 @@
                 <th class="py-3 px-3 text-center">Resueltos</th>
                 <th class="py-3 px-3">Componentes Más Afectados</th>
                 <th class="py-3 px-3">Técnicas Recurrentes</th>
+                <th class="py-3 px-3">Origen</th>
                 <th class="py-3 px-3 text-right">Detalle</th>
               </tr>
             </thead>
-            <tbody id="rankingTableBody" class="divide-y divide-slate-800/70"></tbody>
+            <tbody id="rankingTableBody" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
       </div>
@@ -289,34 +375,34 @@
   
   <!-- MODAL: MINUTA GERENCIA DESDE PANTALLAZO WHATSAPP (OCR) -->
   <div id="gerenciaModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="glass-card border border-slate-700 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <i class="fa-solid fa-wand-magic-sparkles text-sky-400"></i>
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl my-8">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles text-sky-700"></i>
           <span>Generar Minuta Ejecutiva para Jefatura (Desde Pantallazo WhatsApp)</span>
         </h3>
-        <button onclick="closeModal('gerenciaModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('gerenciaModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
 
-      <p class="text-xs text-slate-300">Sube o arrastra un pantallazo de WhatsApp. La app leerá el texto mediante OCR, detectará los equipos y redactará un informe formal ordenado para enviar a la jefatura.</p>
+      <p class="text-xs text-slate-500">Sube o arrastra un pantallazo de WhatsApp. La app leerá el texto mediante OCR, detectará los equipos y redactará un informe formal ordenado para enviar a la jefatura.</p>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <!-- Columna Carga -->
         <div class="space-y-3">
-          <div class="border-2 border-dashed border-slate-700 rounded-2xl p-4 text-center bg-slate-900/60 hover:border-sky-500 transition">
+          <div class="border-2 border-dashed border-slate-200 rounded-2xl p-4 text-center bg-slate-50 hover:border-sky-500 transition">
             <label class="cursor-pointer block space-y-2">
-              <i class="fa-solid fa-cloud-arrow-up text-sky-400 text-2xl"></i>
-              <span class="block text-xs font-semibold text-white">Sube aquí el pantallazo de WhatsApp</span>
-              <span class="text-[11px] text-slate-400">PNG, JPG, WEBP</span>
+              <i class="fa-solid fa-cloud-arrow-up text-sky-700 text-2xl"></i>
+              <span class="block text-xs font-semibold text-slate-900">Sube aquí el pantallazo de WhatsApp</span>
+              <span class="text-[11px] text-slate-500">PNG, JPG, WEBP</span>
               <input type="file" id="ocrImageInput" accept="image/*" class="hidden" onchange="processWhatsappScreenshot(event)" />
             </label>
           </div>
-          <div id="ocrLoading" class="hidden text-center py-4 text-xs text-amber-400 font-semibold animate-pulse">
+          <div id="ocrLoading" class="hidden text-center py-4 text-xs text-blue-700 font-semibold animate-pulse">
             <i class="fa-solid fa-spinner fa-spin mr-2"></i>Leyendo texto del pantallazo (OCR)...
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Texto Extraído / Editado del Chat:</label>
-            <textarea id="ocrTextResult" rows="7" placeholder="El texto detectado aparecerá aquí, o puedes escribir/pegar notas directas..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 mono focus:outline-none focus:border-sky-500"></textarea>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Texto Extraído / Editado del Chat:</label>
+            <textarea id="ocrTextResult" rows="7" placeholder="El texto detectado aparecerá aquí, o puedes escribir/pegar notas directas..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3 text-xs text-slate-700 mono focus:outline-none focus:border-sky-500"></textarea>
           </div>
           <button onclick="generateGerenciaReportFromText()" class="w-full bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-file-lines"></i>
@@ -325,20 +411,20 @@
         </div>
 
         <!-- Columna Vista Previa Minuta -->
-        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div class="bg-[#F4F6F8] border border-slate-200 rounded-2xl p-4 flex flex-col justify-between space-y-3">
           <div>
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
-              <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Vista Previa (Minuta Jefatura)</span>
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2">
+              <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Vista Previa (Minuta Jefatura)</span>
               <span class="text-[10px] text-slate-500 mono">Mina Los Colorados</span>
             </div>
-            <textarea id="gerenciaReportOutput" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-200 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
+            <textarea id="gerenciaReportOutput" rows="12" class="w-full bg-transparent border-0 text-xs text-slate-700 mono leading-relaxed focus:outline-none resize-none" readonly></textarea>
           </div>
           <div class="flex gap-2">
             <button onclick="copyGerenciaReport()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 rounded-xl transition flex items-center justify-center gap-1.5">
               <i class="fa-regular fa-copy"></i>
               <span>Copiar Minuta</span>
             </button>
-            <button onclick="downloadGerenciaTxt()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-3 py-2 rounded-xl transition" title="Descargar como archivo de texto">
+            <button onclick="downloadGerenciaTxt()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-xl transition" title="Descargar como archivo de texto">
               <i class="fa-solid fa-download"></i>
             </button>
           </div>
@@ -349,24 +435,24 @@
 
   <!-- MODAL: NUEVO / EDITAR HALLAZGO -->
   <div id="findingModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-    <div class="glass-card border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h3 id="findingModalTitle" class="text-base font-bold text-white flex items-center gap-2">
-          <i class="fa-solid fa-camera text-amber-400"></i>
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 id="findingModalTitle" class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-camera text-blue-700"></i>
           <span>Registrar Hallazgo de Terreno</span>
         </h3>
-        <button onclick="closeModal('findingModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('findingModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <!-- CAJA INTELIGENTE WHATSAPP PARSER -->
-        <div class="sm:col-span-3 bg-sky-950/30 border border-sky-500/40 rounded-xl p-3.5 space-y-2">
-          <label class="block text-xs font-bold text-sky-300 flex items-center justify-between">
-            <span><i class="fa-brands fa-whatsapp text-emerald-400 mr-1.5 text-sm"></i>Pegar mensaje o texto de WhatsApp de los muchachos:</span>
-            <span class="text-[10px] text-slate-400">Autocompleta equipo, componente y severidad</span>
+        <div class="sm:col-span-3 bg-sky-50 border border-sky-200 rounded-xl p-3.5 space-y-2">
+          <label class="block text-xs font-bold text-sky-700 flex items-center justify-between">
+            <span><i class="fa-brands fa-whatsapp text-emerald-700 mr-1.5 text-sm"></i>Pegar mensaje o texto de WhatsApp de los muchachos:</span>
+            <span class="text-[10px] text-slate-500">Autocompleta equipo, componente y severidad</span>
           </label>
           <div class="flex gap-2">
-            <textarea id="waQuickParse" rows="2" placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 mono focus:outline-none focus:border-sky-500"></textarea>
+            <textarea id="waQuickParse" rows="2" placeholder="Ej: 27133 polea cola (jaula) descanso lado izquierdo con golpe fuerte, temperatura 60° eje 80°, envolvente > 9 gE..." class="w-full bg-[#F4F6F8] border border-slate-200 rounded-lg p-2 text-xs text-slate-700 mono focus:outline-none focus:border-sky-500"></textarea>
             <button type="button" onclick="parseWhatsappMessage()" class="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition whitespace-nowrap self-end shadow-md">
               <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Analizar
             </button>
@@ -374,22 +460,22 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Código Equipo *</label>
-          <input type="text" id="fEquipo" list="eqList" oninput="autoFillArea(this.value)" placeholder="Ej: MH2702" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white uppercase mono focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Código Equipo *</label>
+          <input type="text" id="fEquipo" list="eqList" oninput="autoFillArea(this.value)" placeholder="Ej: MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
           <datalist id="eqList"></datalist>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Área *</label>
-          <input type="text" id="fArea" placeholder="Ej: AR50" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white uppercase mono focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Área *</label>
+          <input type="text" id="fArea" placeholder="Ej: AR50" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Componente / Posición *</label>
-          <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Componente / Posición *</label>
+          <input type="text" id="fComponente" placeholder="Ej: Polea Cola P5, Reductor, Motor..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Técnica / Especialidad</label>
-          <select id="fTecnica" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Técnica / Especialidad</label>
+          <select id="fTecnica" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="Vibraciones">Vibraciones</option>
             <option value="Termografía">Termografía</option>
             <option value="Ultrasonido / END">Ultrasonido / END</option>
@@ -399,8 +485,18 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Severidad</label>
-          <select id="fSeveridad" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Origen del Hallazgo *</label>
+          <select id="fOrigen" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="TERRENO">Terreno / Inspección en planta</option>
+            <option value="PLATAFORMA">Plataforma de análisis</option>
+            <option value="SAP">Aviso SAP / OM</option>
+            <option value="EXTERNO">Reporte externo</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Severidad</label>
+          <select id="fSeveridad" onchange="applySeveritySuggestion()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="CRITICA">🔴 Crítica / Emergencia</option>
             <option value="ALTA" selected>🟠 Alta (Alarma)</option>
             <option value="MEDIA">🟡 Media (Observación)</option>
@@ -408,113 +504,229 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Aviso SAP (A1/A2) / OM</label>
-          <input type="text" id="fAviso" placeholder="Ej: A1 15984133" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mono focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Aviso SAP (A1/A2) / OM</label>
+          <input type="text" id="fAviso" placeholder="Ej: A1 15984133" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Fecha Detección *</label>
-          <input type="date" id="fFechaDeteccion" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mono focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha Detección *</label>
+          <input type="date" id="fFechaDeteccion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Frecuencia Seguimiento (Días)</label>
-          <div class="flex gap-1.5">
-            <input type="number" id="fFreqDias" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-20 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white mono focus:outline-none focus:border-amber-500" />
-            <button type="button" onclick="setFollowFreq(3)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">3D</button>
-            <button type="button" onclick="setFollowFreq(7)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">7D</button>
-            <button type="button" onclick="setFollowFreq(14)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">14D</button>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Frecuencia Seguimiento (Días)</label>
+          <div class="flex flex-wrap gap-1.5">
+            <input type="number" id="fFreqDias" value="7" min="1" max="180" onchange="recalcNextFollowup()" class="w-16 bg-white border border-slate-200 rounded-lg px-2 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+            <button type="button" onclick="setFollowFreq(3)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">3D</button>
+            <button type="button" onclick="setFollowFreq(7)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">7D</button>
+            <button type="button" onclick="setFollowFreq(15)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">15D</button>
+            <button type="button" onclick="setFollowFreq(30)" class="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-500">30D</button>
           </div>
+          <p class="text-[10px] text-slate-500 mt-1">
+            Sugerido: Crítica <span id="freqHintCritica">3</span>D · Alta <span id="freqHintAlta">7</span>D · Media <span id="freqHintMedia">15</span>D.
+            <button type="button" onclick="openFreqConfigModal()" class="text-sky-700 font-semibold hover:underline">Configurar</button>
+          </p>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Próximo Seguimiento *</label>
-          <input type="date" id="fProximoSeg" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-amber-300 font-bold mono focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento *</label>
+          <input type="date" id="fProximoSeg" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <label class="sm:col-span-3 flex items-start gap-2.5 bg-sky-50 border border-sky-200 rounded-xl p-3 cursor-pointer">
+          <input type="checkbox" id="fSyncCiclos" checked class="mt-0.5 rounded bg-white border-slate-300 text-blue-600 focus:ring-blue-500" />
+          <span class="text-[11px] text-sky-800 leading-relaxed">
+            <strong class="font-bold">Crear / actualizar seguimiento automático en Control de Ciclos.</strong>
+            Mientras el hallazgo esté activo, el equipo aparecerá en seguimiento con esta frecuencia y una nota con la última observación. Al resolverlo, el ciclo vuelve a 30D si no quedan otros hallazgos activos.
+          </span>
+        </label>
+
+        <div class="sm:col-span-3">
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Descripción del Hallazgo / Parámetro Medido *</label>
+          <textarea id="fDescripcion" rows="2" placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
         </div>
 
         <div class="sm:col-span-3">
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Descripción del Hallazgo / Parámetro Medido *</label>
-          <textarea id="fDescripcion" rows="2" placeholder="Ej: Alza de temperatura en descanso lado motriz (98.5 °C vs 82.3 °C lado libre) o vibración global 6.8 mm/s RMS..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-amber-500"></textarea>
-        </div>
-
-        <div class="sm:col-span-3">
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Acción Recomendada / Plan de Seguimiento</label>
-          <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Acción Recomendada / Plan de Seguimiento</label>
+          <input type="text" id="fAccion" placeholder="Ej: Generar aviso A1, revisar nivel de aceite en parada y controlar semanalmente..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
         </div>
 
         <!-- FOTO REFERENCIAL -->
-        <div class="sm:col-span-3 bg-slate-900/80 border border-dashed border-slate-700 rounded-xl p-3">
+        <div class="sm:col-span-3 bg-slate-50 border border-dashed border-slate-200 rounded-xl p-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span class="block text-xs font-semibold text-slate-200"><i class="fa-solid fa-image text-amber-400 mr-1.5"></i>Foto Referencial (Terreno / Termograma / Espectro)</span>
-              <span class="text-[11px] text-slate-400">Se comprime automáticamente para guardar directo en tu navegador y respaldo.</span>
+              <span class="block text-xs font-semibold text-slate-700"><i class="fa-solid fa-image text-blue-700 mr-1.5"></i>Foto Referencial (Terreno / Termograma / Espectro)</span>
+              <span class="text-[11px] text-slate-500">Se comprime automáticamente para guardar directo en tu navegador y respaldo.</span>
             </div>
-            <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-600">
+            <label class="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300">
               <span>Seleccionar Imagen</span>
               <input type="file" id="fPhotoInput" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
             </label>
           </div>
           <div id="fPhotoPreviewBox" class="hidden mt-3 flex items-center gap-3">
-            <img id="fPhotoPreviewImg" src="" alt="Vista previa" class="h-24 w-36 object-cover rounded-lg border border-slate-600" />
-            <button type="button" onclick="clearCurrentPhoto()" class="text-xs text-rose-400 hover:underline">Quitar foto</button>
+            <img id="fPhotoPreviewImg" src="" alt="Vista previa" class="h-24 w-36 object-cover rounded-lg border border-slate-300" />
+            <button type="button" onclick="clearCurrentPhoto()" class="text-xs text-rose-700 hover:underline">Quitar foto</button>
           </div>
         </div>
       </div>
 
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-        <button onclick="closeModal('findingModal')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
-        <button onclick="saveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950">Guardar Hallazgo</button>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+        <button onclick="closeModal('findingModal')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200">Cancelar</button>
+        <button onclick="saveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white">Guardar Hallazgo</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE DE HALLAZGO -->
+  <div id="findingDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl my-8">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="findingDetailTitle" class="text-base font-bold text-slate-900"></h3>
+          <p id="findingDetailSub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal('findingDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="findingDetailBody" class="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
     </div>
   </div>
 
   <!-- MODAL: MARCAR PROBLEMA RESUELTO -->
   <div id="resolveModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <i class="fa-solid fa-circle-check text-emerald-400"></i>
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-circle-check text-emerald-700"></i>
           <span>Cerrar Hallazgo (Problema Resuelto)</span>
         </h3>
-        <button onclick="closeModal('resolveModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('resolveModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p id="resolveSubtitle" class="text-xs text-slate-300"></p>
+      <p id="resolveSubtitle" class="text-xs text-slate-500"></p>
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Fecha de Solución *</label>
-        <input type="date" id="rFechaSolucion" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white mono" />
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Solución *</label>
+        <input type="date" id="rFechaSolucion" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono" />
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Trabajo Realizado / Cierre Técnico *</label>
-        <textarea id="rNotaCierre" rows="3" placeholder="Ej: Cambio de rodamiento polea P5 en parada programada, valores normales (1.8 mm/s RMS)." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"></textarea>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Trabajo Realizado / Cierre Técnico *</label>
+        <textarea id="rNotaCierre" rows="3" placeholder="Ej: Cambio de rodamiento polea P5 en parada programada, valores normales (1.8 mm/s RMS)." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-emerald-500"></textarea>
       </div>
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
-        <button onclick="closeModal('resolveModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-800 text-slate-300">Cancelar</button>
-        <button onclick="confirmResolveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950">Confirmar Problema Resuelto</button>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+        <button onclick="closeModal('resolveModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
+        <button onclick="confirmResolveFinding()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white">Confirmar Problema Resuelto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE DE ÁREA -->
+  <div id="areaDetailModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-4xl w-full p-6 space-y-4 shadow-2xl my-8">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h3 id="areaDetailTitle" class="text-base font-bold text-slate-900"></h3>
+          <p id="areaDetailSub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeModal('areaDetailModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="areaDetailBody" class="space-y-4 max-h-[72vh] overflow-y-auto pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAR FRECUENCIAS SUGERIDAS -->
+  <div id="freqConfigModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-sky-700"></i>
+          <span>Frecuencias Sugeridas</span>
+        </h3>
+        <button onclick="closeModal('freqConfigModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Define cada cuántos días se propone el seguimiento según la severidad. Se aplica al crear un hallazgo y a las importaciones que no traigan frecuencia. Se guarda en este navegador.
+      </p>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-rose-700 mb-1">🔴 Crítica</label>
+          <input type="number" id="cfgFreqCritica" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-rose-400" />
+          <span class="text-[10px] text-slate-500">días</span>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-amber-700 mb-1">🟠 Alta</label>
+          <input type="number" id="cfgFreqAlta" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-amber-400" />
+          <span class="text-[10px] text-slate-500">días</span>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-sky-700 mb-1">🟡 Media</label>
+          <input type="number" id="cfgFreqMedia" min="1" max="365" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-400" />
+          <span class="text-[10px] text-slate-500">días</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">
+        <button onclick="resetFreqConfig(false)" class="px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200">
+          Restaurar 3 / 7 / 15
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('freqConfigModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
+          <button onclick="saveFreqConfigFromModal()" class="px-4 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR SEGUIMIENTO -->
+  <div id="followupModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl my-8">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-notes-medical text-sky-700"></i>
+          <span>Registrar Seguimiento</span>
+        </h3>
+        <button onclick="closeModal('followupModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p id="followupSubtitle" class="text-xs text-slate-500"></p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Fecha de Control *</label>
+          <input type="date" id="fuFecha" onchange="recalcFollowupNext()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">Próximo Seguimiento</label>
+          <input type="date" id="fuProxima" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-amber-700 font-bold mono focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-500 mb-1">Observación / Parámetro Observado *</label>
+        <textarea id="fuNota" rows="3" placeholder="Ej: Se controla temperatura, se mantiene en 96 °C sin aumento. Se solicita inspección de lubricación..." class="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-900 focus:outline-none focus:border-sky-500"></textarea>
+        <p class="text-[10px] text-slate-500 mt-1">Quedará guardado en la memoria del hallazgo y se reflejará en la nota de Control de Ciclos.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+        <button onclick="closeModal('followupModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cancelar</button>
+        <button onclick="saveFollowup()" class="px-4 py-2 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white">Guardar Seguimiento</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL: VER FOTO AMPLIADA -->
   <div id="photoViewerModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModal('photoViewerModal')">
-    <div class="max-w-4xl w-full bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
+    <div class="max-w-4xl w-full bg-[#F4F6F8] border border-slate-200 rounded-2xl p-4 space-y-3" onclick="event.stopPropagation()">
       <div class="flex items-center justify-between">
-        <h4 id="pvTitle" class="text-sm font-bold text-white"></h4>
-        <button onclick="closeModal('photoViewerModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <h4 id="pvTitle" class="text-sm font-bold text-slate-900"></h4>
+        <button onclick="closeModal('photoViewerModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
-      <img id="pvImg" src="" alt="Evidencia" class="max-h-[75vh] w-auto mx-auto rounded-xl border border-slate-800" />
-      <p id="pvDesc" class="text-xs text-slate-300"></p>
+      <img id="pvImg" src="" alt="Evidencia" class="max-h-[75vh] w-auto mx-auto rounded-xl border border-slate-200" />
+      <p id="pvDesc" class="text-xs text-slate-500"></p>
     </div>
   </div>
 
   <!-- MODAL: HISTORIAL POR EQUIPO -->
   <div id="eqHistModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card border border-slate-700 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
         <div>
-          <h3 id="eqHistTitle" class="text-base font-bold text-white"></h3>
-          <p id="eqHistSub" class="text-xs text-slate-400 mt-0.5"></p>
+          <h3 id="eqHistTitle" class="text-base font-bold text-slate-900"></h3>
+          <p id="eqHistSub" class="text-xs text-slate-500 mt-0.5"></p>
         </div>
-        <button onclick="closeModal('eqHistModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('eqHistModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div id="eqHistList" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
     </div>
@@ -522,18 +734,18 @@
 
   <!-- MODAL: REPORTE WHATSAPP -->
   <div id="waModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="glass-card border border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <i class="fa-brands fa-whatsapp text-emerald-400 text-lg"></i>
-          <span>Reporte de Hallazgos Activos para WhatsApp</span>
+    <div class="glass-card border border-slate-200 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-brands fa-whatsapp text-emerald-700 text-lg"></i>
+          <span id="waModalTitle">Reporte de Hallazgos Activos para WhatsApp</span>
         </h3>
-        <button onclick="closeModal('waModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="closeModal('waModal')" class="text-slate-500 hover:text-slate-900"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <textarea id="waText" rows="14" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-200 mono leading-relaxed focus:outline-none"></textarea>
+      <textarea id="waText" rows="14" class="w-full bg-[#F4F6F8] border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 mono leading-relaxed focus:outline-none"></textarea>
       <div class="flex justify-end gap-2">
-        <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-800 text-slate-300">Cerrar</button>
-        <button onclick="copyWaText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center gap-2">
+        <button onclick="closeModal('waModal')" class="px-4 py-2 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
+        <button onclick="copyWaText()" class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-white flex items-center gap-2">
           <i class="fa-regular fa-copy"></i>
           <span>Copiar Mensaje</span>
         </button>
@@ -541,8 +753,159 @@
     </div>
   </div>
 
+  <!-- Aviso flotante de sincronización -->
+  <div id="appToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] hidden max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center"></div>
+
 <script type="module">
-import { db, ref, onValue, set } from './js/firebase-config.js';
+import { db, ref, onValue, set, update } from './js/firebase-config.js';
+
+// ============================================================================
+// UTILIDADES DE FECHA Y VALIDACIÓN
+// ============================================================================
+function formatDateLocal(dt) {
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function todayISO() {
+  return formatDateLocal(new Date());
+}
+
+function addDaysISO(baseStr, days) {
+  let base = baseStr ? new Date(baseStr + 'T00:00:00') : new Date();
+  if (isNaN(base.getTime())) base = new Date();
+  base.setDate(base.getDate() + (Number(days) || 0));
+  return formatDateLocal(base);
+}
+
+function isValidMhCode(code) {
+  return /^MH\d{3,6}[A-Z]?$/.test(String(code || '').trim().toUpperCase());
+}
+
+const ORIGEN_LABELS = {
+  TERRENO: 'Terreno',
+  PLATAFORMA: 'Plataforma análisis',
+  SAP: 'Aviso SAP / OM',
+  EXTERNO: 'Reporte externo'
+};
+
+// Frecuencia sugerida de seguimiento según severidad (editable en pantalla y persistida en el navegador).
+const FREQ_STORAGE_KEY = 'moncon_hallazgos_freq_v1';
+const FREQ_DEFAULT = { CRITICA: 3, ALTA: 7, MEDIA: 15 };
+let FREQ_SUGERIDA = { ...FREQ_DEFAULT };
+
+function loadFreqConfig() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FREQ_STORAGE_KEY) || 'null');
+    if (raw && typeof raw === 'object') {
+      ['CRITICA', 'ALTA', 'MEDIA'].forEach(sev => {
+        const val = parseInt(raw[sev], 10);
+        if (Number.isFinite(val) && val >= 1 && val <= 365) FREQ_SUGERIDA[sev] = val;
+      });
+    }
+  } catch (err) {
+    console.warn('No se pudo leer la configuración de frecuencias:', err);
+  }
+}
+
+function persistFreqConfig() {
+  try {
+    localStorage.setItem(FREQ_STORAGE_KEY, JSON.stringify(FREQ_SUGERIDA));
+  } catch (err) {
+    console.warn('No se pudo guardar la configuración de frecuencias:', err);
+  }
+}
+
+function freqSugerida(severidad) {
+  return FREQ_SUGERIDA[severidad] || FREQ_DEFAULT.ALTA;
+}
+
+function refreshFreqHints() {
+  const set = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  set('freqHintCritica', FREQ_SUGERIDA.CRITICA);
+  set('freqHintAlta', FREQ_SUGERIDA.ALTA);
+  set('freqHintMedia', FREQ_SUGERIDA.MEDIA);
+}
+
+function openFreqConfigModal() {
+  document.getElementById('cfgFreqCritica').value = FREQ_SUGERIDA.CRITICA;
+  document.getElementById('cfgFreqAlta').value = FREQ_SUGERIDA.ALTA;
+  document.getElementById('cfgFreqMedia').value = FREQ_SUGERIDA.MEDIA;
+  document.getElementById('freqConfigModal').classList.remove('hidden');
+}
+
+function saveFreqConfigFromModal() {
+  const read = (id, fallback) => {
+    const val = parseInt(document.getElementById(id).value, 10);
+    return Number.isFinite(val) ? Math.max(1, Math.min(365, val)) : fallback;
+  };
+  FREQ_SUGERIDA = {
+    CRITICA: read('cfgFreqCritica', FREQ_DEFAULT.CRITICA),
+    ALTA: read('cfgFreqAlta', FREQ_DEFAULT.ALTA),
+    MEDIA: read('cfgFreqMedia', FREQ_DEFAULT.MEDIA)
+  };
+  persistFreqConfig();
+  closeModal('freqConfigModal');
+  refreshFreqHints();
+  showToast(`Frecuencias actualizadas: Crítica ${FREQ_SUGERIDA.CRITICA}D · Alta ${FREQ_SUGERIDA.ALTA}D · Media ${FREQ_SUGERIDA.MEDIA}D.`);
+}
+
+function resetFreqConfig(closeAfter = false) {
+  FREQ_SUGERIDA = { ...FREQ_DEFAULT };
+  persistFreqConfig();
+  document.getElementById('cfgFreqCritica').value = FREQ_SUGERIDA.CRITICA;
+  document.getElementById('cfgFreqAlta').value = FREQ_SUGERIDA.ALTA;
+  document.getElementById('cfgFreqMedia').value = FREQ_SUGERIDA.MEDIA;
+  refreshFreqHints();
+  if (closeAfter) closeModal('freqConfigModal');
+  showToast('Frecuencias restauradas a los valores por defecto.');
+}
+
+loadFreqConfig();
+
+function origenLabel(origen) {
+  return ORIGEN_LABELS[origen] || ORIGEN_LABELS.TERRENO;
+}
+
+const ORIGEN_KEYS = ['TERRENO', 'PLATAFORMA', 'SAP', 'EXTERNO'];
+
+function emptyOrigenCounts() {
+  return { TERRENO: 0, PLATAFORMA: 0, SAP: 0, EXTERNO: 0 };
+}
+
+function originSummary(counts) {
+  return ORIGEN_KEYS
+    .filter(k => counts && counts[k])
+    .map(k => `${origenLabel(k)} ${counts[k]}`)
+    .join(' · ');
+}
+
+function getSeguimientos(f) {
+  return Array.isArray(f && f.seguimientos) ? f.seguimientos.filter(s => s && s.nota) : [];
+}
+
+function lastFollowup(f) {
+  const list = getSeguimientos(f);
+  if (!list.length) return null;
+  return list.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))[0];
+}
+
+function showToast(message, isError = false) {
+  const el = document.getElementById('appToast');
+  if (!el) return;
+  el.textContent = message;
+  el.className = isError
+    ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] max-w-md w-[calc(100%-2rem)] rounded-xl bg-rose-700 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center'
+    : 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center';
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => el.classList.add('hidden'), 4200);
+}
+
 // Diccionario de equipos de Mina Los Colorados para autocompletar Área
 const EQ_AREA_MAP = {"MH3121":"AR61","MH3471":"AR82","MH3479":"AR82","MH2716":"AR53","MH2717":"AR53","MH27100A":"AR61","MH27100B":"AR61","MH3410":"AR53","MH3403":"AR53","MH2793":"AR61","MH2709":"AR52","MH3411":"AR53","MH3412":"AR53","MH3421":"AR53","MH3422":"AR53","MH3423":"AR53","MH3020":"AR84","MH3321":"AR82","MH3322":"AR82","MH3323":"AR82","MH3324":"AR82","MH3003":"AR54","MH2713":"AR52","MH2728":"AR54","MH3280":"AR61","MH2726":"AR54","MH2724":"AR54","MH27155":"AR54","MH2421":"AR82","MH27203":"AR82","MH27206":"AR82","MH27207":"AR82","MH27210":"AR82","MH27153":"AR54","MH3443":"AR61","MH3442":"AR61","MH3444":"AR61","MH3445":"AR61","MH3446":"AR61","MH3447":"AR61","MH27306":"AR84","MH3448":"AR61","MH3449":"AR61","MH3450":"AR61","MH3451":"AR61","MH27138":"AR54","MH27136":"AR54","MH27144":"AR54","MH27143":"AR54","MH2702":"AR50","MH3472":"AR82","MH3473":"AR82","MH3474":"AR82","MH3475":"AR82","MH3476":"AR82","MH3477":"AR82","MH3478":"AR82","MH3480":"AR82","MH27100":"AR61","MH27101":"AR61","MH3120":"AR61","MH3481":"AR82","MH3482":"AR82","MH3483":"AR82","MH3484":"AR82","MH3485":"AR82","MH3486":"AR82","MH27501":"AR84","MH27502":"AR84","MH27504":"AR84","MH27505":"AR84","MH3103":"AR52","MH2401":"AR51","MH2701":"AR51","MH2730":"AR54","MH2727":"AR54","MH2501":"AR52","MH2708":"AR52","MH2710":"AR52","MH2712":"AR52","MH2714":"AR52","MH27141":"AR54","MH2729":"AR54","MH2798":"AR61","AR52":"AR52","AR82":"AR82","MH2720":"AR52","MH2721":"AR52","MH27401":"AR55","MH27402":"AR55","MH27403":"AR55","MH27404":"AR55","MH27405":"AR55","MH27406":"AR55","MH27407":"AR55","MH27408":"AR55","MH3141":"AR55","MH3142":"AR55","MH2741":"AR55","MH3401":"AR53","MH3402":"AR53","MH3404":"AR53","MH3405":"AR53","MH3406":"AR53","MH3407":"AR53","MH3408":"AR53","MH3409":"AR53","MH3424":"AR53","MH27133":"AR54","MH27134":"AR54","MH27135":"AR54","MH2718A":"AR49","MH2718":"AR49","MH2718B":"AR49","MH2703":"AR52","MH2704":"AR52","MH2705":"AR52","MH2706":"AR52","MH2711":"AR52","MH27204":"AR52","MH27205":"AR52","MH3102":"AR52","MH27208":"AR82","MH27211":"AR82","MH27213":"AR82","MH27214":"AR82","MH27215":"AR82","MH27216":"AR82","MH27219":"AR82","MH27220":"AR82","MH3105":"AR82","MH27302":"AR84","MH27303":"AR84","MH27304":"AR84","MH27305":"AR84","MH2790":"AR61","MH2791":"AR61","MH27310":"AR84","MH3130":"AR84","MH27150":"AR61","MH27151":"AR61","MH2780":"AR61","MH2781":"AR61","MH2782":"AR61","MH2783":"AR61","MH2785":"AR61","MH2786":"AR61","MH2787":"AR61","MH2788":"AR61","MH2715":"AR52","MH3104":"AR82","MH4044":"AR82","MH4045":"AR82","MH2784":"AR61","MH2792":"AR61","MH2794":"AR61","MH2795":"AR61","MH2796":"AR61","MH2797":"AR61","MH2799":"AR61","MH3101":"AR51","MH3413":"AR53","MH3414":"AR53","MH3415":"AR53","MH3416":"AR53","MH3417":"AR53","MH3418":"AR53","MH3419":"AR53","MH3420":"AR53","MH3002":"AR54","MH27209":"AR82","MH27212":"AR82","MH2402":"AR52","MH2502":"AR82","MH8005C":"SSEE","MH8005D":"SSEE","MH8100":"SSEE","MH27503":"AR54","MH81100":"SSEE","MH8005B":"LINEA ELECTRICA","MH4004":"AR50","MH4043":"AR82","MH8001":"SSEE","MH8004B":"LITR","MH2723":"AR54","MH8005A":"LINEA ELECTRICA","MH4041":"AR82","MH3256":"AR61","MH3257":"AR61","MH3258":"AR61","MH3259":"AR61","MH3260":"AR61","MH3261":"AR61","MH3262":"AR61","MH3263":"AR61","MH3264":"AR61","MH3265":"AR61","MH3266":"AR61","MH3267":"AR61","MH3268":"AR61","MH3269":"AR61","MH3270":"AR61","MH3271":"AR61","MH3001":"AR54","MH27137":"AR54","MH27120":"AR61","MH27148":"AR61","MH27149":"AR61","MH3212":"AR53","MH3213":"AR53","MH3216":"AR53","MH3217":"AR53","MH3218":"AR53","MH3219":"AR53","MH3220":"AR53","MH3221":"AR53","MH3222":"AR53","MH3223":"AR53","MH3252":"AR61","MH3253":"AR61","MH3254":"AR61","MH3255":"AR61","MH4042":"AR82","MH3201":"AR50","MH3202":"AR50","MH3203":"AR50","MH3204":"AR50","MH3205":"AR50","MH4001":"AR51","MH4005":"AR52","MH27142":"AR54","MH4069":"AR49","M22402":"AR52","MH3287":"AR82","MH3288":"AR82","AR55":"AR55","AR84":"AR84","AR49":"AR49","AR53":"AR53","MH3290":"AR82","MH3293":"AR82","MH3294":"AR82","MH3295":"AR82","MH3296":"AR82","MH3297":"AR82","MH3291":"AR82","MH3292":"AR82","MH3207":"AR52","MH3208":"AR52","MH3209":"AR52","MH3210":"AR52","MH3289":"AR82","MH27147":"AR61"};
 
@@ -623,35 +986,113 @@ const INITIAL_FINDINGS = [
 ];
 
 const NODE_HALLAZGOS = 'moncon_hallazgos_v3';
+const NODE_CICLOS_CONFIG = 'moncon_ciclos_config_v3';
 let findings = [];
+let ciclosConfig = {};
 let editingId = null;
 let resolvingId = null;
+let followupId = null;
 let currentPhotoBase64 = '';
 let currentTab = 'activos';
 let quickFilterMode = 'ALL';
 
+const ANALYSIS_PERIOD_KEY = 'moncon_hallazgos_period_v1';
+let analysisPeriod = 'ALL';
+
+function loadAnalysisPeriod() {
+  try {
+    const raw = localStorage.getItem(ANALYSIS_PERIOD_KEY);
+    if (['ALL', '12', '6', '3'].includes(raw)) analysisPeriod = raw;
+  } catch (err) {
+    console.warn('No se pudo leer el periodo de análisis:', err);
+  }
+}
+
+function setAnalysisPeriod(value) {
+  analysisPeriod = ['ALL', '12', '6', '3'].includes(String(value)) ? String(value) : 'ALL';
+  try {
+    localStorage.setItem(ANALYSIS_PERIOD_KEY, analysisPeriod);
+  } catch (err) {
+    console.warn('No se pudo guardar el periodo de análisis:', err);
+  }
+  const sel = document.getElementById('analysisPeriod');
+  if (sel) sel.value = analysisPeriod;
+  renderRankingTable();
+}
+
+function analysisStartDate() {
+  if (analysisPeriod === 'ALL') return '';
+  const refStr = (document.getElementById('todayRefInput') || {}).value || todayISO();
+  const ref = new Date(refStr + 'T00:00:00');
+  const base = isNaN(ref.getTime()) ? new Date() : ref;
+  const start = new Date(base.getFullYear(), base.getMonth() - (Number(analysisPeriod) - 1), 1);
+  return formatDateLocal(start);
+}
+
+function analysisFindings() {
+  const start = analysisStartDate();
+  if (!start) return findings;
+  return findings.filter(f => String(f.fechaDeteccion || '') >= start);
+}
+
+function analysisMonthCount() {
+  if (analysisPeriod !== 'ALL') return Number(analysisPeriod);
+  const dates = findings
+    .map(f => String(f.fechaDeteccion || ''))
+    .filter(d => /^\d{4}-\d{2}/.test(d))
+    .sort();
+  if (!dates.length) return 12;
+
+  const first = new Date(dates[0] + 'T00:00:00');
+  const refStr = (document.getElementById('todayRefInput') || {}).value || todayISO();
+  const ref = new Date(refStr + 'T00:00:00');
+  if (isNaN(first.getTime()) || isNaN(ref.getTime())) return 12;
+
+  const diff = (ref.getFullYear() - first.getFullYear()) * 12 + (ref.getMonth() - first.getMonth()) + 1;
+  return Math.max(1, Math.min(24, diff));
+}
+
+loadAnalysisPeriod();
+
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('todayRefInput').value = '2026-12-03';
+  document.getElementById('todayRefInput').value = todayISO();
   loadFindings();
+  loadCiclosConfig();
+  refreshFreqHints();
+  const periodSel = document.getElementById('analysisPeriod');
+  if (periodSel) periodSel.value = analysisPeriod;
   populateDatalistAndFilters();
   renderAll();
 
   document.getElementById('todayRefInput').addEventListener('change', renderAll);
   document.getElementById('searchInput').addEventListener('input', renderAll);
   document.getElementById('areaFilter').addEventListener('change', renderAll);
+  document.getElementById('origenFilter').addEventListener('change', renderAll);
   document.getElementById('sevFilter').addEventListener('change', renderAll);
   document.getElementById('techFilter').addEventListener('change', renderAll);
   document.getElementById('importFileInput').addEventListener('change', handleImportFile);
 });
 
+function loadCiclosConfig() {
+  onValue(ref(db, NODE_CICLOS_CONFIG), (snapshot) => {
+    ciclosConfig = snapshot.val() || {};
+  }, (err) => {
+    console.error('Error leyendo configuración de ciclos:', err);
+  });
+}
+
 function loadFindings() {
   onValue(ref(db, NODE_HALLAZGOS), (snapshot) => {
     const data = snapshot.val();
     if (data) {
-      findings = Array.isArray(data) ? data : Object.values(data);
+      const list = Array.isArray(data) ? data : Object.values(data);
+      // Solo se conservan equipos MH; el resto se descarta de la vista.
+      findings = list.filter(f => f && isValidMhCode(f.equipo));
     } else {
-      findings = [...INITIAL_FINDINGS];
-      set(ref(db, NODE_HALLAZGOS), INITIAL_FINDINGS);
+      // Los datos de ejemplo solo se cargan de forma explícita con ?demo=1.
+      const demo = new URLSearchParams(window.location.search).get('demo') === '1';
+      findings = demo ? [...INITIAL_FINDINGS] : [];
+      if (demo) set(ref(db, NODE_HALLAZGOS), INITIAL_FINDINGS);
     }
     populateDatalistAndFilters();
     renderAll();
@@ -661,6 +1102,8 @@ function loadFindings() {
 }
 
 function saveFindings() {
+  // Refuerzo: nunca guardar registros que no empiecen con MH.
+  findings = findings.filter(f => f && isValidMhCode(f.equipo));
   set(ref(db, NODE_HALLAZGOS), findings)
     .catch(err => alert('Error al sincronizar con Firebase: ' + err.message));
 }
@@ -691,7 +1134,9 @@ function autoFillArea(val) {
 // RENDERIZADO PRINCIPAL
 // ============================================================================
 function renderAll() {
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
+  // Refuerzo final: la vista nunca muestra ni cuenta equipos que no sean MH.
+  findings = findings.filter(f => f && isValidMhCode(f.equipo));
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
   const activos = findings.filter(f => f.estado === 'ACTIVO');
   const resueltos = findings.filter(f => f.estado === 'RESUELTO');
 
@@ -716,12 +1161,14 @@ function renderAll() {
 function applyCommonFilters(list) {
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
   const area = document.getElementById('areaFilter').value;
+  const origen = document.getElementById('origenFilter').value;
   const sev = document.getElementById('sevFilter').value;
   const tech = document.getElementById('techFilter').value;
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
   return list.filter(f => {
     if (area !== 'ALL' && f.area !== area) return false;
+    if (origen !== 'ALL' && (f.origen || 'TERRENO') !== origen) return false;
     if (sev !== 'ALL' && f.severidad !== sev) return false;
     if (tech !== 'ALL' && f.tecnica !== tech) return false;
 
@@ -729,7 +1176,8 @@ function applyCommonFilters(list) {
     if (quickFilterMode === 'SEGUIMIENTO_HOY' && !(f.proximoSeg && f.proximoSeg <= todayStr)) return false;
 
     if (q) {
-      const hay = `${f.equipo} ${f.area} ${f.componente} ${f.descripcion} ${f.aviso} ${f.accion} ${f.notaCierre}`.toLowerCase();
+      const segs = getSeguimientos(f).map(s => s.nota).join(' ');
+      const hay = `${f.equipo} ${f.area} ${f.componente} ${f.descripcion} ${f.aviso} ${f.accion} ${f.notaCierre} ${origenLabel(f.origen || 'TERRENO')} ${segs}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -746,106 +1194,192 @@ function renderActivosCards(activos, todayStr) {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div class="col-span-full glass-card rounded-2xl p-10 text-center space-y-2">
-        <i class="fa-solid fa-circle-check text-emerald-400 text-3xl"></i>
-        <p class="text-sm font-bold text-white">No hay condiciones activas con los filtros seleccionados</p>
-        <p class="text-xs text-slate-400">Haz clic en "+ Nuevo Hallazgo" para registrar un dato de terreno o revisa el Histórico de Resueltos.</p>
+        <i class="fa-solid fa-circle-check text-emerald-700 text-3xl"></i>
+        <p class="text-sm font-bold text-slate-900">No hay condiciones activas con los filtros seleccionados</p>
+        <p class="text-xs text-slate-500">Haz clic en "+ Nuevo Hallazgo" para registrar un dato de terreno o revisa el Histórico de Resueltos.</p>
       </div>`;
     return;
   }
 
   grid.innerHTML = filtered.map(f => {
     let sevBadge = '';
-    let borderClass = 'border-slate-800';
+    let borderClass = 'border-slate-200';
     if (f.severidad === 'CRITICA') {
-      sevBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40">🔴 CRÍTICA</span>';
-      borderClass = 'border-rose-500/40';
+      sevBadge = '<span class="px-1 py-0 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold">CRÍTICA</span>';
+      borderClass = 'border-rose-200';
     } else if (f.severidad === 'ALTA') {
-      sevBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/40">🟠 ALTA</span>';
-      borderClass = 'border-amber-500/30';
+      sevBadge = '<span class="px-1 py-0 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[9px] font-bold">ALTA</span>';
+      borderClass = 'border-amber-200';
     } else {
-      sevBadge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-400 border border-sky-500/40">🟡 MEDIA</span>';
+      sevBadge = '<span class="px-1 py-0 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[9px] font-bold">MEDIA</span>';
     }
 
+    const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
     const isDue = f.proximoSeg && f.proximoSeg <= todayStr;
     const segBadge = isDue
-      ? `<span class="px-2 py-0.5 rounded bg-purple-500/25 text-purple-300 border border-purple-500/40 font-bold text-[10px]"><i class="fa-solid fa-bell mr-1"></i>Seguimiento: ${f.proximoSeg}</span>`
-      : `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium text-[10px] mono">Próx. seg: ${f.proximoSeg || '—'}</span>`;
+      ? `<span class="text-purple-700 font-bold"><i class="fa-solid fa-bell mr-0.5"></i>${escapeHtml(f.proximoSeg)}</span>`
+      : `<span>Próx. ${escapeHtml(f.proximoSeg || '—')}</span>`;
 
-    const photoHtml = f.foto
-      ? `<div class="relative group cursor-pointer overflow-hidden rounded-xl border border-slate-700/80 h-40 bg-slate-950" onclick="openPhotoViewer('${f.id}')">
-           <img src="${f.foto}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-           <div class="absolute bottom-2 right-2 bg-black/75 text-white text-[10px] px-2 py-1 rounded-md backdrop-blur-sm">
-             <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>Ampliar foto
-           </div>
-         </div>`
-      : `<div class="rounded-xl border border-dashed border-slate-800 h-20 flex items-center justify-center text-slate-500 text-xs bg-slate-900/40 cursor-pointer hover:border-slate-600" onclick="openEditFindingModal('${f.id}')">
-           <i class="fa-solid fa-camera mr-2"></i>Sin foto referencial (clic para adjuntar)
-         </div>`;
+    const thumbHtml = f.foto
+      ? `<img src="${escapeHtml(f.foto)}" alt="Evidencia ${escapeHtml(f.equipo)}" class="w-full h-full object-cover" />`
+      : `<i class="fa-solid fa-camera text-slate-400"></i>`;
 
     // Contar cuántas veces ha fallado este equipo en total
     const totalHistEq = findings.filter(x => x.equipo === f.equipo).length;
+    const lastSeg = lastFollowup(f);
+    const lastSegText = lastSeg && lastSeg.nota.length > 160 ? lastSeg.nota.slice(0, 160) + '…' : (lastSeg ? lastSeg.nota : '');
 
     return `
-      <article class="glass-card rounded-2xl p-4 border ${borderClass} flex flex-col justify-between space-y-3.5 shadow-lg">
-        <div class="space-y-3">
-          <!-- Cabecera Card -->
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold text-xs mono">${escapeHtml(f.area)}</span>
-                <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="text-base font-extrabold text-white hover:text-amber-400 mono underline decoration-slate-700 underline-offset-2" title="Ver historial de fallas de este equipo">
-                  ${escapeHtml(f.equipo)}
-                </button>
-                ${sevBadge}
-              </div>
-              <div class="text-xs font-semibold text-amber-300/90 mt-1">
-                <i class="fa-solid fa-cog mr-1 text-[11px]"></i>${escapeHtml(f.componente)}
-                <span class="text-slate-500 mx-1">·</span>
-                <span class="text-slate-400 font-normal">${escapeHtml(f.tecnica)}</span>
-              </div>
-            </div>
-
-            <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="px-2 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 text-[10px] font-bold whitespace-nowrap" title="Historial de eventos en este equipo">
-              <i class="fa-solid fa-clock-rotate-left mr-1"></i>${totalHistEq} reg.
-            </button>
+      <article onclick="openFindingDetail('${escapeHtml(f.id)}')" class="glass-card rounded-lg px-2.5 py-2 border ${borderClass} flex items-center gap-2 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
+        <div class="w-9 h-9 flex-shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
+          ${thumbHtml}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="px-1 py-0 rounded bg-slate-100 text-slate-500 font-bold text-[9px] mono">${escapeHtml(f.area)}</span>
+            <span class="text-xs font-extrabold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
+            ${sevBadge}
+            <span class="ml-auto inline-flex items-center gap-1 text-[9px] text-slate-400 whitespace-nowrap">
+              <i class="fa-solid fa-clock-rotate-left"></i>${totalHistEq}
+              <i class="fa-solid fa-chevron-right text-[8px] text-sky-600"></i>
+            </span>
           </div>
-
-          <!-- Imagen -->
-          ${photoHtml}
-
-          <!-- Descripción -->
-          <div class="space-y-1.5">
-            <p class="text-xs text-slate-200 leading-relaxed">${escapeHtml(f.descripcion)}</p>
-            ${f.accion ? `<p class="text-[11px] text-slate-400 bg-slate-900/70 p-2 rounded-lg border border-slate-800"><strong class="text-slate-300">Plan:</strong> ${escapeHtml(f.accion)}</p>` : ''}
+          <div class="text-[10px] text-amber-700 truncate leading-tight mt-0.5">
+            <i class="fa-solid fa-cog mr-0.5 text-[9px]"></i>${escapeHtml(f.componente)}
+            <span class="text-slate-400 mx-0.5">·</span><span class="text-slate-500 font-normal">${escapeHtml(f.tecnica)}</span>
           </div>
-
-          <!-- Metadatos Fechas y Aviso -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
-            <span class="text-slate-400 mono"><i class="fa-regular fa-calendar mr-1"></i>Det: ${f.fechaDeteccion}</span>
-            ${f.aviso ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
+          <p class="text-[10px] text-slate-600 leading-tight line-clamp-1 mt-0.5">${escapeHtml(f.descripcion)}</p>
+          <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0 text-[9px] text-slate-400 leading-tight mt-0.5">
+            <span class="mono"><i class="fa-regular fa-calendar mr-0.5"></i>${escapeHtml(f.fechaDeteccion)}</span>
+            ${f.aviso ? `<span class="text-blue-600 font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
+            ${f.syncCiclos !== false ? `<span class="text-purple-600 font-semibold"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>${freq}D</span>` : ''}
             ${segBadge}
           </div>
-        </div>
-
-        <!-- Botones de Acción -->
-        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800/80">
-          <div class="flex items-center gap-1.5">
-            <button onclick="openEditFindingModal('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition" title="Editar hallazgo o cambiar fecha seguimiento">
-              <i class="fa-solid fa-pen"></i>
-            </button>
-            <button onclick="postponeFollowup('${f.id}')" class="px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold transition" title="Controlado hoy: reprogramar próximo seguimiento (+${f.freqDias}d)">
-              <i class="fa-solid fa-forward-step mr-1"></i>+${f.freqDias}d
-            </button>
-          </div>
-
-          <button onclick="openResolveModal('${f.id}')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
-            <i class="fa-solid fa-check"></i>
-            <span>Problema Resuelto</span>
-          </button>
         </div>
       </article>
     `;
   }).join('');
+}
+
+function openFindingDetail(id) {
+  const f = findings.find(x => x.id === id);
+  if (!f) return;
+
+  const freq = Math.max(1, Math.min(365, Number(f.freqDias) || 7));
+  const totalHistEq = findings.filter(x => x.equipo === f.equipo).length;
+  const sevBadge = f.severidad === 'CRITICA'
+    ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold">🔴 CRÍTICA</span>'
+    : (f.severidad === 'ALTA'
+      ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-300 text-[10px] font-bold">🟠 ALTA</span>'
+      : '<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[10px] font-bold">🟡 MEDIA</span>');
+  const estadoBadge = f.estado === 'ACTIVO'
+    ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold">ACTIVO</span>'
+    : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold">RESUELTO</span>';
+
+  const seguimientos = getSeguimientos(f).slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+  const seguimientosHtml = seguimientos.length
+    ? seguimientos.map(s => `
+        <div class="border-l-2 border-sky-200 pl-2.5 py-0.5">
+          <div class="text-[10px] font-bold text-slate-700 mono">${escapeHtml(s.fecha)}${s.proximo ? ` <span class="font-normal text-slate-400">· próx. ${escapeHtml(s.proximo)}</span>` : ''}</div>
+          <div class="text-[11px] text-slate-600">${escapeHtml(s.nota)}</div>
+        </div>
+      `).join('')
+    : '<p class="text-[11px] text-slate-500">Sin seguimientos registrados aún.</p>';
+
+  const photoHtml = f.foto
+    ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
+    : `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin foto referencial</div>`;
+
+  const actions = f.estado === 'ACTIVO'
+    ? `
+      <button onclick="postponeFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold"><i class="fa-solid fa-forward-step mr-1"></i>+${freq}d</button>
+      <button onclick="followupFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold"><i class="fa-solid fa-notes-medical mr-1"></i>Seguimiento</button>
+      <button onclick="resolveFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Resolver</button>
+    `
+    : `
+      <button onclick="reopenFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i>Reabrir</button>
+    `;
+
+  document.getElementById('findingDetailTitle').textContent = `${f.equipo} · ${f.area}`;
+  document.getElementById('findingDetailSub').textContent = `${f.componente} · ${f.tecnica} · ${origenLabel(f.origen || 'TERRENO')} · Detectado ${f.fechaDeteccion}`;
+
+  document.getElementById('findingDetailBody').innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      ${sevBadge}
+      ${estadoBadge}
+      ${f.aviso ? `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold mono">${escapeHtml(f.aviso)}</span>` : ''}
+      ${f.syncCiclos !== false ? `<span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Ciclos ${freq}D</span>` : ''}
+    </div>
+
+    ${photoHtml}
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+      <div class="rounded-lg bg-sky-50 border border-sky-200 py-2">
+        <div class="text-sm font-extrabold text-sky-700 mono">${escapeHtml(f.fechaDeteccion)}</div>
+        <div class="text-[9px] uppercase font-semibold text-sky-700/80">Detección</div>
+      </div>
+      <div class="rounded-lg bg-purple-50 border border-purple-200 py-2">
+        <div class="text-sm font-extrabold text-purple-700 mono">${escapeHtml(f.proximoSeg || '—')}</div>
+        <div class="text-[9px] uppercase font-semibold text-purple-700/80">Próximo control</div>
+      </div>
+      <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
+        <div class="text-sm font-extrabold text-slate-700 mono">${freq} días</div>
+        <div class="text-[9px] uppercase font-semibold text-slate-500">Frecuencia</div>
+      </div>
+      <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
+        <div class="text-sm font-extrabold text-slate-700 mono">${totalHistEq}</div>
+        <div class="text-[9px] uppercase font-semibold text-slate-500">Registros equipo</div>
+      </div>
+    </div>
+
+    <div>
+      <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Descripción del hallazgo</h4>
+      <p class="text-xs text-slate-700 leading-relaxed">${escapeHtml(f.descripcion)}</p>
+    </div>
+
+    ${f.accion ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1">Plan / Acción recomendada</h4><p class="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">${escapeHtml(f.accion)}</p></div>` : ''}
+
+    ${f.estado === 'RESUELTO' && f.notaCierre ? `<div><h4 class="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-1">Cierre (${escapeHtml(f.fechaResuelto || '')})</h4><p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200 leading-relaxed">${escapeHtml(f.notaCierre)}</p></div>` : ''}
+
+    <div>
+      <h4 class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Memoria de seguimiento (${seguimientos.length})</h4>
+      <div class="space-y-2 max-h-48 overflow-y-auto pr-1">${seguimientosHtml}</div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200">
+      <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial equipo</button>
+      <button onclick="editFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
+      ${actions}
+      <button onclick="closeModal('findingDetailModal')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
+    </div>
+  `;
+
+  document.getElementById('findingDetailModal').classList.remove('hidden');
+}
+
+function editFindingFromDetail(id) {
+  closeModal('findingDetailModal');
+  openEditFindingModal(id);
+}
+
+function followupFindingFromDetail(id) {
+  closeModal('findingDetailModal');
+  openFollowupModal(id);
+}
+
+function postponeFindingFromDetail(id) {
+  closeModal('findingDetailModal');
+  postponeFollowup(id);
+}
+
+function resolveFindingFromDetail(id) {
+  closeModal('findingDetailModal');
+  openResolveModal(id);
+}
+
+function reopenFindingFromDetail(id) {
+  closeModal('findingDetailModal');
+  reopenFinding(id);
 }
 
 function renderHistoricoTable(resueltos) {
@@ -859,27 +1393,27 @@ function renderHistoricoTable(resueltos) {
   }
 
   tbody.innerHTML = filtered.map(f => `
-    <tr class="hover:bg-slate-800/40 transition">
+    <tr class="hover:bg-slate-100 transition">
       <td class="py-2.5 px-3.5">
         ${f.foto
-          ? `<img src="${f.foto}" onclick="openPhotoViewer('${f.id}')" class="w-12 h-10 object-cover rounded border border-slate-700 cursor-pointer hover:scale-110 transition" />`
-          : '<span class="text-slate-600 text-[10px]">Sin foto</span>'}
+          ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
+          : '<span class="text-slate-500 text-[10px]">Sin foto</span>'}
       </td>
-      <td class="py-2.5 px-3 font-semibold text-slate-300 mono">${escapeHtml(f.area)}</td>
+      <td class="py-2.5 px-3 font-semibold text-slate-500 mono">${escapeHtml(f.area)}</td>
       <td class="py-2.5 px-3">
-        <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="font-bold text-white hover:text-amber-400 mono underline decoration-slate-700">${escapeHtml(f.equipo)}</button>
+        <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="font-bold text-slate-900 hover:text-blue-600 mono underline decoration-slate-300">${escapeHtml(f.equipo)}</button>
       </td>
-      <td class="py-2.5 px-3 text-amber-300 font-medium">${escapeHtml(f.componente)}</td>
-      <td class="py-2.5 px-3 text-slate-400">${escapeHtml(f.tecnica)}</td>
-      <td class="py-2.5 px-3 max-w-[240px] truncate text-slate-300" title="${escapeHtml(f.descripcion)}">${escapeHtml(f.descripcion)}</td>
-      <td class="py-2.5 px-3 mono text-slate-400 whitespace-nowrap">${f.fechaDeteccion}</td>
-      <td class="py-2.5 px-3 mono text-emerald-400 font-bold whitespace-nowrap">${f.fechaResuelto}</td>
+      <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(f.componente)}</td>
+      <td class="py-2.5 px-3 text-slate-500">${escapeHtml(f.tecnica)}</td>
+      <td class="py-2.5 px-3 max-w-[240px] truncate text-slate-500" title="${escapeHtml(f.descripcion)}">${escapeHtml(f.descripcion)}</td>
+      <td class="py-2.5 px-3 mono text-slate-500 whitespace-nowrap">${escapeHtml(f.fechaDeteccion)}</td>
+      <td class="py-2.5 px-3 mono text-emerald-700 font-bold whitespace-nowrap">${escapeHtml(f.fechaResuelto)}</td>
       <td class="py-2.5 px-3 max-w-[240px] truncate text-emerald-200/90" title="${escapeHtml(f.notaCierre)}">${escapeHtml(f.notaCierre)}</td>
       <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-        <button onclick="reopenFinding('${f.id}')" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-[11px]">
+        <button onclick="reopenFinding('${escapeHtml(f.id)}')" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
           <i class="fa-solid fa-rotate-left"></i>
         </button>
-        <button onclick="deleteFinding('${f.id}')" title="Eliminar registro" class="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 text-[11px]">
+        <button onclick="deleteFinding('${escapeHtml(f.id)}')" title="Eliminar registro" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
@@ -887,9 +1421,9 @@ function renderHistoricoTable(resueltos) {
   `).join('');
 }
 
-function renderRankingTable() {
+function buildEquipmentRanking(list = findings) {
   const map = new Map();
-  for (const f of findings) {
+  for (const f of list) {
     if (!map.has(f.equipo)) {
       map.set(f.equipo, {
         equipo: f.equipo,
@@ -897,6 +1431,10 @@ function renderRankingTable() {
         total: 0,
         activos: 0,
         resueltos: 0,
+        criticos: 0,
+        criticosActivos: 0,
+        ultimo: '',
+        origenes: emptyOrigenCounts(),
         componentes: {},
         tecnicas: {}
       });
@@ -905,18 +1443,233 @@ function renderRankingTable() {
     item.total++;
     if (f.estado === 'ACTIVO') item.activos++;
     else item.resueltos++;
+    if (f.severidad === 'CRITICA') {
+      item.criticos++;
+      if (f.estado === 'ACTIVO') item.criticosActivos++;
+    }
+    if (String(f.fechaDeteccion || '') > item.ultimo) item.ultimo = f.fechaDeteccion || '';
+    item.origenes[f.origen || 'TERRENO']++;
 
     const comp = f.componente || 'General';
     item.componentes[comp] = (item.componentes[comp] || 0) + 1;
     item.tecnicas[f.tecnica] = (item.tecnicas[f.tecnica] || 0) + 1;
   }
 
-  const list = Array.from(map.values()).sort((a, b) => b.total - a.total || b.activos - a.activos);
+  return Array.from(map.values())
+    .map(item => ({
+      ...item,
+      tasaResolucion: item.total ? Math.round((item.resueltos / item.total) * 100) : 0
+    }))
+    .sort((a, b) => b.total - a.total || b.activos - a.activos);
+}
+
+function buildAreaSummary(list = findings) {
+  const map = new Map();
+  for (const f of list) {
+    const area = f.area || 'SIN ÁREA';
+    if (!map.has(area)) {
+      map.set(area, {
+        area,
+        total: 0,
+        activos: 0,
+        resueltos: 0,
+        criticos: 0,
+        criticosActivos: 0,
+        origenes: emptyOrigenCounts(),
+        equipos: new Map(),
+        componentes: new Map()
+      });
+    }
+    const item = map.get(area);
+    item.total++;
+    if (f.estado === 'ACTIVO') item.activos++;
+    else item.resueltos++;
+    if (f.severidad === 'CRITICA') {
+      item.criticos++;
+      if (f.estado === 'ACTIVO') item.criticosActivos++;
+    }
+    item.origenes[f.origen || 'TERRENO']++;
+    item.equipos.set(f.equipo, (item.equipos.get(f.equipo) || 0) + 1);
+    const comp = f.componente || 'General';
+    item.componentes.set(comp, (item.componentes.get(comp) || 0) + 1);
+  }
+
+  return Array.from(map.values()).map(item => {
+    const topEq = Array.from(item.equipos.entries()).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    const topComp = Array.from(item.componentes.entries()).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    return {
+      area: item.area,
+      total: item.total,
+      activos: item.activos,
+      resueltos: item.resueltos,
+      criticos: item.criticos,
+      criticosActivos: item.criticosActivos,
+      origenes: item.origenes,
+      tasaResolucion: item.total ? Math.round((item.resueltos / item.total) * 100) : 0,
+      equiposCount: item.equipos.size,
+      topEquipo: topEq[0],
+      topEquipoN: topEq[1],
+      topComponente: topComp[0],
+      topComponenteN: topComp[1]
+    };
+  }).sort((a, b) => b.total - a.total || b.activos - a.activos);
+}
+
+const MONTH_LABELS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+function monthKey(dateStr) {
+  const s = String(dateStr || '');
+  return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : '';
+}
+
+function buildMonthlyTrend(months = 6, list = null) {
+  const source = Array.isArray(list) ? list : findings;
+  const refStr = (document.getElementById('todayRefInput') || {}).value || todayISO();
+  const ref = new Date(refStr + 'T00:00:00');
+  const base = isNaN(ref.getTime()) ? new Date() : ref;
+  const buckets = [];
+
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    buckets.push({
+      key,
+      label: MONTH_LABELS[d.getMonth()],
+      year: d.getFullYear(),
+      detectados: 0,
+      resueltos: 0,
+      activos: 0,
+      criticos: 0
+    });
+  }
+
+  const map = new Map(buckets.map(b => [b.key, b]));
+  for (const f of source) {
+    const detectBucket = map.get(monthKey(f.fechaDeteccion));
+    if (detectBucket) {
+      detectBucket.detectados++;
+      if (f.estado === 'ACTIVO') detectBucket.activos++;
+      if (f.severidad === 'CRITICA') detectBucket.criticos++;
+    }
+    if (f.estado === 'RESUELTO') {
+      const resolveBucket = map.get(monthKey(f.fechaResuelto));
+      if (resolveBucket) resolveBucket.resueltos++;
+    }
+  }
+
+  return buckets;
+}
+
+function buildTechniqueSummary(list = findings) {
+  const map = new Map();
+  for (const f of list) {
+    const tecnica = f.tecnica || 'Sin técnica';
+    if (!map.has(tecnica)) {
+      map.set(tecnica, { tecnica, total: 0, activos: 0, resueltos: 0, criticos: 0, equipos: new Set() });
+    }
+    const item = map.get(tecnica);
+    item.total++;
+    if (f.estado === 'ACTIVO') item.activos++;
+    else item.resueltos++;
+    if (f.severidad === 'CRITICA') item.criticos++;
+    item.equipos.add(f.equipo);
+  }
+
+  return Array.from(map.values())
+    .map(item => ({ ...item, equiposCount: item.equipos.size }))
+    .sort((a, b) => b.total - a.total || b.activos - a.activos);
+}
+
+function trendChartMarkup(trend, barMaxPx = 96) {
+  const maxVal = Math.max(1, ...trend.map(m => Math.max(m.detectados, m.resueltos)));
+  return `
+    <div class="flex items-end justify-between gap-2">
+      ${trend.map(m => {
+        const hD = Math.round((m.detectados / maxVal) * barMaxPx);
+        const hR = Math.round((m.resueltos / maxVal) * barMaxPx);
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end gap-1">
+            <div class="flex items-end justify-center gap-1" style="height:${barMaxPx}px">
+              <div class="w-2.5 sm:w-3 bg-sky-500 rounded-t" style="height:${hD}px" title="${m.detectados} detectados"></div>
+              <div class="w-2.5 sm:w-3 bg-emerald-500 rounded-t" style="height:${hR}px" title="${m.resueltos} resueltos"></div>
+            </div>
+            <span class="text-[10px] font-bold text-slate-600 mono">${m.detectados}/${m.resueltos}</span>
+            <span class="text-[10px] font-semibold text-slate-500">${escapeHtml(m.label)}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderTrendAndTechnique() {
+  const source = analysisFindings();
+  const months = analysisMonthCount();
+  const trend = buildMonthlyTrend(months, source);
+  const subtitle = document.getElementById('trendSubtitle');
+  if (subtitle) {
+    subtitle.textContent = analysisPeriod === 'ALL'
+      ? `Histórico completo (${months} mes${months === 1 ? '' : 'es'}) — detectados vs. resueltos.`
+      : `Hallazgos detectados vs. resueltos en los últimos ${months} meses.`;
+  }
+  const chartEl = document.getElementById('trendChart');
+  const summaryEl = document.getElementById('trendSummary');
+  const techEl = document.getElementById('techniqueSummary');
+  if (!chartEl || !summaryEl || !techEl) return;
+
+  chartEl.innerHTML = trendChartMarkup(trend);
+
+  const totalD = trend.reduce((acc, m) => acc + m.detectados, 0);
+  const totalR = trend.reduce((acc, m) => acc + m.resueltos, 0);
+  const balance = totalR - totalD;
+  const balanceCls = balance >= 0 ? 'text-emerald-700' : 'text-rose-700';
+
+  summaryEl.innerHTML = `
+    <div class="rounded-lg bg-sky-50 border border-sky-200 py-2">
+      <div class="text-lg font-extrabold text-sky-700 mono">${totalD}</div>
+      <div class="text-[9px] uppercase font-semibold text-sky-700/80">Detectados (${months}M)</div>
+    </div>
+    <div class="rounded-lg bg-emerald-50 border border-emerald-200 py-2">
+      <div class="text-lg font-extrabold text-emerald-700 mono">${totalR}</div>
+      <div class="text-[9px] uppercase font-semibold text-emerald-700/80">Resueltos (${months}M)</div>
+    </div>
+    <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
+      <div class="text-lg font-extrabold ${balanceCls} mono">${balance > 0 ? '+' : ''}${balance}</div>
+      <div class="text-[9px] uppercase font-semibold text-slate-500">Balance cierre</div>
+    </div>
+  `;
+
+  const techniques = buildTechniqueSummary(source);
+  if (!techniques.length) {
+    techEl.innerHTML = '<p class="text-xs text-slate-500 py-4 text-center">Sin hallazgos para analizar por técnica.</p>';
+    return;
+  }
+
+  const maxTech = Math.max(1, ...techniques.map(t => t.total));
+  techEl.innerHTML = techniques.map(t => `
+    <div>
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <span class="font-semibold text-slate-700">${escapeHtml(t.tecnica)}</span>
+        <span class="mono text-slate-500">
+          ${t.total} total · ${t.activos} activos${t.criticos ? ` · ${t.criticos} crít.` : ''}
+        </span>
+      </div>
+      <div class="h-2 mt-1 rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full rounded-full bg-sky-500" style="width:${Math.round((t.total / maxTech) * 100)}%"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderRankingTable() {
+  renderTrendAndTechnique();
+  const filtered = analysisFindings();
+  const list = buildEquipmentRanking(filtered);
 
   document.getElementById('rankingTableBody').innerHTML = list.map((item, idx) => {
     const compSummary = Object.entries(item.componentes)
       .sort((a, b) => b[1] - a[1])
-      .map(([k, v]) => `<span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-200 mr-1 mb-1">${escapeHtml(k)} (${v})</span>`)
+      .map(([k, v]) => `<span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 mr-1 mb-1">${escapeHtml(k)} (${v})</span>`)
       .join('');
 
     const techSummary = Object.entries(item.tecnicas)
@@ -924,24 +1677,228 @@ function renderRankingTable() {
       .map(([k, v]) => `${escapeHtml(k)}: ${v}`)
       .join(' · ');
 
+    const originSummaryText = originSummary(item.origenes);
+
     return `
-      <tr class="hover:bg-slate-800/40">
+      <tr class="hover:bg-slate-100">
         <td class="py-3 px-3 font-bold text-slate-500 mono">${idx + 1}</td>
-        <td class="py-3 px-3 font-semibold text-slate-300 mono">${escapeHtml(item.area)}</td>
-        <td class="py-3 px-3 font-extrabold text-white mono">${escapeHtml(item.equipo)}</td>
-        <td class="py-3 px-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold mono">${item.total}</span></td>
-        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold mono">${item.activos}</span></td>
-        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold mono">${item.resueltos}</span></td>
+        <td class="py-3 px-3 font-semibold text-slate-500 mono">${escapeHtml(item.area)}</td>
+        <td class="py-3 px-3 font-extrabold text-slate-900 mono">${escapeHtml(item.equipo)}</td>
+        <td class="py-3 px-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold mono">${item.total}</span></td>
+        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 font-bold mono">${item.activos}</span></td>
+        <td class="py-3 px-3 text-center"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold mono">${item.resueltos}</span></td>
         <td class="py-3 px-3">${compSummary}</td>
-        <td class="py-3 px-3 text-slate-400">${techSummary}</td>
+        <td class="py-3 px-3 text-slate-500">${techSummary}</td>
+        <td class="py-3 px-3 text-slate-500 text-[11px]">${originSummaryText || '—'}</td>
         <td class="py-3 px-3 text-right">
-          <button onclick="openEquipmentHistory('${escapeHtml(item.equipo)}')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 font-semibold">
+          <button onclick="openEquipmentHistory('${escapeHtml(item.equipo)}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-700 font-semibold">
             Ver Historial
           </button>
         </td>
       </tr>
     `;
   }).join('');
+
+  const areaGrid = document.getElementById('areaSummaryGrid');
+  const areaList = buildAreaSummary(filtered);
+  if (!areaList.length) {
+    areaGrid.innerHTML = '<p class="col-span-full text-xs text-slate-500 py-4 text-center">Sin hallazgos registrados para el periodo seleccionado.</p>';
+    return;
+  }
+
+  areaGrid.innerHTML = areaList.map(a => `
+    <div onclick="openAreaDetail('${escapeHtml(a.area)}')" class="rounded-xl border border-slate-200 bg-white p-3 space-y-2 cursor-pointer hover:border-sky-400 hover:shadow-md transition">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-sm font-extrabold text-slate-900 mono">${escapeHtml(a.area)}</span>
+        <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[11px] font-bold mono">${a.total}</span>
+      </div>
+      <div class="flex items-center gap-2 text-[10px] font-semibold">
+        <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">${a.activos} activos</span>
+        <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">${a.resueltos} resueltos</span>
+        ${a.criticosActivos ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">${a.criticosActivos} crít.</span>` : ''}
+      </div>
+      <div class="flex items-center gap-1.5">
+        <div class="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
+          <div class="h-full rounded-full bg-emerald-500" style="width:${a.tasaResolucion}%"></div>
+        </div>
+        <span class="text-[9px] mono text-slate-500">${a.tasaResolucion}%</span>
+      </div>
+      <div class="flex items-center justify-between text-[10px] text-slate-500">
+        <span>${a.equiposCount} equipo(s)</span>
+        <span class="text-sky-700 font-semibold">Ver detalle <i class="fa-solid fa-arrow-right text-[9px]"></i></span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openAreaDetail(area) {
+  const areaKey = area || 'SIN ÁREA';
+  const list = analysisFindings().filter(f => (f.area || 'SIN ÁREA') === areaKey);
+  const summary = buildAreaSummary(list)[0];
+  if (!summary) return;
+
+  const months = analysisMonthCount();
+  const periodLabel = analysisPeriod === 'ALL'
+    ? `Histórico (${months} mes${months === 1 ? '' : 'es'})`
+    : `Últimos ${months} meses`;
+  const trend = buildMonthlyTrend(months, list);
+  const equipos = buildEquipmentRanking(list);
+
+  const compMap = new Map();
+  list.forEach(f => {
+    const key = f.componente || 'General';
+    if (!compMap.has(key)) compMap.set(key, { total: 0, activos: 0 });
+    const item = compMap.get(key);
+    item.total++;
+    if (f.estado === 'ACTIVO') item.activos++;
+  });
+  const componentes = Array.from(compMap.entries())
+    .sort((a, b) => b[1].total - a[1].total)
+    .slice(0, 8);
+
+  const originChips = ORIGEN_KEYS
+    .filter(k => summary.origenes[k])
+    .map(k => `<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600">${escapeHtml(origenLabel(k))} · ${summary.origenes[k]}</span>`)
+    .join('') || '<span class="text-[10px] text-slate-400">Sin datos de origen</span>';
+
+  const componentChips = componentes
+    .map(([name, data]) => `<span class="px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-semibold text-sky-700">${escapeHtml(name)} · ${data.total}${data.activos ? ` (${data.activos} act.)` : ''}</span>`)
+    .join('') || '<span class="text-[10px] text-slate-400">Sin componentes</span>';
+
+  const equipmentRows = equipos.map(e => {
+    const mainComp = Object.entries(e.componentes).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-2 px-2.5">
+          <button onclick="openEquipmentHistory('${escapeHtml(e.equipo)}')" class="font-bold text-slate-900 mono hover:text-blue-600">${escapeHtml(e.equipo)}</button>
+        </td>
+        <td class="py-2 px-2.5 text-center mono font-bold text-slate-700">${e.total}</td>
+        <td class="py-2 px-2.5 text-center mono text-amber-700">${e.activos}</td>
+        <td class="py-2 px-2.5 text-center mono text-emerald-700">${e.resueltos}</td>
+        <td class="py-2 px-2.5 text-center mono text-rose-700">${e.criticosActivos}</td>
+        <td class="py-2 px-2.5 text-slate-600">${escapeHtml(mainComp[0])} <span class="text-slate-400">(${mainComp[1]})</span></td>
+        <td class="py-2 px-2.5 text-right">
+          <button onclick="openEquipmentHistory('${escapeHtml(e.equipo)}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-blue-700 text-[10px] font-semibold">Historial</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  const findingRows = list
+    .slice()
+    .sort((a, b) => (b.fechaDeteccion || '').localeCompare(a.fechaDeteccion || ''))
+    .map(f => {
+      const estadoBadge = f.estado === 'ACTIVO'
+        ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-bold">ACTIVO</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold">RESUELTO</span>';
+      const sevIcon = f.severidad === 'CRITICA' ? '🔴' : (f.severidad === 'ALTA' ? '🟠' : '🟡');
+      return `
+        <div class="border border-slate-200 rounded-lg p-2.5 space-y-1 bg-white">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span class="font-bold text-slate-900 mono">${escapeHtml(f.equipo)}</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500">${sevIcon}</span>
+              ${estadoBadge}
+              <span class="text-[10px] text-slate-500 mono">${escapeHtml(f.fechaDeteccion)}</span>
+            </div>
+          </div>
+          <div class="text-[11px] text-slate-700"><strong>${escapeHtml(f.componente)}</strong> · ${escapeHtml(f.tecnica)}</div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">${escapeHtml(f.descripcion)}</p>
+          <div class="text-[10px] text-slate-400">Origen: ${escapeHtml(origenLabel(f.origen || 'TERRENO'))}${f.aviso ? ` · ${escapeHtml(f.aviso)}` : ''}</div>
+        </div>
+      `;
+    }).join('') || '<p class="text-xs text-slate-500 text-center py-3">Sin hallazgos en el periodo.</p>';
+
+  document.getElementById('areaDetailTitle').textContent = `Área ${areaKey}`;
+  document.getElementById('areaDetailSub').textContent = `${summary.total} hallazgo(s) · ${summary.activos} activos · ${summary.resueltos} resueltos · ${periodLabel}`;
+
+  document.getElementById('areaDetailBody').innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2 text-center">
+      <div class="rounded-lg bg-sky-50 border border-sky-200 py-2">
+        <div class="text-lg font-extrabold text-sky-700 mono">${summary.total}</div>
+        <div class="text-[9px] uppercase font-semibold text-sky-700/80">Total</div>
+      </div>
+      <div class="rounded-lg bg-amber-50 border border-amber-200 py-2">
+        <div class="text-lg font-extrabold text-amber-700 mono">${summary.activos}</div>
+        <div class="text-[9px] uppercase font-semibold text-amber-700/80">Activos</div>
+      </div>
+      <div class="rounded-lg bg-emerald-50 border border-emerald-200 py-2">
+        <div class="text-lg font-extrabold text-emerald-700 mono">${summary.resueltos}</div>
+        <div class="text-[9px] uppercase font-semibold text-emerald-700/80">Resueltos</div>
+      </div>
+      <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
+        <div class="text-lg font-extrabold text-slate-700 mono">${summary.tasaResolucion}%</div>
+        <div class="text-[9px] uppercase font-semibold text-slate-500">Resolución</div>
+      </div>
+      <div class="rounded-lg bg-rose-50 border border-rose-200 py-2">
+        <div class="text-lg font-extrabold text-rose-700 mono">${summary.criticosActivos}</div>
+        <div class="text-[9px] uppercase font-semibold text-rose-700/80">Crít. activos</div>
+      </div>
+      <div class="rounded-lg bg-slate-50 border border-slate-200 py-2">
+        <div class="text-lg font-extrabold text-slate-700 mono">${summary.equiposCount}</div>
+        <div class="text-[9px] uppercase font-semibold text-slate-500">Equipos</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500 mb-1">
+        <span>Resolución del área</span>
+        <span class="mono text-slate-700">${summary.tasaResolucion}%</span>
+      </div>
+      <div class="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full rounded-full bg-emerald-500" style="width:${summary.tasaResolucion}%"></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="rounded-xl border border-slate-200 p-3">
+        <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-2">Tendencia ${months}M</div>
+        ${trendChartMarkup(trend, 90)}
+      </div>
+      <div class="rounded-xl border border-slate-200 p-3 space-y-3">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Origen</div>
+          <div class="flex flex-wrap gap-1.5">${originChips}</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-slate-500 mb-1.5">Componentes recurrentes</div>
+          <div class="flex flex-wrap gap-1.5">${componentChips}</div>
+        </div>
+        <div class="text-[11px] text-slate-600 border-t border-slate-200 pt-2 space-y-1">
+          <div><strong>Equipo con más fallas:</strong> <span class="mono font-bold text-slate-900">${escapeHtml(summary.topEquipo)}</span> <span class="text-slate-400">(${summary.topEquipoN})</span></div>
+          <div><strong>Componente más recurrente:</strong> ${escapeHtml(summary.topComponente)} <span class="text-slate-400">(${summary.topComponenteN})</span></div>
+          <div><strong>Críticos históricos:</strong> ${summary.criticos}</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Equipos del área</h4>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2 px-2.5">Equipo</th>
+              <th class="py-2 px-2.5 text-center">Total</th>
+              <th class="py-2 px-2.5 text-center">Activos</th>
+              <th class="py-2 px-2.5 text-center">Resueltos</th>
+              <th class="py-2 px-2.5 text-center">Crít. act.</th>
+              <th class="py-2 px-2.5">Componente principal</th>
+              <th class="py-2 px-2.5 text-right">Acción</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">${equipmentRows || '<tr><td colspan="7" class="py-3 text-center text-slate-500">Sin equipos.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-2">Hallazgos del área</h4>
+      <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1">${findingRows}</div>
+    </div>
+  `;
+
+  document.getElementById('areaDetailModal').classList.remove('hidden');
 }
 
 // ============================================================================
@@ -950,17 +1907,19 @@ function renderRankingTable() {
 function openNewFindingModal() {
   editingId = null;
   currentPhotoBase64 = '';
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
-  document.getElementById('findingModalTitle').innerHTML = '<i class="fa-solid fa-camera text-amber-400"></i><span>Registrar Nuevo Hallazgo de Terreno</span>';
+  document.getElementById('findingModalTitle').innerHTML = '<i class="fa-solid fa-camera text-blue-700"></i><span>Registrar Nuevo Hallazgo</span>';
   document.getElementById('fEquipo').value = '';
   document.getElementById('fArea').value = '';
   document.getElementById('fComponente').value = '';
   document.getElementById('fTecnica').value = 'Vibraciones';
+  document.getElementById('fOrigen').value = 'TERRENO';
+  document.getElementById('fSyncCiclos').checked = true;
   document.getElementById('fSeveridad').value = 'ALTA';
   document.getElementById('fAviso').value = '';
   document.getElementById('fFechaDeteccion').value = todayStr;
-  document.getElementById('fFreqDias').value = 7;
+  document.getElementById('fFreqDias').value = freqSugerida('ALTA');
   recalcNextFollowup();
   document.getElementById('fDescripcion').value = '';
   document.getElementById('fAccion').value = '';
@@ -975,11 +1934,13 @@ function openEditFindingModal(id) {
   editingId = id;
   currentPhotoBase64 = item.foto || '';
 
-  document.getElementById('findingModalTitle').innerHTML = `<i class="fa-solid fa-pen text-amber-400"></i><span>Editar Hallazgo · ${escapeHtml(item.equipo)}</span>`;
+  document.getElementById('findingModalTitle').innerHTML = `<i class="fa-solid fa-pen text-blue-700"></i><span>Editar Hallazgo · ${escapeHtml(item.equipo)}</span>`;
   document.getElementById('fEquipo').value = item.equipo;
   document.getElementById('fArea').value = item.area;
   document.getElementById('fComponente').value = item.componente;
   document.getElementById('fTecnica').value = item.tecnica;
+  document.getElementById('fOrigen').value = item.origen || 'TERRENO';
+  document.getElementById('fSyncCiclos').checked = item.syncCiclos !== false;
   document.getElementById('fSeveridad').value = item.severidad;
   document.getElementById('fAviso').value = item.aviso || '';
   document.getElementById('fFechaDeteccion').value = item.fechaDeteccion;
@@ -1003,12 +1964,15 @@ function setFollowFreq(days) {
   recalcNextFollowup();
 }
 
+function applySeveritySuggestion() {
+  const sev = document.getElementById('fSeveridad').value;
+  document.getElementById('fFreqDias').value = freqSugerida(sev);
+  recalcNextFollowup();
+}
 function recalcNextFollowup() {
-  const baseStr = document.getElementById('fFechaDeteccion').value || '2026-12-03';
-  const days = parseInt(document.getElementById('fFreqDias').value, 10) || 7;
-  const dt = new Date(baseStr + 'T00:00:00');
-  dt.setDate(dt.getDate() + days);
-  document.getElementById('fProximoSeg').value = dt.toISOString().slice(0, 10);
+  const baseStr = document.getElementById('fFechaDeteccion').value || todayISO();
+  const days = Math.max(1, Math.min(365, parseInt(document.getElementById('fFreqDias').value, 10) || 7));
+  document.getElementById('fProximoSeg').value = addDaysISO(baseStr, days);
 }
 
 function handlePhotoSelected(event) {
@@ -1019,16 +1983,23 @@ function handlePhotoSelected(event) {
   reader.onload = function(e) {
     const img = new Image();
     img.onload = function() {
-      // Comprimir imagen a máx 900px ancho para cuidar localStorage
+      // Comprimir imagen a máx 800px y ~150 KB para cuidar el nodo de Firebase.
       const canvas = document.createElement('canvas');
-      const maxW = 900;
+      const maxW = 800;
       const scale = img.width > maxW ? maxW / img.width : 1;
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+      let quality = 0.72;
+      let dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length > 150000 && quality > 0.35) {
+        quality -= 0.08;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+
+      currentPhotoBase64 = dataUrl;
       document.getElementById('fPhotoPreviewImg').src = currentPhotoBase64;
       document.getElementById('fPhotoPreviewBox').classList.remove('hidden');
     };
@@ -1043,21 +2014,23 @@ function clearCurrentPhoto() {
   document.getElementById('fPhotoPreviewBox').classList.add('hidden');
 }
 
-function saveFinding() {
+async function saveFinding() {
   const equipo = document.getElementById('fEquipo').value.trim().toUpperCase();
   const area = document.getElementById('fArea').value.trim().toUpperCase() || 'PLANTA';
   const componente = document.getElementById('fComponente').value.trim() || 'General';
   const tecnica = document.getElementById('fTecnica').value;
+  const origen = document.getElementById('fOrigen').value || 'TERRENO';
+  const syncCiclos = document.getElementById('fSyncCiclos').checked;
   const severidad = document.getElementById('fSeveridad').value;
   const aviso = document.getElementById('fAviso').value.trim();
-  const fechaDeteccion = document.getElementById('fFechaDeteccion').value;
-  const freqDias = parseInt(document.getElementById('fFreqDias').value, 10) || 7;
-  const proximoSeg = document.getElementById('fProximoSeg').value;
+  const fechaDeteccion = document.getElementById('fFechaDeteccion').value || todayISO();
+  const freqDias = Math.max(1, Math.min(365, parseInt(document.getElementById('fFreqDias').value, 10) || 7));
+  const proximoSeg = document.getElementById('fProximoSeg').value || addDaysISO(fechaDeteccion, freqDias);
   const descripcion = document.getElementById('fDescripcion').value.trim();
   const accion = document.getElementById('fAccion').value.trim();
 
-  if (!equipo || !equipo.startsWith('MH')) {
-    alert('El Código de Equipo debe comenzar estrictamente con "MH" (ej. MH2702).');
+  if (!isValidMhCode(equipo)) {
+    alert('El Código de Equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
     return;
   }
   if (!descripcion) {
@@ -1065,25 +2038,30 @@ function saveFinding() {
     return;
   }
 
+  let equiposAfectados = [equipo];
+
   if (editingId) {
     const idx = findings.findIndex(f => f.id === editingId);
     if (idx !== -1) {
+      const oldEquipo = findings[idx].equipo;
       findings[idx] = {
         ...findings[idx],
-        equipo, area, componente, tecnica, severidad, aviso,
+        equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
         fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
         foto: currentPhotoBase64
       };
+      equiposAfectados = [oldEquipo, equipo];
     }
   } else {
     findings.unshift({
       id: 'H-' + Date.now(),
-      equipo, area, componente, tecnica, severidad, aviso,
+      equipo, area, componente, tecnica, origen, syncCiclos, severidad, aviso,
       fechaDeteccion, freqDias, proximoSeg, descripcion, accion,
       foto: currentPhotoBase64,
       estado: 'ACTIVO',
       fechaResuelto: '',
-      notaCierre: ''
+      notaCierre: '',
+      seguimientos: []
     });
   }
 
@@ -1091,18 +2069,136 @@ function saveFinding() {
   populateDatalistAndFilters();
   closeModal('findingModal');
   renderAll();
+  await syncEquiposToCiclos(equiposAfectados);
+  showToast(syncCiclos
+    ? `Hallazgo guardado. ${equipo} sincronizado con Control de Ciclos cada ${freqDias} días.`
+    : 'Hallazgo guardado sin seguimiento automático en Ciclos.');
 }
 
-function postponeFollowup(id) {
+function openFollowupModal(id) {
+  const item = findings.find(f => f.id === id);
+  if (!item) return;
+  followupId = id;
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
+  const freq = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
+  document.getElementById('followupSubtitle').textContent = `${item.equipo} (${item.area}) · ${item.componente} · frecuencia ${freq}D · ${getSeguimientos(item).length} seguimiento(s) previos`;
+  document.getElementById('fuFecha').value = todayStr;
+  document.getElementById('fuProxima').value = addDaysISO(todayStr, freq);
+  document.getElementById('fuNota').value = '';
+  document.getElementById('followupModal').classList.remove('hidden');
+}
+
+function recalcFollowupNext() {
+  const item = findings.find(f => f.id === followupId);
+  const base = document.getElementById('fuFecha').value || todayISO();
+  const freq = Math.max(1, Math.min(365, Number(item && item.freqDias) || 7));
+  document.getElementById('fuProxima').value = addDaysISO(base, freq);
+}
+
+async function saveFollowup() {
+  if (!followupId) return;
+  const item = findings.find(f => f.id === followupId);
+  if (!item) return;
+  const fecha = document.getElementById('fuFecha').value || todayISO();
+  const nota = document.getElementById('fuNota').value.trim();
+  if (!nota) {
+    alert('Ingresa la observación del seguimiento para guardarla en la memoria del hallazgo.');
+    return;
+  }
+  const freq = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
+  const proximo = document.getElementById('fuProxima').value || addDaysISO(fecha, freq);
+
+  item.seguimientos = [...getSeguimientos(item), { fecha, nota, proximo }];
+  item.proximoSeg = proximo;
+
+  saveFindings();
+  closeModal('followupModal');
+  renderAll();
+  await syncEquiposToCiclos([item.equipo]);
+  showToast(`Seguimiento guardado para ${item.equipo}. Próximo control: ${proximo}.`);
+}
+
+async function postponeFollowup(id) {
   const idx = findings.findIndex(f => f.id === id);
   if (idx === -1) return;
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
-  const days = findings[idx].freqDias || 7;
-  const dt = new Date(todayStr + 'T00:00:00');
-  dt.setDate(dt.getDate() + days);
-  findings[idx].proximoSeg = dt.toISOString().slice(0, 10);
+  const item = findings[idx];
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
+  const days = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
+  const proximo = addDaysISO(todayStr, days);
+  item.proximoSeg = proximo;
+  item.seguimientos = [...getSeguimientos(item), {
+    fecha: todayStr,
+    nota: 'Control realizado sin observaciones nuevas; se reprograma el seguimiento.',
+    proximo,
+    auto: true
+  }];
   saveFindings();
   renderAll();
+  await syncEquiposToCiclos([item.equipo]);
+  showToast(`Seguimiento reprogramado: ${item.equipo} → ${proximo}.`);
+}
+
+async function syncEquiposToCiclos(equipos) {
+  const unique = [...new Set((equipos || []).filter(Boolean).map(e => String(e).trim().toUpperCase()))];
+  for (const eq of unique) {
+    if (!isValidMhCode(eq)) continue;
+    try {
+      await syncEquipoToCiclos(eq);
+    } catch (err) {
+      console.error('Error sincronizando con Control de Ciclos:', eq, err);
+      showToast(`No se pudo sincronizar ${eq} con Control de Ciclos: ${err.message}`, true);
+    }
+  }
+}
+
+async function syncEquipoToCiclos(equipo) {
+  const active = findings.filter(f =>
+    f.equipo === equipo &&
+    f.estado === 'ACTIVO' &&
+    f.syncCiclos !== false
+  );
+
+  const cfg = ciclosConfig[equipo] || {};
+
+  if (active.length) {
+    const sevOrder = { CRITICA: 0, ALTA: 1, MEDIA: 2 };
+    const primary = active.slice().sort((a, b) =>
+      (sevOrder[a.severidad] ?? 3) - (sevOrder[b.severidad] ?? 3) ||
+      (Number(a.freqDias) || 7) - (Number(b.freqDias) || 7) ||
+      String(b.fechaDeteccion || '').localeCompare(String(a.fechaDeteccion || ''))
+    )[0];
+
+    const freq = Math.min(...active.map(f => Math.max(1, Math.min(365, Number(f.freqDias) || 7))));
+    const last = lastFollowup(primary);
+    const detail = last ? last.nota : primary.descripcion;
+    const prefix = active.length > 1 ? `[${active.length} hallazgos] ` : '';
+    const note = `${prefix}${primary.componente}: ${detail || 'Seguimiento de hallazgo'}`.slice(0, 180);
+
+    const payload = {
+      cycleDays: freq,
+      note,
+      findingId: primary.id,
+      findingSince: primary.fechaDeteccion || '',
+      findingCount: active.length
+    };
+
+    await update(ref(db, `${NODE_CICLOS_CONFIG}/${equipo}`), payload);
+    ciclosConfig[equipo] = { ...(ciclosConfig[equipo] || {}), ...payload };
+    return;
+  }
+
+  // Sin hallazgos activos: si el seguimiento fue creado por Hallazgos, vuelve al ciclo estándar.
+  if (cfg.findingId) {
+    const payload = {
+      cycleDays: 30,
+      note: '',
+      findingId: null,
+      findingSince: null,
+      findingCount: null
+    };
+    await update(ref(db, `${NODE_CICLOS_CONFIG}/${equipo}`), payload);
+    ciclosConfig[equipo] = { ...(ciclosConfig[equipo] || {}), ...payload };
+  }
 }
 
 function openResolveModal(id) {
@@ -1110,17 +2206,18 @@ function openResolveModal(id) {
   if (!item) return;
   resolvingId = id;
   document.getElementById('resolveSubtitle').textContent = `Equipo ${item.equipo} (${item.area}) · ${item.componente}: "${item.descripcion}"`;
-  document.getElementById('rFechaSolucion').value = document.getElementById('todayRefInput').value || '2026-12-03';
+  document.getElementById('rFechaSolucion').value = document.getElementById('todayRefInput').value || todayISO();
   document.getElementById('rNotaCierre').value = '';
   document.getElementById('resolveModal').classList.remove('hidden');
 }
 
-function confirmResolveFinding() {
+async function confirmResolveFinding() {
   if (!resolvingId) return;
-  const fechaSol = document.getElementById('rFechaSolucion').value;
+  const fechaSol = document.getElementById('rFechaSolucion').value || todayISO();
   const nota = document.getElementById('rNotaCierre').value.trim() || 'Condición normalizada y verificada en terreno.';
 
   const idx = findings.findIndex(f => f.id === resolvingId);
+  const equipo = idx !== -1 ? findings[idx].equipo : '';
   if (idx !== -1) {
     findings[idx].estado = 'RESUELTO';
     findings[idx].fechaResuelto = fechaSol;
@@ -1130,24 +2227,33 @@ function confirmResolveFinding() {
   saveFindings();
   closeModal('resolveModal');
   renderAll();
+  await syncEquiposToCiclos([equipo]);
+  showToast(`${equipo} resuelto y enviado al histórico. Seguimiento de Ciclos actualizado.`);
 }
 
-function reopenFinding(id) {
+async function reopenFinding(id) {
   if (!confirm('¿Reabrir esta condición y devolverla a la lista de Hallazgos Activos?')) return;
   const idx = findings.findIndex(f => f.id === id);
+  const equipo = idx !== -1 ? findings[idx].equipo : '';
   if (idx !== -1) {
     findings[idx].estado = 'ACTIVO';
     findings[idx].fechaResuelto = '';
+    findings[idx].notaCierre = '';
   }
   saveFindings();
   renderAll();
+  await syncEquiposToCiclos([equipo]);
+  showToast(`Hallazgo reabierto. ${equipo} vuelve al seguimiento activo de Ciclos.`);
 }
 
-function deleteFinding(id) {
+async function deleteFinding(id) {
   if (!confirm('¿Eliminar permanentemente este registro del historial?')) return;
+  const item = findings.find(f => f.id === id);
+  const equipo = item ? item.equipo : '';
   findings = findings.filter(f => f.id !== id);
   saveFindings();
   renderAll();
+  await syncEquiposToCiclos([equipo]);
 }
 
 function openPhotoViewer(id) {
@@ -1160,23 +2266,35 @@ function openPhotoViewer(id) {
 }
 
 function openEquipmentHistory(equipo) {
-  const eqItems = findings.filter(f => f.equipo === equipo).sort((a, b) => b.fechaDeteccion.localeCompare(a.fechaDeteccion));
+  const eqItems = findings.filter(f => f.equipo === equipo).sort((a, b) => (b.fechaDeteccion || '').localeCompare(a.fechaDeteccion || ''));
   document.getElementById('eqHistTitle').textContent = `Historial Completo de Hallazgos · ${equipo}`;
   document.getElementById('eqHistSub').textContent = `${eqItems.length} eventos registrados (${eqItems.filter(x => x.estado === 'ACTIVO').length} activos, ${eqItems.filter(x => x.estado === 'RESUELTO').length} resueltos)`;
 
   document.getElementById('eqHistList').innerHTML = eqItems.map(f => `
-    <div class="bg-slate-900/90 border ${f.estado === 'ACTIVO' ? 'border-amber-500/40' : 'border-emerald-500/30'} rounded-xl p-3.5 flex gap-3.5 items-start">
-      ${f.foto ? `<img src="${f.foto}" onclick="openPhotoViewer('${f.id}')" class="w-20 h-20 object-cover rounded-lg border border-slate-700 cursor-pointer flex-shrink-0" />` : ''}
+    <div class="bg-white/90 border ${f.estado === 'ACTIVO' ? 'border-amber-300' : 'border-emerald-200'} rounded-xl p-3.5 flex gap-3.5 items-start">
+      ${f.foto ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
       <div class="flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-bold text-xs text-amber-300">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
+          <span class="font-bold text-xs text-amber-700">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
           ${f.estado === 'ACTIVO'
-            ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">ACTIVO</span>'
-            : `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">RESUELTO (${f.fechaResuelto})</span>`}
+            ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">ACTIVO</span>'
+            : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">RESUELTO (${escapeHtml(f.fechaResuelto)})</span>`}
         </div>
-        <p class="text-xs text-slate-200">${escapeHtml(f.descripcion)}</p>
-        ${f.notaCierre ? `<p class="text-[11px] text-emerald-300"><strong>Solución:</strong> ${escapeHtml(f.notaCierre)}</p>` : ''}
-        <div class="text-[10px] text-slate-400 mono">Detectado: ${f.fechaDeteccion} ${f.aviso ? `· ${escapeHtml(f.aviso)}` : ''}</div>
+        <p class="text-xs text-slate-700">${escapeHtml(f.descripcion)}</p>
+        ${f.notaCierre ? `<p class="text-[11px] text-emerald-700"><strong>Solución:</strong> ${escapeHtml(f.notaCierre)}</p>` : ''}
+        ${getSeguimientos(f).length ? `
+          <div class="mt-1 border-l-2 border-sky-200 pl-2.5 space-y-1">
+            <div class="text-[10px] uppercase tracking-wider text-sky-700 font-bold">Memoria de seguimiento</div>
+            ${getSeguimientos(f).slice().sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || ''))).map(s => `
+              <div class="text-[10px] text-slate-600">
+                <span class="font-bold text-slate-700 mono">${escapeHtml(s.fecha)}</span>
+                <span class="mx-1">·</span>${escapeHtml(s.nota)}
+                ${s.proximo ? `<span class="text-slate-400">(próx. ${escapeHtml(s.proximo)})</span>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        <div class="text-[10px] text-slate-500 mono">Detectado: ${escapeHtml(f.fechaDeteccion)} · Origen: ${escapeHtml(origenLabel(f.origen || 'TERRENO'))} ${f.aviso ? `· ${escapeHtml(f.aviso)}` : ''}</div>
       </div>
     </div>
   `).join('');
@@ -1188,15 +2306,90 @@ function openEquipmentHistory(equipo) {
 // IMPORTACIÓN Y EXPORTACIÓN (EXCEL .XLSX + RESPALDO JSON)
 // ============================================================================
 function downloadExcelTemplate() {
+  const hoy = todayISO();
+  const en7 = addDaysISO(hoy, 7);
+  const detResuelto = addDaysISO(hoy, -13);
+  const proxResuelto = addDaysISO(hoy, -6);
+  const fecResuelto = addDaysISO(hoy, -2);
   const wsData = [
-    ['Area', 'Equipo', 'Componente', 'Tecnica', 'Severidad', 'Aviso_SAP', 'Fecha_Deteccion', 'Frecuencia_Dias', 'Proximo_Seguimiento', 'Descripcion', 'Accion_Recomendada', 'Estado', 'Fecha_Resuelto', 'Nota_Cierre'],
-    ['AR52', 'MH2709', 'Polea Motriz P1', 'Termografía', 'ALTA', 'A1 15984200', '2026-12-03', 7, '2026-12-10', 'Temperatura 68 °C en descanso lado libre', 'Verificar lubricación y controlar en 7 días', 'ACTIVO', '', ''],
-    ['AR61', 'MH2783', 'Polea Deflectora P4', 'Ultrasonido / END', 'CRITICA', 'A1 15984205', '2026-11-20', 7, '2026-11-27', 'Fisura en soldadura de disco', 'Cambio de polea ejecutado en parada', 'RESUELTO', '2026-12-01', 'Polea reemplazada, sin indicaciones END']
+    ['Area', 'Equipo', 'Componente', 'Tecnica', 'Origen', 'Severidad', 'Aviso_SAP', 'Fecha_Deteccion', 'Frecuencia_Dias', 'Proximo_Seguimiento', 'Descripcion', 'Accion_Recomendada', 'Estado', 'Fecha_Resuelto', 'Nota_Cierre'],
+    ['AR52', 'MH2709', 'Polea Motriz P1', 'Termografía', 'TERRENO', 'ALTA', 'A1 15984200', hoy, 7, en7, 'Temperatura 68 °C en descanso lado libre', 'Verificar lubricación y controlar en 7 días', 'ACTIVO', '', ''],
+    ['AR61', 'MH2783', 'Polea Deflectora P4', 'Ultrasonido / END', 'PLATAFORMA', 'CRITICA', 'A1 15984205', detResuelto, 7, proxResuelto, 'Fisura en soldadura de disco', 'Cambio de polea ejecutado en parada', 'RESUELTO', fecResuelto, 'Polea reemplazada, sin indicaciones END']
   ];
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(wsData);
   XLSX.utils.book_append_sheet(wb, ws, 'Hallazgos_MONCON');
   XLSX.writeFile(wb, 'Formato_Carga_Hallazgos_MONCON.xlsx');
+}
+
+function normalizeFinding(raw) {
+  const pick = (...keys) => {
+    for (const key of keys) {
+      if (raw && raw[key] !== undefined && raw[key] !== null && raw[key] !== '') return raw[key];
+    }
+    return '';
+  };
+
+  const equipo = String(pick('equipo', 'Equipo') || '').trim().toUpperCase();
+  const sevRaw = String(pick('severidad', 'Severidad') || 'ALTA')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const severidad = ['CRITICA', 'ALTA', 'MEDIA'].includes(sevRaw) ? sevRaw : 'ALTA';
+
+  const fechaDeteccion = fmtDateVal(pick('fechaDeteccion', 'Fecha_Deteccion', 'fecha_deteccion')) || todayISO();
+  const freqRaw = parseInt(pick('freqDias', 'Frecuencia_Dias', 'frecuencia_dias'), 10);
+  const freqDias = Math.max(1, Math.min(365, freqRaw || freqSugerida(severidad)));
+  const proximoSeg = fmtDateVal(pick('proximoSeg', 'Proximo_Seguimiento', 'proximo_seguimiento')) || addDaysISO(fechaDeteccion, freqDias);
+
+  const estadoRaw = String(pick('estado', 'Estado') || 'ACTIVO').trim().toUpperCase();
+  const estado = estadoRaw === 'RESUELTO' ? 'RESUELTO' : 'ACTIVO';
+
+  const fotoRaw = String(pick('foto', 'Foto') || '').trim();
+  const foto = (/^data:image\/(jpeg|png|webp);base64,/i.test(fotoRaw) || /^https?:\/\//i.test(fotoRaw)) ? fotoRaw : '';
+
+  const origenRaw = String(pick('origen', 'Origen') || 'TERRENO')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  let origen = 'TERRENO';
+  if (origenRaw.startsWith('PLATAFORMA') || origenRaw.includes('ANALISIS')) origen = 'PLATAFORMA';
+  else if (origenRaw.startsWith('SAP') || origenRaw.includes('AVISO')) origen = 'SAP';
+  else if (origenRaw.startsWith('EXTERNO') || origenRaw.includes('REPORTE')) origen = 'EXTERNO';
+
+  const seguimientosRaw = Array.isArray(raw.seguimientos) ? raw.seguimientos : [];
+  const seguimientos = seguimientosRaw
+    .filter(s => s && typeof s === 'object' && String(s.nota || '').trim())
+    .map(s => ({
+      fecha: fmtDateVal(s.fecha) || todayISO(),
+      nota: String(s.nota || '').trim(),
+      proximo: fmtDateVal(s.proximo),
+      auto: !!s.auto
+    }));
+
+  return {
+    id: String(pick('id', 'ID') || '').trim(),
+    area: String(pick('area', 'Area') || EQ_AREA_MAP[equipo] || 'PLANTA').trim().toUpperCase(),
+    equipo,
+    componente: String(pick('componente', 'Componente') || 'General').trim(),
+    tecnica: String(pick('tecnica', 'Tecnica', 'Técnica') || 'Inspección Visual / Mecánica').trim(),
+    origen,
+    syncCiclos: raw.syncCiclos !== false,
+    seguimientos,
+    severidad,
+    aviso: String(pick('aviso', 'Aviso_SAP', 'aviso_sap') || '').trim(),
+    fechaDeteccion,
+    freqDias,
+    proximoSeg,
+    descripcion: String(pick('descripcion', 'Descripcion') || '').trim(),
+    accion: String(pick('accion', 'Accion_Recomendada', 'accion_recomendada') || '').trim(),
+    foto,
+    estado,
+    fechaResuelto: fmtDateVal(pick('fechaResuelto', 'Fecha_Resuelto', 'fecha_resuelto')),
+    notaCierre: String(pick('notaCierre', 'Nota_Cierre', 'nota_cierre') || '').trim()
+  };
 }
 
 function handleImportFile(event) {
@@ -1205,23 +2398,40 @@ function handleImportFile(event) {
 
   if (file.name.endsWith('.json')) {
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
       try {
         const imported = JSON.parse(e.target.result);
-        if (Array.isArray(imported)) {
-          const existingIds = new Set(findings.map(f => f.id));
-          let added = 0;
-          imported.forEach(item => {
-            if (!existingIds.has(item.id)) {
-              findings.push(item);
-              added++;
-            }
-          });
-          saveFindings();
-          populateDatalistAndFilters();
-          renderAll();
-          alert(`Respaldo JSON importado: ${added} registros nuevos agregados.`);
+        const arr = Array.isArray(imported)
+          ? imported
+          : (imported && Array.isArray(imported.findings) ? imported.findings : null);
+
+        if (!arr) {
+          alert('El JSON debe contener un arreglo de hallazgos (o { "findings": [...] }).');
+          return;
         }
+
+        const existingIds = new Set(findings.map(f => f.id));
+        const affected = new Set();
+        let added = 0;
+        let skipped = 0;
+
+        arr.forEach((raw, idx) => {
+          if (!raw || typeof raw !== 'object') { skipped++; return; }
+          const item = normalizeFinding(raw);
+          if (!isValidMhCode(item.equipo) || !item.descripcion) { skipped++; return; }
+          if (!item.id) item.id = 'H-IMP-' + Date.now() + '-' + idx;
+          if (existingIds.has(item.id)) { skipped++; return; }
+          existingIds.add(item.id);
+          findings.push(item);
+          affected.add(item.equipo);
+          added++;
+        });
+
+        saveFindings();
+        populateDatalistAndFilters();
+        renderAll();
+        await syncEquiposToCiclos([...affected]);
+        alert(`Respaldo JSON importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
       } catch (err) {
         alert('Error al leer JSON: ' + err.message);
       }
@@ -1229,56 +2439,55 @@ function handleImportFile(event) {
     reader.readAsText(file);
   } else {
     const reader = new FileReader();
-    reader.onload = function(e) {
+    reader.onload = async function(e) {
       try {
         const data = new Uint8Array(e.target.result);
         const wb = XLSX.read(data, { type: 'array', cellDates: true });
         const ws = wb.Sheets[wb.SheetNames[0]];
         const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
 
+        const affected = new Set();
         let added = 0;
+        let skipped = 0;
         rows.forEach((r, idx) => {
           const eq = String(r.Equipo || r.equipo || '').trim().toUpperCase();
           const desc = String(r.Descripcion || r.descripcion || '').trim();
-          if (!eq || !eq.startsWith('MH') || !desc) return;
+          if (!isValidMhCode(eq) || !desc) { skipped++; return; }
 
-          const fDet = fmtDateVal(r.Fecha_Deteccion || r.fecha_deteccion) || '2026-12-03';
-          const freq = parseInt(r.Frecuencia_Dias || r.frecuencia_dias || 7, 10) || 7;
-          let prox = fmtDateVal(r.Proximo_Seguimiento || r.proximo_seguimiento);
-          if (!prox) {
-            const dt = new Date(fDet + 'T00:00:00');
-            dt.setDate(dt.getDate() + freq);
-            prox = dt.toISOString().slice(0, 10);
-          }
-
-          const estRaw = String(r.Estado || r.estado || 'ACTIVO').trim().toUpperCase();
-          const estado = estRaw === 'RESUELTO' ? 'RESUELTO' : 'ACTIVO';
-
-          findings.unshift({
-            id: 'H-XLS-' + Date.now() + '-' + idx,
-            area: String(r.Area || r.area || EQ_AREA_MAP[eq] || 'PLANTA').trim().toUpperCase(),
+          const item = normalizeFinding({
             equipo: eq,
-            componente: String(r.Componente || r.componente || 'General').trim(),
-            tecnica: String(r.Tecnica || r.tecnica || 'Inspección Visual / Mecánica').trim(),
-            severidad: String(r.Severidad || r.severidad || 'ALTA').trim().toUpperCase(),
-            aviso: String(r.Aviso_SAP || r.aviso_sap || '').trim(),
-            fechaDeteccion: fDet,
-            freqDias: freq,
-            proximoSeg: prox,
+            area: r.Area || r.area,
+            componente: r.Componente || r.componente,
+            tecnica: r.Tecnica || r.tecnica,
+            origen: r.Origen || r.origen,
+            severidad: r.Severidad || r.severidad,
+            aviso: r.Aviso_SAP || r.aviso_sap,
+            fechaDeteccion: r.Fecha_Deteccion || r.fecha_deteccion,
+            freqDias: r.Frecuencia_Dias || r.frecuencia_dias,
+            proximoSeg: r.Proximo_Seguimiento || r.proximo_seguimiento,
             descripcion: desc,
-            accion: String(r.Accion_Recomendada || r.accion_recomendada || '').trim(),
-            foto: '',
-            estado: estado,
-            fechaResuelto: fmtDateVal(r.Fecha_Resuelto || r.fecha_resuelto),
-            notaCierre: String(r.Nota_Cierre || r.nota_cierre || '').trim()
+            accion: r.Accion_Recomendada || r.accion_recomendada,
+            estado: r.Estado || r.estado,
+            fechaResuelto: r.Fecha_Resuelto || r.fecha_resuelto,
+            notaCierre: r.Nota_Cierre || r.nota_cierre
           });
+
+          // Evita duplicar si el mismo hallazgo ya existe (equipo + fecha + descripción).
+          const key = `${item.equipo}|${item.fechaDeteccion}|${item.descripcion}`;
+          const exists = findings.some(f => `${f.equipo}|${f.fechaDeteccion}|${f.descripcion}` === key);
+          if (exists) { skipped++; return; }
+
+          item.id = 'H-XLS-' + Date.now() + '-' + idx;
+          findings.unshift(item);
+          affected.add(item.equipo);
           added++;
         });
 
         saveFindings();
         populateDatalistAndFilters();
         renderAll();
-        alert(`Excel importado correctamente: ${added} hallazgos cargados.`);
+        await syncEquiposToCiclos([...affected]);
+        alert(`Excel importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
       } catch (err) {
         alert('Error al leer Excel: ' + err.message);
       }
@@ -1291,34 +2500,124 @@ function handleImportFile(event) {
 function fmtDateVal(val) {
   if (!val) return '';
   if (val instanceof Date && !isNaN(val)) {
-    return val.toISOString().slice(0, 10);
+    return formatDateLocal(val);
+  }
+  if (typeof val === 'number' && isFinite(val)) {
+    const dt = new Date(1899, 11, 30);
+    dt.setDate(dt.getDate() + Math.floor(val));
+    return formatDateLocal(dt);
   }
   const s = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+
+  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+  if (m) {
+    const a = parseInt(m[1], 10);
+    const b = parseInt(m[2], 10);
+    let dd = a;
+    let mm = b;
+    if (a > 12) { dd = a; mm = b; }
+    else if (b > 12) { dd = b; mm = a; }
+    const yyyy = m[3].length === 2 ? '20' + m[3] : m[3];
+    return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  }
   return '';
 }
 
 function exportHistoryExcel() {
-  const rows = findings.map(f => ({
-    Area: f.area,
-    Equipo: f.equipo,
-    Componente: f.componente,
-    Tecnica: f.tecnica,
-    Severidad: f.severidad,
-    Aviso_SAP: f.aviso,
-    Fecha_Deteccion: f.fechaDeteccion,
-    Frecuencia_Dias: f.freqDias,
-    Proximo_Seguimiento: f.proximoSeg,
-    Descripcion: f.descripcion,
-    Accion_Recomendada: f.accion,
-    Estado: f.estado,
-    Fecha_Resuelto: f.fechaResuelto,
-    Nota_Cierre: f.notaCierre
+  const filtered = analysisFindings();
+  const rows = filtered.map(f => {
+    const last = lastFollowup(f);
+    return {
+      Area: f.area,
+      Equipo: f.equipo,
+      Componente: f.componente,
+      Tecnica: f.tecnica,
+      Origen: origenLabel(f.origen || 'TERRENO'),
+      Severidad: f.severidad,
+      Aviso_SAP: f.aviso,
+      Fecha_Deteccion: f.fechaDeteccion,
+      Frecuencia_Dias: f.freqDias,
+      Proximo_Seguimiento: f.proximoSeg,
+      Descripcion: f.descripcion,
+      Accion_Recomendada: f.accion,
+      Estado: f.estado,
+      Fecha_Resuelto: f.fechaResuelto,
+      Nota_Cierre: f.notaCierre,
+      N_Seguimientos: getSeguimientos(f).length,
+      Ultimo_Seguimiento: last ? `${last.fecha}: ${last.nota}` : ''
+    };
+  });
+
+  const areaRows = buildAreaSummary(filtered).map(a => ({
+    Area: a.area,
+    Total_Hallazgos: a.total,
+    Activos: a.activos,
+    Resueltos: a.resueltos,
+    Tasa_Resolucion_pct: a.tasaResolucion,
+    Criticos_Historicos: a.criticos,
+    Criticos_Activos: a.criticosActivos,
+    Origen_Terreno: a.origenes.TERRENO,
+    Origen_Plataforma: a.origenes.PLATAFORMA,
+    Origen_SAP: a.origenes.SAP,
+    Origen_Externo: a.origenes.EXTERNO,
+    Equipos_Afectados: a.equiposCount,
+    Equipo_Mas_Fallas: a.topEquipo,
+    Fallas_Equipo: a.topEquipoN,
+    Componente_Mas_Recurrente: a.topComponente,
+    Fallas_Componente: a.topComponenteN
   }));
+
+  const equipmentRows = buildEquipmentRanking(filtered).map(e => {
+    const mainComp = Object.entries(e.componentes).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    const mainTech = Object.entries(e.tecnicas).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    return {
+      Area: e.area,
+      Equipo: e.equipo,
+      Total_Hallazgos: e.total,
+      Activos: e.activos,
+      Resueltos: e.resueltos,
+      Tasa_Resolucion_pct: e.tasaResolucion,
+      Criticos_Historicos: e.criticos,
+      Criticos_Activos: e.criticosActivos,
+      Origen_Terreno: e.origenes.TERRENO,
+      Origen_Plataforma: e.origenes.PLATAFORMA,
+      Origen_SAP: e.origenes.SAP,
+      Origen_Externo: e.origenes.EXTERNO,
+      Componente_Principal: mainComp[0],
+      Fallas_Componente: mainComp[1],
+      Tecnica_Principal: mainTech[0],
+      Fallas_Tecnica: mainTech[1],
+      Ultimo_Hallazgo: e.ultimo
+    };
+  });
+
+  const trendRows = buildMonthlyTrend(analysisMonthCount(), filtered).map(m => ({
+    Mes: m.key,
+    Etiqueta: m.label,
+    Detectados: m.detectados,
+    Resueltos: m.resueltos,
+    Activos: m.activos,
+    Criticos: m.criticos,
+    Balance: m.resueltos - m.detectados
+  }));
+
+  const techniqueRows = buildTechniqueSummary(filtered).map(t => ({
+    Tecnica: t.tecnica,
+    Total_Hallazgos: t.total,
+    Activos: t.activos,
+    Resueltos: t.resueltos,
+    Criticos: t.criticos,
+    Equipos_Afectados: t.equiposCount
+  }));
+
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, 'Bitacora_Hallazgos');
-  XLSX.writeFile(wb, `Bitacora_Hallazgos_MONCON_${document.getElementById('todayRefInput').value}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Bitacora_Hallazgos');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(areaRows), 'Resumen_Area');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(equipmentRows), 'Resumen_Equipo');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(trendRows), 'Tendencia_Mensual');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(techniqueRows), 'Resumen_Tecnica');
+  XLSX.writeFile(wb, `Analisis_Hallazgos_MONCON_${document.getElementById('todayRefInput').value}.xlsx`);
 }
 
 function exportBackupJSON() {
@@ -1332,7 +2631,7 @@ function exportBackupJSON() {
 }
 
 function openWhatsappReport() {
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
   const activos = findings.filter(f => f.estado === 'ACTIVO');
 
   let msg = `*REPORTE CONDICIONES ACTIVAS MONCON - MINA LOS COLORADOS*\n`;
@@ -1346,6 +2645,75 @@ function openWhatsappReport() {
     msg += `   • Próx. seguimiento: *${f.proximoSeg}*\n\n`;
   });
 
+  document.getElementById('waModalTitle').textContent = 'Reporte de Hallazgos Activos para WhatsApp';
+  document.getElementById('waText').value = msg.trim();
+  document.getElementById('waModal').classList.remove('hidden');
+}
+
+function openAnalysisWhatsappReport() {
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
+  const filtered = analysisFindings();
+  const areas = buildAreaSummary(filtered);
+  const equipos = buildEquipmentRanking(filtered).slice(0, 10);
+  const total = filtered.length;
+  const activos = filtered.filter(f => f.estado === 'ACTIVO');
+  const resueltos = filtered.filter(f => f.estado === 'RESUELTO');
+  const criticosActivos = activos.filter(f => f.severidad === 'CRITICA');
+  const tasa = total ? Math.round((resueltos.length / total) * 100) : 0;
+  const globalOrigenes = emptyOrigenCounts();
+  filtered.forEach(f => { globalOrigenes[f.origen || 'TERRENO']++; });
+  const periodLabel = analysisPeriod === 'ALL' ? 'Histórico completo' : `Últimos ${analysisPeriod} meses`;
+
+  let msg = `*ANÁLISIS DE REINCIDENCIA DE FALLAS MONCON - MINA LOS COLORADOS*\n`;
+  msg += `📅 Fecha: ${todayStr} | 🗓️ Periodo: ${periodLabel}\n`;
+  msg += `📊 Total: ${total} | Activos: ${activos.length} | Resueltos: ${resueltos.length} (${tasa}%)\n`;
+  msg += `🔴 Críticos activos: ${criticosActivos.length}\n`;
+  msg += `🧭 Origen: ${originSummary(globalOrigenes)}\n\n`;
+
+  msg += `*RESUMEN POR ÁREA* (ordenado por volumen)\n`;
+  areas.slice(0, 8).forEach(a => {
+    msg += `📍 *${a.area}* — ${a.total} total | ${a.activos} activos | ${a.resueltos} resueltos (${a.tasaResolucion}%)\n`;
+    msg += `   • Más fallas: *${a.topEquipo}* (${a.topEquipoN})\n`;
+    msg += `   • Componente recurrente: ${a.topComponente} (${a.topComponenteN})\n`;
+    if (a.origenes.PLATAFORMA || a.origenes.SAP || a.origenes.EXTERNO) {
+      msg += `   • Origen: ${originSummary(a.origenes)}\n`;
+    }
+    if (a.criticosActivos) msg += `   • ⚠️ ${a.criticosActivos} crítico(s) activo(s) por atender\n`;
+  });
+
+  msg += `\n*TOP EQUIPOS CON MÁS HALLAZGOS*\n`;
+  equipos.forEach((e, i) => {
+    const mainComp = Object.entries(e.componentes).sort((a, b) => b[1] - a[1])[0] || ['—', 0];
+    msg += `${i + 1}. *${e.equipo}* (${e.area}) — ${e.total} total | ${e.activos} activos | ${e.criticosActivos} críticos activos | ${e.tasaResolucion}% resuelto\n`;
+    msg += `   • Componente principal: ${mainComp[0]} (${mainComp[1]})\n`;
+  });
+
+  if (criticosActivos.length) {
+    msg += `\n*PRIORIDAD INMEDIATA (CRÍTICOS ACTIVOS)*\n`;
+    criticosActivos
+      .slice()
+      .sort((a, b) => String(a.proximoSeg || '').localeCompare(String(b.proximoSeg || '')))
+      .slice(0, 5)
+      .forEach(f => {
+        msg += `🔴 *${f.equipo}* (${f.area}) · ${f.componente} — próx. control *${f.proximoSeg}*\n`;
+      });
+  }
+
+  const trend = buildMonthlyTrend(analysisMonthCount(), filtered);
+  const techniques = buildTechniqueSummary(filtered);
+
+  msg += `\n*TENDENCIA (ÚLTIMOS 6 MESES)*\n`;
+  msg += `Detectados/Resueltos: ${trend.map(m => `${m.label} ${m.detectados}/${m.resueltos}`).join(' · ')}\n`;
+
+  if (techniques.length) {
+    msg += `\n*FALLAS POR TÉCNICA*\n`;
+    techniques.slice(0, 4).forEach(t => {
+      msg += `• ${t.tecnica}: ${t.total} total | ${t.activos} activos${t.criticos ? ` | ${t.criticos} crít.` : ''}\n`;
+    });
+  }
+
+  msg += `\n_Generado desde la bitácora de Hallazgos MONCON._`;
+  document.getElementById('waModalTitle').textContent = 'Informe de Reincidencia para WhatsApp';
   document.getElementById('waText').value = msg.trim();
   document.getElementById('waModal').classList.remove('hidden');
 }
@@ -1367,8 +2735,8 @@ function switchMainTab(tab) {
   document.getElementById('viewRanking').classList.toggle('hidden', tab !== 'ranking');
   document.getElementById('filtersBar').classList.toggle('hidden', tab === 'ranking');
 
-  const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition flex items-center gap-2';
-  const normalCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800/80 text-slate-300 hover:bg-slate-700 transition flex items-center gap-2';
+  const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
+  const normalCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
 
   document.getElementById('tabActivosBtn').className = tab === 'activos' ? activeCls : normalCls;
   document.getElementById('tabHistoricoBtn').className = tab === 'historico' ? activeCls : normalCls;
@@ -1417,7 +2785,7 @@ async function processWhatsappScreenshot(event) {
 
 function generateGerenciaReportFromText() {
   const rawText = document.getElementById('ocrTextResult').value.trim();
-  const todayStr = document.getElementById('todayRefInput').value || '2026-12-03';
+  const todayStr = document.getElementById('todayRefInput').value || todayISO();
 
   // Buscar menciones de equipos (MH seguido de dígitos, o AR seguido de números)
   const eqMatches = rawText.match(/MH\d+[A-Z]?|AR\d+/gi) || [];
@@ -1556,11 +2924,12 @@ function parseWhatsappMessage() {
 }
 
 function escapeHtml(str) {
-  return String(str || '')
+  return String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 Object.assign(window, {
@@ -1568,6 +2937,7 @@ Object.assign(window, {
   downloadExcelTemplate,
   openGerenciaModal,
   openWhatsappReport,
+  openAnalysisWhatsappReport,
   exportBackupJSON,
   filterByQuick,
   switchMainTab,
@@ -1581,10 +2951,18 @@ Object.assign(window, {
   autoFillArea,
   setFollowFreq,
   recalcNextFollowup,
+  applySeveritySuggestion,
+  setAnalysisPeriod,
+  openFreqConfigModal,
+  saveFreqConfigFromModal,
+  resetFreqConfig,
   handlePhotoSelected,
   clearCurrentPhoto,
   saveFinding,
   openEditFindingModal,
+  openFollowupModal,
+  recalcFollowupNext,
+  saveFollowup,
   postponeFollowup,
   openResolveModal,
   confirmResolveFinding,
@@ -1592,6 +2970,13 @@ Object.assign(window, {
   deleteFinding,
   openPhotoViewer,
   openEquipmentHistory,
+  openAreaDetail,
+  openFindingDetail,
+  editFindingFromDetail,
+  followupFindingFromDetail,
+  postponeFindingFromDetail,
+  resolveFindingFromDetail,
+  reopenFindingFromDetail,
   copyWaText
 });
 </script>
