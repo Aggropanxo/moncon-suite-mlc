@@ -12,11 +12,12 @@
 
     <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
-    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js" integrity="sha384-oNtu+d18330MVFpltUTve1DatxCkkctlpA2AC3GulbVFOSqhHdDat3qHse/Lbuek" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
 
     <script>
         tailwind.config = {
@@ -140,6 +141,10 @@
                     <i class="fa-solid fa-fire-flame-curved text-rose-300"></i>
                     <span class="hidden sm:inline">Simular Zona D</span>
                 </button>
+                <button type="button" onclick="exportCorporatePdf()" class="bg-white/10 hover:bg-white/20 text-white font-bold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/20" title="Generar PDF corporativo">
+                    <i class="fa-regular fa-file-pdf"></i>
+                    <span>Generar PDF</span>
+                </button>
                 <button type="button" onclick="copyExecutiveReport()" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
                     <i class="fa-regular fa-clipboard"></i>
                     <span>Copiar Reporte</span>
@@ -239,13 +244,6 @@
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-slate-500 mb-1.5" for="oil-threshold">Alarma Crítica Aceite</label>
-                    <div class="relative">
-                        <input type="number" step="5" min="1" id="oil-threshold" value="120" oninput="recalculateAll()" class="glass-input w-full rounded-lg px-3 py-2 text-sm font-mono font-bold text-purple-600 pr-12" />
-                        <span id="oil-threshold-unit-label" class="absolute right-3 top-2.5 text-xs font-mono text-slate-400">ppm</span>
-                    </div>
-                </div>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-4 pt-4 border-t border-slate-200 items-center">
@@ -265,19 +263,53 @@
                     </select>
                 </div>
 
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-semibold text-purple-700 mb-1.5 flex items-center gap-1" for="oil-metric-type">
+                <div class="lg:col-span-4">
+                    <label class="block text-xs font-semibold text-purple-700 mb-1.5 flex items-center gap-1">
                         <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-purple-500"></i>
-                        <span>Parámetro Aceite</span>
+                        <span>Elementos de Aceite (ppm) · umbral de alarma</span>
                     </label>
-                    <select id="oil-metric-type" onchange="changeOilMetricType()" class="glass-input w-full rounded-lg px-2.5 py-2 text-xs sm:text-sm border-purple-200 text-purple-800">
-                        <option value="fe_ppm" selected>Hierro Fe (ppm)</option>
-                        <option value="pq_index">Índice PQ (Adim.)</option>
-                        <option value="iso_14um">ISO 4406 &gt;14µm (part/ml)</option>
-                    </select>
+                    <div class="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-1.5">
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="fe_ppm" checked onchange="onOilElementsChange()"> Fe</label>
+                            <input type="number" id="thr-fe_ppm" step="1" min="1" value="120" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="al_ppm" checked onchange="onOilElementsChange()"> Al</label>
+                            <input type="number" id="thr-al_ppm" step="1" min="1" value="25" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="si_ppm" checked onchange="onOilElementsChange()"> Si</label>
+                            <input type="number" id="thr-si_ppm" step="1" min="1" value="25" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="cu_ppm" onchange="onOilElementsChange()"> Cu</label>
+                            <input type="number" id="thr-cu_ppm" step="1" min="1" value="50" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="cr_ppm" onchange="onOilElementsChange()"> Cr</label>
+                            <input type="number" id="thr-cr_ppm" step="1" min="1" value="20" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="pb_ppm" onchange="onOilElementsChange()"> Pb</label>
+                            <input type="number" id="thr-pb_ppm" step="1" min="1" value="40" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="iso6_code" onchange="onOilElementsChange()"> ISO6</label>
+                            <input type="number" id="thr-iso6_code" step="1" min="1" value="19" oninput="recalculateAll()" title="Código ISO 4406 >6µm de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="iso14_code" onchange="onOilElementsChange()"> ISO14</label>
+                            <input type="number" id="thr-iso14_code" step="1" min="1" value="16" oninput="recalculateAll()" title="Código ISO 4406 >14µm de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                            <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="pq_index" onchange="onOilElementsChange()"> PQ</label>
+                            <input type="number" id="thr-pq_index" step="1" min="1" value="85" oninput="recalculateAll()" title="Índice PQ de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500 mt-1">Marca los elementos a graficar y en la tabla. El diagnóstico usa todos los que tengan datos. ISO y PQ se grafican aparte.</p>
                 </div>
 
-                <div class="lg:col-span-5 grid grid-cols-4 gap-2">
+                <div class="lg:col-span-3 grid grid-cols-4 gap-2">
                     <div class="rounded-lg p-2 bg-emerald-50 border border-emerald-200 text-center">
                         <div class="text-[10px] font-mono uppercase text-emerald-700 font-semibold">Zona A</div>
                         <div id="limit-a" class="text-xs font-mono font-bold text-emerald-800 mt-0.5 tabular-nums">≤ 2.3 mm/s</div>
@@ -322,7 +354,7 @@
 
                     <div id="csv-import-box" class="hidden mb-3 p-3 rounded-lg bg-slate-50 border border-purple-200 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono text-purple-700 font-semibold">Pegar columnas (Horas, Vel_RMS, Aceite, Temp):</span>
+                            <span class="text-[11px] font-mono text-purple-700 font-semibold">Pegar columnas (Horas, Vel_RMS, Fe, Temp, Al, Si, Cu, Cr, Pb, ISO6, ISO14, PQ):</span>
                             <button type="button" onclick="toggleCsvImportModal()" class="text-slate-400 hover:text-slate-700" title="Cerrar importador"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                         </div>
                         <textarea id="csv-raw-input" rows="4" class="glass-input w-full rounded-lg p-2 text-xs font-mono" placeholder="0, 3.8, 22, 52&#10;48, 5.1, 45, 56&#10;96, 8.2, 88, 61&#10;144, 13.5, 135, 69&#10;192, 19.1, 185, 78"></textarea>
@@ -337,13 +369,7 @@
                     <div class="overflow-x-auto max-h-[340px] rounded-lg border border-slate-200">
                         <table class="w-full text-left border-collapse">
                             <thead class="sticky top-0 bg-white/95 z-10">
-                                <tr class="text-[10px] font-mono uppercase text-slate-500 border-b border-slate-200">
-                                    <th class="py-2.5 px-2">t (Hrs)</th>
-                                    <th class="py-2.5 px-2 text-blue-700">Vel (mm/s)</th>
-                                    <th id="th-oil-col" class="py-2.5 px-2 text-purple-700">Fe (ppm)</th>
-                                    <th class="py-2.5 px-2">Temp (°C)</th>
-                                    <th class="py-2.5 px-1.5 text-center">Acción</th>
-                                </tr>
+                                <tr id="measurements-head" class="text-[10px] font-mono uppercase text-slate-500 border-b border-slate-200"></tr>
                             </thead>
                             <tbody id="measurements-body" class="divide-y divide-slate-100 text-xs font-mono">
                             </tbody>
@@ -415,15 +441,19 @@
                 <div class="relative w-full h-[320px] sm:h-[350px] bg-white rounded-lg p-2 sm:p-3 border border-slate-200">
                     <canvas id="rulChart"></canvas>
                 </div>
+                <div id="part-chart-wrap" class="hidden relative w-full h-[200px] bg-white rounded-lg p-2 sm:p-3 border border-slate-200 mt-3">
+                    <canvas id="partChart"></canvas>
+                </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2 text-[11px] text-slate-500">
                     <div class="flex flex-wrap items-center gap-3">
                         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>Eje Izq: Vibración (mm/s)</span>
-                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>Eje Der: Aceite (<span id="legend-oil-unit">Fe ppm</span>)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>Eje Der: Elementos de aceite (ppm)</span>
                         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-400"></span>Zona D ISO</span>
                     </div>
-                    <span class="font-mono text-[10px] text-slate-400">Correlación Causa-Efecto Multivariable</span>
+                    <span class="font-mono text-[10px] text-slate-400">Clic en la leyenda para ocultar o mostrar series · Correlación multivariable</span>
                 </div>
+                <div id="oil-pattern-box" class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"></div>
             </section>
         </div>
 
@@ -526,6 +556,7 @@
 
     <script type="module">
         import { db, ref, onValue, set, remove } from './js/firebase-config.js';
+        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-08a';
 
         (function () {
             try {
@@ -552,22 +583,31 @@
         };
 
         const OIL_METRICS = {
-            fe_ppm:   { label: 'Hierro Fe', unit: 'ppm', colHeader: 'Fe (ppm)', defaultThreshold: 120 },
-            pq_index: { label: 'Índice PQ', unit: 'PQ',  colHeader: 'Índice PQ', defaultThreshold: 85 },
-            iso_14um: { label: 'ISO >14µm', unit: 'part/ml', colHeader: '>14µm/ml', defaultThreshold: 640 }
+            fe_ppm: { label: 'Fe', name: 'Hierro', unit: 'ppm', defaultThreshold: 120, color: '#9333EA', rise: { ratio: 1.5, diff: 2 } },
+            al_ppm: { label: 'Al', name: 'Aluminio', unit: 'ppm', defaultThreshold: 25, color: '#0284C7', rise: { ratio: 1.5, diff: 2 } },
+            si_ppm: { label: 'Si', name: 'Silicio', unit: 'ppm', defaultThreshold: 25, color: '#B45309', rise: { ratio: 1.5, diff: 2 } },
+            cu_ppm: { label: 'Cu', name: 'Cobre', unit: 'ppm', defaultThreshold: 50, color: '#EA580C', rise: { ratio: 1.5, diff: 2 } },
+            cr_ppm: { label: 'Cr', name: 'Cromo', unit: 'ppm', defaultThreshold: 20, color: '#475569', rise: { ratio: 1.5, diff: 2 } },
+            pb_ppm: { label: 'Pb', name: 'Plomo', unit: 'ppm', defaultThreshold: 40, color: '#0D9488', rise: { ratio: 1.5, diff: 2 } },
+            iso6_code: { label: 'ISO 6µm', name: 'ISO 4406 >6µm', unit: 'código', defaultThreshold: 19, color: '#16A34A', sec: true, rise: { ratio: 1, diff: 1 } },
+            iso14_code: { label: 'ISO 14µm', name: 'ISO 4406 >14µm', unit: 'código', defaultThreshold: 16, color: '#DC2626', sec: true, rise: { ratio: 1, diff: 1 } },
+            pq_index: { label: 'PQ', name: 'Índice PQ', unit: 'índice', defaultThreshold: 85, color: '#4338CA', sec: true, pq: true, rise: { ratio: 1.5, diff: 10 } }
         };
+        const OIL_KEYS = Object.keys(OIL_METRICS);
 
         const STORAGE_KEY = 'moncon_ruf_rul_v1';
         const NODE_RUL_DEDICATED = 'moncon_ruf_rul_v1';
         const NODE_RUL_FALLBACK = 'moncon_ciclos_config_v3/_ruf_rul';
 
-        let measurements = [
-            { hours: 0,   vel: 3.8,  oil: 24,  temp: 52 },
-            { hours: 48,  vel: 5.1,  oil: 48,  temp: 56 },
-            { hours: 96,  vel: 8.2,  oil: 86,  temp: 61 },
-            { hours: 144, vel: 13.4, oil: 138, temp: 69 },
-            { hours: 192, vel: 19.1, oil: 185, temp: 78 }
+        const DEMO_ROWS = [
+            { hours: 0,   vel: 3.8,  fe_ppm: 24,  al_ppm: 3,  si_ppm: 4,  cu_ppm: 12, cr_ppm: 3, pb_ppm: 8,  iso6_code: 17, iso14_code: 14, pq_index: 8,  temp: 52 },
+            { hours: 48,  vel: 5.1,  fe_ppm: 48,  al_ppm: 5,  si_ppm: 7,  cu_ppm: 13, cr_ppm: 4, pb_ppm: 9,  iso6_code: 18, iso14_code: 15, pq_index: 14, temp: 56 },
+            { hours: 96,  vel: 8.2,  fe_ppm: 86,  al_ppm: 9,  si_ppm: 13, cu_ppm: 15, cr_ppm: 5, pb_ppm: 11, iso6_code: 19, iso14_code: 16, pq_index: 35, temp: 61 },
+            { hours: 144, vel: 13.4, fe_ppm: 138, al_ppm: 14, si_ppm: 19, cu_ppm: 16, cr_ppm: 6, pb_ppm: 12, iso6_code: 20, iso14_code: 17, pq_index: 62, temp: 69 },
+            { hours: 192, vel: 19.1, fe_ppm: 185, al_ppm: 21, si_ppm: 27, cu_ppm: 18, cr_ppm: 7, pb_ppm: 13, iso6_code: 21, iso14_code: 18, pq_index: 95, temp: 78 }
         ];
+
+        let measurements = DEMO_ROWS.map(r => ({ ...r }));
 
         let chartInstance = null;
         let currentAnalysis = {};
@@ -587,6 +627,167 @@
                 .replace(/'/g, '&#39;');
         }
 
+        function selectedOilKeys() {
+            return Array.from(document.querySelectorAll('.oil-el:checked')).map(el => el.value);
+        }
+
+        function setOilElements(keys) {
+            document.querySelectorAll('.oil-el').forEach(el => { el.checked = keys.includes(el.value); });
+        }
+
+        function getOilLimit(key) {
+            const input = document.getElementById('thr-' + key);
+            const value = input ? parseFloat(input.value) : NaN;
+            return isNaN(value) || value <= 0 ? OIL_METRICS[key].defaultThreshold : value;
+        }
+
+        function resetOilThresholds() {
+            OIL_KEYS.forEach(k => { document.getElementById('thr-' + k).value = OIL_METRICS[k].defaultThreshold; });
+        }
+
+        function hasOilData(key) {
+            return measurements.length > 0 && measurements.every(p => Number(p[key]) > 0);
+        }
+
+        function onOilElementsChange() {
+            renderMeasurementsTable();
+            recalculateAll();
+        }
+
+        function diagnoseOil(sorted) {
+            const info = {};
+            OIL_KEYS.forEach(k => {
+                if (!hasOilData(k)) return;
+                const first = Number(sorted[0][k]);
+                const last = Number(sorted[sorted.length - 1][k]);
+                const limit = getOilLimit(k);
+                info[k] = {
+                    first, last, limit,
+                    rising: last >= first * OIL_METRICS[k].rise.ratio && last - first >= OIL_METRICS[k].rise.diff,
+                    elevated: last >= limit
+                };
+            });
+
+            if (!Object.keys(info).length) {
+                return { level: 'normal', title: 'Sin datos de aceite para diagnosticar', rules: [], info };
+            }
+
+            const active = k => !!info[k] && (info[k].rising || info[k].elevated);
+            const elevated = k => !!info[k] && info[k].elevated;
+            const rules = [];
+
+            if (active('si_ppm') && active('al_ppm') && active('fe_ppm')) {
+                rules.push({
+                    level: ['si_ppm', 'al_ppm', 'fe_ppm'].some(elevated) ? 'critical' : 'warning',
+                    title: 'Ingreso de tierra / abrasivo (Fe + Al + Si en aumento)',
+                    actions: [
+                        'Revisar sellos de ejes, labios y respiradero del reductor.',
+                        'Verificar tapas de inspección, juntas y filtro de aire.',
+                        'Filtrar o cambiar el aceite y tomar muestra de control en 24–48 h.',
+                        'Inspeccionar dientes y rodamientos por desgaste abrasivo.'
+                    ]
+                });
+            } else if (active('si_ppm')) {
+                rules.push({
+                    level: elevated('si_ppm') ? 'critical' : 'warning',
+                    title: 'Contaminación con silicio (polvo / sílice)',
+                    actions: ['Revisar sellos y respiradero, y verificar la limpieza del aceite.']
+                });
+            }
+
+            if (active('al_ppm') && !active('si_ppm')) {
+                rules.push({
+                    level: elevated('al_ppm') ? 'critical' : 'warning',
+                    title: 'Desgaste de aluminio (bujes o cojinetes de aluminio)',
+                    actions: ['Inspeccionar bujes y cojinetes; revisar holgura y temperatura.']
+                });
+            }
+
+            if (active('cu_ppm') || active('pb_ppm')) {
+                rules.push({
+                    level: elevated('cu_ppm') || elevated('pb_ppm') ? 'critical' : 'warning',
+                    title: 'Desgaste de cobre / plomo (bujes de bronce o babbitt)',
+                    actions: ['Inspeccionar bujes de bronce o babbitt y sus holguras.']
+                });
+            }
+
+            if (active('cr_ppm')) {
+                rules.push({
+                    level: elevated('cr_ppm') ? 'critical' : 'warning',
+                    title: 'Desgaste de cromo (anillos o camisas cromadas)',
+                    actions: ['Revisar anillos, camisas y sellos.']
+                });
+            }
+
+            if (active('fe_ppm') && !active('si_ppm') && !active('al_ppm')) {
+                rules.push({
+                    level: elevated('fe_ppm') ? 'critical' : 'warning',
+                    title: 'Desgaste ferroso (engranes o rodamientos)',
+                    actions: ['Ferrografía analítica e inspección de dientes y pistas.']
+                });
+            }
+
+            if (active('iso6_code') || active('iso14_code')) {
+                rules.push({
+                    level: elevated('iso6_code') || elevated('iso14_code') ? 'critical' : 'warning',
+                    title: 'Contaminación particulada (ISO 4406 en aumento)',
+                    actions: ['Revisar filtros de aceite y de respiradero, sellos y limpieza en el cambio de aceite.']
+                });
+            }
+
+            if (active('pq_index')) {
+                rules.push({
+                    level: elevated('pq_index') ? 'critical' : 'warning',
+                    title: 'Partículas ferrosas grandes (PQ en aumento)',
+                    actions: ['Ferrografía analítica e inspección visual de engranes y rodamientos.']
+                });
+            }
+
+            if (!rules.length) {
+                return { level: 'normal', title: 'Sin tendencia anormal en aceite', rules, info };
+            }
+
+            const level = rules.some(r => r.level === 'critical') ? 'critical' : 'warning';
+            return { level, title: rules.map(r => r.title).join(' · '), rules, info };
+        }
+
+        function renderOilDiagnosis(diag) {
+            const box = document.getElementById('oil-pattern-box');
+            const styles = {
+                critical: 'border-rose-200 bg-rose-50 text-rose-800',
+                warning: 'border-amber-200 bg-amber-50 text-amber-800',
+                normal: 'border-emerald-200 bg-emerald-50 text-emerald-800'
+            };
+            const labels = { critical: 'CRÍTICO', warning: 'ALERTA', normal: 'NORMAL' };
+            const chips = Object.entries(diag.info).map(([k, v]) => {
+                const style = v.elevated ? 'border-rose-300 text-rose-700' : v.rising ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600';
+                const tag = v.elevated ? ' ▲ alarma' : v.rising ? ' ↑ subiendo' : '';
+                return `<span class="px-2 py-0.5 rounded border bg-white text-[10px] font-mono ${style}">${OIL_METRICS[k].label} ${escapeHtml(v.first)} → ${escapeHtml(v.last)} ${OIL_METRICS[k].unit}${tag}</span>`;
+            }).join(' ');
+            const rules = diag.rules.map(r => `
+                <li><strong>${escapeHtml(r.title)}</strong>
+                    <ul class="list-disc ml-5 mt-0.5">${r.actions.map(a => `<li>${escapeHtml(a)}</li>`).join('')}</ul>
+                </li>`).join('');
+            box.className = `mt-3 rounded-lg border p-3 text-xs leading-relaxed ${styles[diag.level]}`;
+            box.innerHTML = `
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-bold">Diagnóstico por elementos de aceite</span>
+                    <span class="font-mono text-[10px] font-bold">${labels[diag.level]}</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5 mb-2">${chips}</div>
+                ${rules ? `<ul class="space-y-1.5">${rules}</ul>` : '<p>Los elementos no muestran tendencia de desgaste ni contaminación.</p>'}
+            `;
+        }
+
+        function normalizeMeasurement(m) {
+            const row = { hours: Number(m.hours) || 0, vel: Number(m.vel) || 0.01, temp: Number(m.temp) || 60 };
+            Object.keys(OIL_METRICS).forEach(key => {
+                if (m[key] !== undefined && m[key] !== null && m[key] !== '') row[key] = Number(m[key]);
+            });
+            if (row.fe_ppm === undefined && m.oil !== undefined) row.fe_ppm = Number(m.oil);
+            return row;
+        }
+
         function formatDateTime(ts) {
             const d = new Date(Number(ts) || 0);
             if (isNaN(d.getTime()) || !ts) return '—';
@@ -602,20 +803,6 @@
             window.MonconUI.toast(message, { type });
         }
 
-        function applyOilMetricLabels(metricKey) {
-            const cfg = OIL_METRICS[metricKey] || OIL_METRICS.fe_ppm;
-            document.getElementById('oil-threshold-unit-label').textContent = cfg.unit;
-            document.getElementById('th-oil-col').textContent = cfg.colHeader;
-            document.getElementById('legend-oil-unit').textContent = `${cfg.label} (${cfg.unit})`;
-            return cfg;
-        }
-
-        function changeOilMetricType() {
-            const metricKey = document.getElementById('oil-metric-type').value;
-            const cfg = applyOilMetricLabels(metricKey);
-            document.getElementById('oil-threshold').value = cfg.defaultThreshold;
-            recalculateAll();
-        }
 
         function toggleCsvImportModal() {
             const box = document.getElementById('csv-import-box');
@@ -648,11 +835,20 @@
                 });
 
                 if (parts.length >= 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+                    const optional = (i) => (!isNaN(parts[i]) ? Math.max(0.01, parts[i]) : undefined);
                     parsed.push({
                         hours: Math.max(0, parts[0]),
                         vel: Math.max(0.01, parts[1]),
-                        oil: Math.max(0.01, parts[2]),
-                        temp: !isNaN(parts[3]) ? parts[3] : 60
+                        fe_ppm: Math.max(0.01, parts[2]),
+                        temp: !isNaN(parts[3]) ? parts[3] : 60,
+                        al_ppm: optional(4),
+                        si_ppm: optional(5),
+                        cu_ppm: optional(6),
+                        cr_ppm: optional(7),
+                        pb_ppm: optional(8),
+                        iso6_code: optional(9),
+                        iso14_code: optional(10),
+                        pq_index: optional(11)
                     });
                 }
             });
@@ -689,6 +885,9 @@
             tbody.innerHTML = '';
 
             measurements.sort((a, b) => a.hours - b.hours);
+            const oilKeys = selectedOilKeys();
+
+            document.getElementById('measurements-head').innerHTML = `<th class="py-2.5 px-2">t (Hrs)</th><th class="py-2.5 px-2 text-blue-700">Vel (mm/s)</th>${oilKeys.map(k => `<th class="py-2.5 px-2 text-purple-700">${OIL_METRICS[k].label} (${OIL_METRICS[k].unit})</th>`).join('')}<th class="py-2.5 px-2">Temp (°C)</th><th class="py-2.5 px-1.5 text-center">Acción</th>`;
 
             measurements.forEach((row, index) => {
                 const tr = document.createElement('tr');
@@ -696,22 +895,23 @@
                 tr.innerHTML = `
                     <td class="py-1.5 px-1.5">
                         <input type="number" step="1" min="0" value="${row.hours}"
-                            onchange="updateRowValue(${index}, 'hours', this.value)"
+                            oninput="liveRowValue(${index}, 'hours', this.value)" onchange="updateRowValue(${index}, 'hours', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono">
                     </td>
                     <td class="py-1.5 px-1.5">
                         <input type="number" step="0.1" min="0.01" value="${row.vel}"
-                            onchange="updateRowValue(${index}, 'vel', this.value)"
+                            oninput="liveRowValue(${index}, 'vel', this.value)" onchange="updateRowValue(${index}, 'vel', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono font-bold text-blue-700">
                     </td>
+                    ${oilKeys.map(k => `
                     <td class="py-1.5 px-1.5">
-                        <input type="number" step="1" min="0.01" value="${row.oil}"
-                            onchange="updateRowValue(${index}, 'oil', this.value)"
+                        <input type="number" step="1" min="0.01" value="${row[k] ?? ''}"
+                            oninput="liveRowValue(${index}, '${k}', this.value)" onchange="updateRowValue(${index}, '${k}', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono font-bold text-purple-700">
-                    </td>
+                    </td>`).join('')}
                     <td class="py-1.5 px-1.5">
                         <input type="number" step="1" value="${row.temp}"
-                            onchange="updateRowValue(${index}, 'temp', this.value)"
+                            oninput="liveRowValue(${index}, 'temp', this.value)" onchange="updateRowValue(${index}, 'temp', this.value)"
                             class="glass-input w-14 rounded-lg px-2 py-1 text-xs font-mono">
                     </td>
                     <td class="py-1.5 px-1 text-center">
@@ -725,9 +925,17 @@
             if (window.lucide) lucide.createIcons();
         }
 
+        function liveRowValue(index, field, val) {
+            const num = parseFloat(val);
+            if (isNaN(num) || num < 0) return;
+            if ((field === 'vel' || OIL_KEYS.includes(field)) && num <= 0) return;
+            measurements[index][field] = num;
+            recalculateAll();
+        }
+
         function updateRowValue(index, field, val) {
             const num = parseFloat(val);
-            if (isNaN(num) || ((field === 'vel' || field === 'oil') && num <= 0) || (field === 'hours' && num < 0)) {
+            if (isNaN(num) || ((field === 'vel' || OIL_KEYS.includes(field)) && num <= 0) || (field === 'hours' && num < 0)) {
                 showToast('Valor inválido. Vibración y aceite deben ser > 0.', 'warning');
                 renderMeasurementsTable();
                 return;
@@ -738,16 +946,16 @@
         }
 
         function addMeasurementRow() {
-            const last = measurements.length > 0 ? measurements[measurements.length - 1] : { hours: 0, vel: 2.0, oil: 20, temp: 45 };
-            const newHours = last.hours + 24;
-            const newVel = parseFloat((last.vel * 1.18).toFixed(2));
-            const newOil = Math.round(last.oil * 1.22);
-            measurements.push({
-                hours: newHours,
-                vel: newVel,
-                oil: newOil,
+            const last = measurements.length > 0 ? measurements[measurements.length - 1] : { hours: 0, vel: 2.0, temp: 45 };
+            const row = {
+                hours: last.hours + 24,
+                vel: parseFloat((last.vel * 1.18).toFixed(2)),
                 temp: last.temp + 3
+            };
+            OIL_KEYS.forEach(k => {
+                row[k] = Number(last[k]) > 0 ? (OIL_METRICS[k].unit === 'código' ? last[k] + 1 : Math.round(last[k] * 1.22)) : undefined;
             });
+            measurements.push(row);
             renderMeasurementsTable();
             recalculateAll();
             showToast('Nueva lectura multivariable agregada.', 'info');
@@ -772,23 +980,16 @@
             document.getElementById('sap-priority').value = 'A2 - Urgente';
             document.getElementById('iso-group').value = 'group1';
             document.getElementById('iso-support').value = 'rigid';
-            document.getElementById('oil-metric-type').value = 'fe_ppm';
-            applyOilMetricLabels('fe_ppm');
+            setOilElements(['fe_ppm', 'al_ppm', 'si_ppm']);
+            resetOilThresholds();
             document.getElementById('collapse-threshold').value = '25.0';
-            document.getElementById('oil-threshold').value = '120';
             document.getElementById('chk-sensor-ok').checked = true;
             document.getElementById('chk-load-stable').checked = true;
             document.getElementById('chk-1x-radial').checked = false;
             document.getElementById('chk-2x-axial').checked = true;
             document.getElementById('chk-looseness').checked = false;
             document.getElementById('chk-bearing-temp').checked = true;
-            measurements = [
-                { hours: 0,   vel: 3.8,  oil: 24,  temp: 52 },
-                { hours: 48,  vel: 5.1,  oil: 48,  temp: 56 },
-                { hours: 96,  vel: 8.2,  oil: 86,  temp: 61 },
-                { hours: 144, vel: 13.4, oil: 138, temp: 69 },
-                { hours: 192, vel: 19.1, oil: 185, temp: 78 }
-            ];
+            measurements = DEMO_ROWS.map(r => ({ ...r }));
             updateIsoThresholds(false);
             renderMeasurementsTable();
             recalculateAll();
@@ -814,9 +1015,9 @@
             document.getElementById('sap-priority').value = 'A2 - Urgente';
             document.getElementById('iso-group').value = 'group1';
             document.getElementById('iso-support').value = 'rigid';
-            document.getElementById('oil-metric-type').value = 'fe_ppm';
+            setOilElements(['fe_ppm']);
+            resetOilThresholds();
             document.getElementById('collapse-threshold').value = '25.0';
-            document.getElementById('oil-threshold').value = '120';
             document.getElementById('chk-sensor-ok').checked = true;
             document.getElementById('chk-load-stable').checked = true;
             document.getElementById('chk-1x-radial').checked = false;
@@ -824,10 +1025,9 @@
             document.getElementById('chk-looseness').checked = false;
             document.getElementById('chk-bearing-temp').checked = false;
 
-            applyOilMetricLabels('fe_ppm');
             measurements = [
-                { hours: 0,  vel: 2.0, oil: 20, temp: 45 },
-                { hours: 48, vel: 2.1, oil: 22, temp: 46 }
+                { hours: 0,  vel: 2.0, fe_ppm: 20, temp: 45 },
+                { hours: 48, vel: 2.1, fe_ppm: 22, temp: 46 }
             ];
             updateIsoThresholds(false);
             renderMeasurementsTable();
@@ -888,20 +1088,19 @@
             const support = document.getElementById('iso-support').value;
             const limits = ISO_LIMITS[group][support];
             const velThreshold = parseFloat(document.getElementById('collapse-threshold').value) || 25.0;
-            const oilThreshold = parseFloat(document.getElementById('oil-threshold').value) || 120;
-            let metricKey = document.getElementById('oil-metric-type').value;
-            if (!OIL_METRICS[metricKey]) {
-                metricKey = 'fe_ppm';
-                document.getElementById('oil-metric-type').value = metricKey;
-            }
-            const oilCfg = OIL_METRICS[metricKey];
-
             const sorted = [...measurements].sort((a, b) => a.hours - b.hours);
             const lastPoint = sorted[sorted.length - 1];
             const prevPoint = sorted.length > 1 ? sorted[sorted.length - 2] : lastPoint;
 
             const regVel = calculateSeriesRegression(sorted, 'vel');
-            const regOil = calculateSeriesRegression(sorted, 'oil');
+            const diag = diagnoseOil(sorted);
+            const primary = OIL_KEYS.find(k => selectedOilKeys().includes(k) && hasOilData(k)) || OIL_KEYS.find(k => hasOilData(k));
+            const oilMissing = !primary;
+            const oilCfg = OIL_METRICS[primary || 'fe_ppm'];
+            const oilThreshold = primary ? getOilLimit(primary) : 0;
+            const regOil = oilMissing ? { A: 0, B: 0, r2Exp: 0 } : calculateSeriesRegression(sorted, primary);
+            const lastOil = oilMissing ? 0 : Number(lastPoint[primary]) || 0;
+            const prevOil = oilMissing ? 0 : Number(prevPoint[primary]) || 0;
 
             let isoZone = 'A';
             let zoneColor = 'emerald';
@@ -936,10 +1135,13 @@
             badge.className = `px-3 py-1 rounded-full text-xs font-mono font-bold border flex items-center gap-2 ${badgeStyles[zoneColor]}`;
             badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dotStyles[zoneColor]} status-dot-pulse"></span><span>${zoneText}</span>`;
 
-            const oilCritical = lastPoint.oil >= oilThreshold;
-            const oilWarning = lastPoint.oil >= oilThreshold * 0.7;
+            const oilCritical = diag.level === 'critical';
+            const oilWarning = diag.level !== 'normal';
             const triboBadge = document.getElementById('tribology-status-badge');
-            if (oilCritical) {
+            if (oilMissing) {
+                triboBadge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-50 text-slate-600 border border-slate-200 flex items-center gap-1.5';
+                triboBadge.innerHTML = `<i data-lucide="droplets" class="w-3.5 h-3.5 text-slate-400"></i><span>ACEITE: SIN DATOS</span>`;
+            } else if (oilCritical) {
                 triboBadge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1.5';
                 triboBadge.innerHTML = `<i data-lucide="droplets" class="w-3.5 h-3.5 text-purple-500"></i><span>ACEITE: DESGASTE CRÍTICO</span>`;
             } else if (oilWarning) {
@@ -955,7 +1157,7 @@
             const rateVelHour = (lastPoint.vel - prevPoint.vel) / dt;
             const rateVelDay = rateVelHour * 24;
 
-            const rateOilHour = (lastPoint.oil - prevPoint.oil) / dt;
+            const rateOilHour = (lastOil - prevOil) / dt;
             const rateOilDay = rateOilHour * 24;
 
             let rulVelHours = Infinity;
@@ -985,7 +1187,7 @@
             let oilThresholdReached = false;
             let oilImminent = false;
 
-            if (lastPoint.oil >= oilThreshold) {
+            if (!oilMissing && lastOil >= oilThreshold) {
                 oilThresholdReached = true;
                 rulOilHours = 0;
                 tFailOil = lastPoint.hours;
@@ -1006,7 +1208,7 @@
             const pctOverD = ((lastPoint.vel / limits.cd) * 100).toFixed(0);
             document.getElementById('kpi-zone-sub').textContent = `${pctOverD}% respecto límite Zona D (${limits.cd})`;
 
-            document.getElementById('kpi-current-oil').textContent = `${lastPoint.oil} ${oilCfg.unit}`;
+            document.getElementById('kpi-current-oil').textContent = oilMissing ? 'SIN DATOS' : `${lastOil} ${oilCfg.unit}`;
             const oilSign = rateOilDay >= 0 ? '+' : '';
             document.getElementById('kpi-oil-rate').textContent = `${oilSign}${rateOilDay.toFixed(1)} ${oilCfg.unit}/día`;
 
@@ -1028,7 +1230,10 @@
                 ? `Lin: ${rulVelLinHours.toFixed(1)} hrs (${(rulVelLinHours / 24).toFixed(1)}d)`
                 : 'Lin: Tendencia estable';
 
-            if (oilThresholdReached) {
+            if (oilMissing) {
+                document.getElementById('kpi-oil-rul-hours').textContent = 'SIN DATOS';
+                document.getElementById('kpi-oil-rul-days').textContent = '';
+            } else if (oilThresholdReached) {
                 document.getElementById('kpi-oil-rul-hours').textContent = 'UMBRAL SUPERADO';
                 document.getElementById('kpi-oil-rul-days').textContent = '';
             } else if (oilImminent) {
@@ -1061,15 +1266,21 @@
             currentAnalysis = {
                 isoZone, zoneText, limits, velThreshold, oilThreshold, oilCfg, lastPoint,
                 rateVelDay, rateVelHour, rateOilDay, rulVelHours, rulVelLinHours, rulOilHours,
-                regVel, regOil, oilCritical, oilWarning
+                regVel, regOil, oilCritical, oilWarning, oilDiagnosis: diag
             };
 
-            updateChart(sorted, regVel, regOil, limits, velThreshold, oilThreshold, tFailVel, oilCfg);
+            updateChart(sorted, regVel, limits, velThreshold, tFailVel);
+            updatePartChart(sorted, selectedOilKeys().filter(k => OIL_METRICS[k].sec && hasOilData(k)));
+            renderOilDiagnosis(diag);
             evaluateRufDiagnosis();
             schedulePersist();
         }
 
-        function updateChart(data, regVel, regOil, limits, velThreshold, oilThreshold, tFailVel, oilCfg) {
+        function updateChart(data, regVel, limits, velThreshold, tFailVel) {
+            const oilCfg = { unit: 'ppm' };
+            const oilKeys = selectedOilKeys().filter(k => hasOilData(k) && !OIL_METRICS[k].sec);
+            const regOils = Object.fromEntries(oilKeys.map(k => [k, calculateSeriesRegression(data, k)]));
+
             if (typeof Chart === 'undefined') {
                 showToast('No se pudo cargar Chart.js. Revisa la conexión a Internet.', 'error');
                 return;
@@ -1087,34 +1298,77 @@
             if (maxT <= lastT) maxT = lastT + 24;
 
             const actualVelPoints = data.map(p => ({ x: p.hours, y: p.vel }));
-            const actualOilPoints = data.map(p => ({ x: p.hours, y: p.oil }));
 
             const expVelCurve = [];
-            const expOilCurve = [];
             const steps = 45;
             const stepSize = (maxT - firstT) / steps;
 
             const yVelMax = Math.max(velThreshold * 1.2, limits.cd * 1.4, data[data.length - 1].vel * 1.25);
-            const yOilMax = Math.max(oilThreshold * 1.35, data[data.length - 1].oil * 1.25);
+            const oilPeak = Math.max(1, ...oilKeys.map(k => Math.max(getOilLimit(k), Number(data[data.length - 1][k]) || 0)));
+            const yOilMax = oilPeak * 1.35;
+
+            const expOilCurves = Object.fromEntries(oilKeys.map(k => [k, []]));
 
             for (let i = 0; i <= steps; i++) {
                 const t = firstT + i * stepSize;
                 const v = regVel.A * Math.exp(regVel.B * t);
-                const o = regOil.A * Math.exp(regOil.B * t);
 
                 if (v <= yVelMax * 1.05) {
                     expVelCurve.push({ x: parseFloat(t.toFixed(1)), y: parseFloat(v.toFixed(2)) });
                 }
-                if (o <= yOilMax * 1.05) {
-                    expOilCurve.push({ x: parseFloat(t.toFixed(1)), y: parseFloat(o.toFixed(1)) });
-                }
+                oilKeys.forEach(k => {
+                    const o = regOils[k].A * Math.exp(regOils[k].B * t);
+                    if (o <= yOilMax * 1.05) {
+                        expOilCurves[k].push({ x: parseFloat(t.toFixed(1)), y: parseFloat(o.toFixed(1)) });
+                    }
+                });
             }
+
+            const oilDatasets = oilKeys.flatMap(k => [
+                {
+                    label: `${OIL_METRICS[k].label} real (ppm)`,
+                    data: data.map(p => ({ x: p.hours, y: p[k] })),
+                    yAxisID: 'y1',
+                    backgroundColor: OIL_METRICS[k].color,
+                    borderColor: '#FFFFFF',
+                    borderWidth: 2,
+                    pointRadius: 5,
+                    pointStyle: 'rectRounded',
+                    pointHoverRadius: 8,
+                    showLine: true,
+                    tension: 0.15,
+                    order: 2
+                },
+                {
+                    label: `Proyección ${OIL_METRICS[k].label}`,
+                    data: expOilCurves[k],
+                    yAxisID: 'y1',
+                    borderColor: OIL_METRICS[k].color,
+                    borderWidth: 1.5,
+                    borderDash: [3, 3],
+                    pointRadius: 0,
+                    showLine: true,
+                    fill: false,
+                    order: 4
+                }
+            ]);
+
+            const oilAlarmAnnotations = Object.fromEntries(oilKeys.map(k => [`alarm_${k}`, {
+                type: 'line',
+                yScaleID: 'y1',
+                yMin: getOilLimit(k),
+                yMax: getOilLimit(k),
+                borderColor: OIL_METRICS[k].color,
+                borderWidth: 1,
+                borderDash: [6, 3]
+            }]));
 
             const intersectionPoints = [];
             if (tFailVel && isFinite(tFailVel) && tFailVel >= lastT && tFailVel <= maxT) {
                 intersectionPoints.push({ x: parseFloat(tFailVel.toFixed(1)), y: velThreshold });
             }
 
+            const hiddenLabels = chartInstance ? chartInstance.data.datasets.filter((d, i) => !chartInstance.isDatasetVisible(i)).map(d => d.label) : [];
             if (chartInstance) {
                 chartInstance.destroy();
             }
@@ -1148,32 +1402,7 @@
                             fill: false,
                             order: 3
                         },
-                        {
-                            label: `${oilCfg.label} Real (${oilCfg.unit})`,
-                            data: actualOilPoints,
-                            yAxisID: 'y1',
-                            backgroundColor: '#9333EA',
-                            borderColor: '#FFFFFF',
-                            borderWidth: 2,
-                            pointRadius: 5.5,
-                            pointStyle: 'rectRounded',
-                            pointHoverRadius: 8,
-                            showLine: true,
-                            tension: 0.15,
-                            order: 2
-                        },
-                        {
-                            label: `Proyección ${oilCfg.label}`,
-                            data: expOilCurve,
-                            yAxisID: 'y1',
-                            borderColor: '#A855F7',
-                            borderWidth: 2,
-                            borderDash: [3, 3],
-                            pointRadius: 0,
-                            showLine: true,
-                            fill: false,
-                            order: 4
-                        },
+                        ...oilDatasets,
                         {
                             label: 'Colapso Vibración',
                             data: intersectionPoints,
@@ -1259,23 +1488,7 @@
                                         font: { family: 'JetBrains Mono', size: 9.5, weight: 'bold' }
                                     }
                                 },
-                                lineAlarmOil: {
-                                    type: 'line',
-                                    yScaleID: 'y1',
-                                    yMin: oilThreshold,
-                                    yMax: oilThreshold,
-                                    borderColor: '#9333EA',
-                                    borderWidth: 1.5,
-                                    borderDash: [6, 3],
-                                    label: {
-                                        display: true,
-                                        content: `Alarma Aceite (${oilThreshold} ${oilCfg.unit})`,
-                                        position: 'center',
-                                        backgroundColor: 'rgba(243, 232, 255, 0.95)',
-                                        color: '#6B21A8',
-                                        font: { family: 'JetBrains Mono', size: 9.5 }
-                                    }
-                                }
+                                ...oilAlarmAnnotations
                             }
                         }
                     },
@@ -1322,6 +1535,82 @@
                     }
                 }
             });
+            chartInstance.data.datasets.forEach((d, i) => { if (hiddenLabels.includes(d.label)) chartInstance.setDatasetVisibility(i, false); });
+            chartInstance.update('none');
+        }
+
+        let partChartInstance = null;
+
+        function updatePartChart(data, keys) {
+            const wrap = document.getElementById('part-chart-wrap');
+            const hiddenLabels = partChartInstance ? partChartInstance.data.datasets.filter((d, i) => !partChartInstance.isDatasetVisible(i)).map(d => d.label) : [];
+            if (partChartInstance) {
+                partChartInstance.destroy();
+                partChartInstance = null;
+            }
+            wrap.classList.toggle('hidden', !keys.length);
+            if (!keys.length || typeof Chart === 'undefined') return;
+
+            const datasets = keys.map(k => ({
+                label: `${OIL_METRICS[k].label} (${OIL_METRICS[k].unit})`,
+                data: data.map(p => ({ x: p.hours, y: p[k] })),
+                yAxisID: OIL_METRICS[k].pq ? 'y1' : 'y',
+                backgroundColor: OIL_METRICS[k].color,
+                borderColor: OIL_METRICS[k].color,
+                borderWidth: 2,
+                pointRadius: 4.5,
+                pointStyle: 'rectRounded',
+                showLine: true,
+                tension: 0.15
+            }));
+            const annotations = Object.fromEntries(keys.map(k => [`alarm_${k}`, {
+                type: 'line',
+                yScaleID: OIL_METRICS[k].pq ? 'y1' : 'y',
+                yMin: getOilLimit(k),
+                yMax: getOilLimit(k),
+                borderColor: OIL_METRICS[k].color,
+                borderWidth: 1,
+                borderDash: [6, 3]
+            }]));
+
+            partChartInstance = new Chart(document.getElementById('partChart').getContext('2d'), {
+                type: 'scatter',
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'nearest', intersect: false },
+                    plugins: {
+                        legend: { labels: { color: '#475569', font: { family: 'Inter', size: 10.5 }, usePointStyle: true, boxWidth: 8 } },
+                        annotation: { annotations }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            title: { display: true, text: 'Tiempo de Operación Acumulado (Horas)', color: '#64748B', font: { family: 'Inter', size: 10 } },
+                            grid: { color: 'rgba(148, 163, 184, 0.18)' },
+                            ticks: { color: '#64748B', font: { family: 'JetBrains Mono', size: 10 } }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            title: { display: true, text: 'Código ISO 4406', color: '#334155', font: { family: 'Inter', size: 10, weight: '600' } },
+                            grid: { color: 'rgba(148, 163, 184, 0.18)' },
+                            ticks: { color: '#334155', font: { family: 'JetBrains Mono', size: 10 } }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            min: 0,
+                            title: { display: true, text: 'Índice PQ', color: '#4338CA', font: { family: 'Inter', size: 10, weight: '600' } },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#4338CA', font: { family: 'JetBrains Mono', size: 10 } }
+                        }
+                    }
+                }
+            });
+            partChartInstance.data.datasets.forEach((d, i) => { if (hiddenLabels.includes(d.label)) partChartInstance.setDatasetVisibility(i, false); });
+            partChartInstance.update('none');
         }
 
         function evaluateRufDiagnosis() {
@@ -1400,9 +1689,9 @@
                 priority: document.getElementById('sap-priority').value,
                 isoGroup: document.getElementById('iso-group').value,
                 isoSupport: document.getElementById('iso-support').value,
-                oilMetric: document.getElementById('oil-metric-type').value,
+                oilElements: selectedOilKeys(),
                 velThreshold: document.getElementById('collapse-threshold').value,
-                oilThreshold: document.getElementById('oil-threshold').value,
+                oilLimits: Object.fromEntries(OIL_KEYS.map(k => [k, getOilLimit(k)])),
                 measurements: measurements.map(m => ({ ...m })),
                 checks: {
                     sensorOk: document.getElementById('chk-sensor-ok').checked,
@@ -1443,12 +1732,12 @@
             setValue('sap-priority', state.priority);
             setValue('iso-group', state.isoGroup);
             setValue('iso-support', state.isoSupport);
-            setValue('oil-metric-type', state.oilMetric);
             setValue('collapse-threshold', state.velThreshold);
-            setValue('oil-threshold', state.oilThreshold);
+            setOilElements(state.oilElements || ['fe_ppm']);
+            if (state.oilLimits) OIL_KEYS.forEach(k => setValue('thr-' + k, state.oilLimits[k]));
 
             measurements = state.measurements
-                .map(m => ({ hours: Number(m.hours) || 0, vel: Number(m.vel) || 0.01, oil: Number(m.oil) || 0.01, temp: Number(m.temp) || 60 }))
+                .map(normalizeMeasurement)
                 .sort((a, b) => a.hours - b.hours);
 
             const checks = state.checks || {};
@@ -1459,7 +1748,6 @@
             document.getElementById('chk-looseness').checked = !!checks.looseness;
             document.getElementById('chk-bearing-temp').checked = !!checks.bearingTemp;
 
-            applyOilMetricLabels(state.oilMetric || 'fe_ppm');
             currentAnalysisId = state.analysisId || state.id || null;
             return true;
         }
@@ -1697,6 +1985,11 @@
                 recommendation = `Continuar operación normal con seguimiento según el ciclo definido. Mantener la frecuencia de medición y registrar la próxima lectura para confirmar la tendencia.`;
             }
 
+            const oilInfo = currentAnalysis.oilDiagnosis.info;
+            const oilReportLines = Object.keys(oilInfo).length
+                ? Object.entries(oilInfo).map(([k, v]) => `• ${OIL_METRICS[k].name}: ${v.first} → *${v.last} ${OIL_METRICS[k].unit}* (alarma ${v.limit} ${OIL_METRICS[k].unit})`).join('\n')
+                : '• Sin datos de aceite';
+
             const reportText =
 `🚨 *REPORTE TÉCNICO RUF & PROGNÓSTICO RUL MULTIVARIABLE (ISO 20816-3)*
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1711,10 +2004,10 @@
 • *Umbral Crítico de Colapso:* ${currentAnalysis.velThreshold.toFixed(1)} mm/s RMS
 • *RUL Vibracional:* *${rulText} ${rulDays}* de operación continua
 
-🛢️ *2. ANÁLISIS DE ACEITE & TRIBOLOGÍA (${oilLabel}):*
-• *Evolución Particulado:* De ${firstPoint.oil} ${oilUnit} (t=${firstPoint.hours}h) a *${lastPoint.oil} ${oilUnit}* (Alarma Crítica: ${currentAnalysis.oilThreshold} ${oilUnit})
-• *Tasa Generación Partículas:* ${currentAnalysis.rateOilDay >= 0 ? '+' : ''}${currentAnalysis.rateOilDay.toFixed(1)} ${oilUnit}/día
-• *Estado / RUL Tribológico:* *${oilRulText}* (Confirma desgaste metálico interno activo)
+🛢️ *2. ANÁLISIS DE ACEITE (ppm):*
+${oilReportLines}
+• *Diagnóstico:* ${currentAnalysis.oilDiagnosis.title}
+• *RUL Tribológico (${oilLabel}):* *${oilRulText}*
 
 🔍 *3. DIAGNÓSTICO RUF (CAUSA RAÍZ INFERIDA):*
 • ${cause}
@@ -1756,6 +2049,82 @@
             }
         }
 
+        async function exportCorporatePdf() {
+            if (!currentAnalysis.lastPoint) {
+                showToast('Primero completa al menos una lectura para generar el PDF.', 'warning');
+                return;
+            }
+
+            const tag = document.getElementById('asset-tag').value.trim() || 'SIN TAG';
+            const desc = document.getElementById('asset-desc').value.trim() || 'Equipo Rotativo';
+            const sap = document.getElementById('sap-notice').value.trim() || 'N/A';
+            const priority = document.getElementById('sap-priority').value;
+            const groupText = document.getElementById('iso-group').selectedOptions[0].text;
+            const supportText = document.getElementById('iso-support').selectedOptions[0].text;
+            const now = new Date();
+            const stamp = `${String(now.getDate()).padStart(2, '0')}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getFullYear()).slice(-2)}`;
+            const safeTag = tag.replace(/[^A-Za-z0-9_-]+/g, '_');
+
+            const headers = Array.from(document.querySelectorAll('#measurements-head th')).map(th => th.textContent.trim());
+            const oilKeys = selectedOilKeys();
+            const sorted = [...measurements].sort((a, b) => a.hours - b.hours);
+            const rows = sorted.map(r => [
+                String(r.hours),
+                String(r.vel),
+                ...oilKeys.map(k => (r[k] !== undefined && r[k] !== null ? String(r[k]) : '—')),
+                String(r.temp)
+            ]);
+
+            const sections = [
+                { heading: 'Vibración y prognóstico RUL', image: { dataUrl: chartInstance.toBase64Image('image/png', 1), width: chartInstance.canvas.width, height: chartInstance.canvas.height } },
+                { heading: 'Medición histórica', table: { headers: headers.slice(0, -1), rows } }
+            ];
+
+            if (partChartInstance && !document.getElementById('part-chart-wrap').classList.contains('hidden')) {
+                sections.push({ heading: 'Partículas ISO 4406 y PQ', image: { dataUrl: partChartInstance.toBase64Image('image/png', 1), width: partChartInstance.canvas.width, height: partChartInstance.canvas.height } });
+            }
+
+            const oilDiag = currentAnalysis.oilDiagnosis;
+            const oilParagraphs = [oilDiag.title];
+            oilDiag.rules.forEach(r => {
+                oilParagraphs.push(`${r.title}. Acción: ${r.actions.join(' ')}`);
+            });
+            sections.push({ heading: 'Diagnóstico por aceite', paragraphs: oilParagraphs, tone: oilDiag.level });
+
+            sections.push({
+                heading: 'Diagnóstico RUF integrado',
+                paragraphs: [
+                    document.getElementById('ruf-primary-cause').innerText.trim(),
+                    document.getElementById('ruf-failure-mode').innerText.trim(),
+                    document.getElementById('ruf-action-plan').innerText.trim()
+                ],
+                tone: oilDiag.level === 'normal' ? 'normal' : oilDiag.level
+            });
+
+            await generateCorporatePdf({
+                title: 'Reporte RUF & RUL Predictivo',
+                subtitle: 'ISO 20816-3 · Análisis de vibración y aceite · CPF Ingeniería Ltda',
+                fileName: `RUF-RUL_${safeTag}_${stamp}.pdf`,
+                meta: [
+                    { label: 'TAG del equipo', value: tag },
+                    { label: 'Descripción', value: desc },
+                    { label: 'Aviso SAP / prioridad', value: `${sap} (${priority})` },
+                    { label: 'Fecha de emisión', value: stamp },
+                    { label: 'Grupo ISO 20816-3', value: groupText },
+                    { label: 'Tipo de fundación', value: supportText }
+                ],
+                kpis: [
+                    { label: 'Vibración RMS', value: `${currentAnalysis.lastPoint.vel.toFixed(2)} mm/s`, tone: currentAnalysis.isoZone === 'D' ? 'critical' : 'navy' },
+                    { label: 'Zona ISO', value: currentAnalysis.zoneText.replace('ZONA ', ''), tone: currentAnalysis.isoZone === 'D' ? 'critical' : 'navy' },
+                    { label: 'RUL vibración', value: `${document.getElementById('kpi-rul-hours').textContent} ${document.getElementById('kpi-rul-days').textContent}`.trim(), tone: 'navy' },
+                    { label: 'RUL tribología', value: document.getElementById('kpi-oil-rul-hours').textContent, tone: oilDiag.level === 'critical' ? 'critical' : 'navy' }
+                ],
+                sections,
+                signatures: ['Elaborado por', 'Revisado por', 'Aprobado por']
+            });
+            showToast('PDF generado correctamente.', 'success');
+        }
+
         function init() {
             const restored = restoreState();
             updateIsoThresholds(false);
@@ -1788,10 +2157,12 @@
             copyExecutiveReport,
             schedulePersist,
             updateIsoThresholds,
-            changeOilMetricType,
+            onOilElementsChange,
             toggleCsvImportModal,
             parseAndLoadCsv,
             updateRowValue,
+            liveRowValue,
+            exportCorporatePdf,
             addMeasurementRow,
             removeMeasurementRow,
             evaluateRufDiagnosis,

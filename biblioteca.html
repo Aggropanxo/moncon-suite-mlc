@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
     html { scroll-behavior: smooth; }
@@ -846,7 +846,6 @@
     </div>
   </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script type="module">
     import { KNOWLEDGE, HEALTHY_ORBIT, orbitPoints } from './js/biblioteca-contenido.js?v=2026-12-07g';
 
@@ -855,7 +854,24 @@ const $ = (id) => document.getElementById(id);
     // Densidad mínima de 2x para que los gráficos no se vean pixelados en TV o pantallas grandes.
     const CHART_DPR = Math.max(2, window.devicePixelRatio || 1);
     const uiScale = () => (document.documentElement.classList.contains('tv-mode') ? 1.6 : 1);
-    const ChartLib = window.Chart;
+    let chartLoading = null;
+    const CHART_SRC = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';
+    const CHART_SRI = 'sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4';
+    function loadChart() {
+      if (window.Chart) return Promise.resolve(window.Chart);
+      if (!chartLoading) {
+        chartLoading = new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = CHART_SRC;
+          script.integrity = CHART_SRI;
+          script.crossOrigin = 'anonymous';
+          script.onload = () => resolve(window.Chart);
+          script.onerror = () => { chartLoading = null; script.remove(); reject(new Error('chart')); };
+          document.head.appendChild(script);
+        });
+      }
+      return chartLoading;
+    }
 
     const whiteBgPlugin = {
       id: 'whiteBg',
@@ -1472,13 +1488,13 @@ const $ = (id) => document.getElementById(id);
 
 
     function renderSpectrum(healthyData, faultData, maxX, fault, pattern) {
-      if (!ChartLib) {
+      if (!window.Chart) {
         $('spectrumChart').parentElement.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-rose-600 font-semibold">No se pudo cargar Chart.js. Revisa la conexión a Internet.</div>';
         return;
       }
 
       if (!spectrumChart) {
-        spectrumChart = new ChartLib($('spectrumChart').getContext('2d'), spectrumConfig());
+        spectrumChart = new window.Chart($('spectrumChart').getContext('2d'), spectrumConfig());
       }
 
       const color = state.severity >= 8 ? '#E11D48' : (state.severity >= 5 ? '#D97706' : '#1D4ED8');
@@ -1528,11 +1544,11 @@ const $ = (id) => document.getElementById(id);
     }
 
     function renderOrbit() {
-      if (!ChartLib || !$('orbitChart')) return;
+      if (!window.Chart || !$('orbitChart')) return;
       const orbit = orbitFor(state.fault);
       const scale = state.fault === 'healthy' ? 1 : 0.35 + 0.65 * (state.severity / 10);
       if (!orbitChart) {
-        orbitChart = new ChartLib($('orbitChart').getContext('2d'), orbitConfig());
+        orbitChart = new window.Chart($('orbitChart').getContext('2d'), orbitConfig());
       }
       orbitChart.data.datasets[0].data = orbitPoints(orbit.components, scale, 6, 720);
       orbitChart.update('none');
@@ -1557,9 +1573,9 @@ const $ = (id) => document.getElementById(id);
       const data = buildSpectrum({ peaks: scaled, noise: 0.008, broadband: 0 }, envMax, 900, 29, 0.02)
         .map((p) => ({ x: p.x * freqFactor(), y: p.y }));
 
-      if (!ChartLib) return;
+      if (!window.Chart) return;
       if (!envelopeChart) {
-        envelopeChart = new ChartLib($('envelopeChart').getContext('2d'), envelopeConfig());
+        envelopeChart = new window.Chart($('envelopeChart').getContext('2d'), envelopeConfig());
       }
 
       envelopeChart.data.datasets[0].data = data;
@@ -1589,9 +1605,9 @@ const $ = (id) => document.getElementById(id);
     }
 
     function renderWaveform(peaks, f) {
-      if (!ChartLib) return;
+      if (!window.Chart) return;
       if (!waveformChart) {
-        waveformChart = new ChartLib($('waveformChart').getContext('2d'), waveformConfig());
+        waveformChart = new window.Chart($('waveformChart').getContext('2d'), waveformConfig());
       }
       const wave = buildWaveform(peaks, f.fr);
       waveformChart.data.datasets[0].data = wave.data;
@@ -1615,6 +1631,13 @@ const $ = (id) => document.getElementById(id);
     }
 
     function renderAll() {
+      if (!window.Chart) {
+        if ($('tab-sim').classList.contains('hidden')) return;
+        loadChart().then(renderAll).catch(() => {
+          $('spectrumChart').parentElement.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-rose-600 font-semibold">No se pudo cargar Chart.js. Revisa la conexión a Internet.</div>';
+        });
+        return;
+      }
       readState();
       updateLabels();
       updateUnitControls();

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
     body {
@@ -315,13 +315,13 @@
             </td>
             <td class="py-3 px-4 text-slate-500 mono">${fmtTs(p.actualizadoEn || p.creadoEn)}</td>
             <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-              <button onclick="sendUserReset('${escapeHtml(p.email || '')}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold" title="Enviar enlace para crear o restablecer contraseña">
+              <button data-action="reset" data-email="${escapeHtml(p.email || '')}" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold" title="Enviar enlace para crear o restablecer contraseña">
                 <i class="fa-solid fa-key"></i>
               </button>
-              <button onclick="editUser('${escapeHtml(uid)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold" title="Editar perfil">
+              <button data-action="edit" data-uid="${escapeHtml(uid)}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold" title="Editar perfil">
                 <i class="fa-solid fa-pen"></i>
               </button>
-              <button onclick="deleteUser('${escapeHtml(uid)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold" title="Eliminar perfil y rol">
+              <button data-action="delete" data-uid="${escapeHtml(uid)}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold" title="Eliminar perfil y rol">
                 <i class="fa-regular fa-trash-can"></i>
               </button>
             </td>
@@ -357,10 +357,10 @@
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <button onclick="approveRequest('${escapeHtml(uid)}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+        <button data-action="approve" data-uid="${escapeHtml(uid)}" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
           <i class="fa-solid fa-user-check mr-1"></i> Aprobar
         </button>
-        <button onclick="rejectRequest('${escapeHtml(uid)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+        <button data-action="reject" data-uid="${escapeHtml(uid)}" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">
           <i class="fa-solid fa-ban mr-1"></i> Rechazar
         </button>
       </div>
@@ -584,6 +584,20 @@ function editUser(uid) {
     }
 
     document.getElementById('userForm').addEventListener('submit', saveUser);
+
+    const userActions = {
+      reset: (el) => sendUserReset(el.dataset.email),
+      edit: (el) => editUser(el.dataset.uid),
+      delete: (el) => deleteUser(el.dataset.uid),
+      approve: (el) => approveRequest(el.dataset.uid),
+      reject: (el) => rejectRequest(el.dataset.uid)
+    };
+
+    document.addEventListener('click', (event) => {
+      const el = event.target.closest('[data-action]');
+      if (!el || !userActions[el.dataset.action]) return;
+      userActions[el.dataset.action](el);
+    });
 
     function fmtDateTime(ts) {
       const d = new Date(Number(ts) || 0);

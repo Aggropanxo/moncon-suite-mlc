@@ -7,8 +7,8 @@
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -626,7 +626,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePmsBadge();
     renderAll();
   });
-  document.getElementById('searchInput').addEventListener('input', renderAll);
+  document.getElementById('searchInput').addEventListener('input', debounce(renderAll, 200));
   document.getElementById('areaFilter').addEventListener('change', renderAll);
   document.getElementById('statusFilter').addEventListener('change', renderAll);
   document.getElementById('criticoFilter').addEventListener('change', renderAll);
@@ -858,6 +858,13 @@ function getConsolidatedEquipments() {
   return result;
 }
 
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
 function renderAll() {
   const allEquipments = getConsolidatedEquipments();
   const mhRecordsCount = getMhRecords().length;
@@ -962,10 +969,10 @@ function renderConsolidadoTable(allEquipments) {
       : (item.lastMotivo ? `<span class="text-slate-500 italic">${escapeHtml(item.lastMotivo)}</span>` : '<span class="text-slate-500">—</span>');
 
     const standByBtn = item.isStandBy
-      ? `<button onclick="toggleStandBy('${escapeHtml(item.equipo)}', false)" title="Reactivar equipo (volver a en servicio)" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-700 border border-sky-200 text-[11px] font-semibold">
+      ? `<button onclick="toggleStandBy(${jsArg(item.equipo)}, false)" title="Reactivar equipo (volver a en servicio)" class="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-700 border border-sky-200 text-[11px] font-semibold">
            <i class="fa-solid fa-play"></i>
          </button>`
-      : `<button onclick="toggleStandBy('${escapeHtml(item.equipo)}', true)" title="Dejar en Stand By / Fuera de Línea (Plomo)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 text-[11px]">
+      : `<button onclick="toggleStandBy(${jsArg(item.equipo)}, true)" title="Dejar en Stand By / Fuera de Línea (Plomo)" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 text-[11px]">
            <i class="fa-solid fa-power-off"></i>
          </button>`;
 
@@ -974,7 +981,7 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2.5 px-3.5 whitespace-nowrap">${badge}</td>
         <td class="py-2.5 px-3 font-semibold ${item.isStandBy ? 'text-slate-500' : 'text-slate-500'} mono">${escapeHtml(item.area)}</td>
         <td class="py-2.5 px-3 whitespace-nowrap">
-          <button onclick="openEqDetail('${escapeHtml(item.equipo)}')" class="font-bold ${item.isStandBy ? 'text-slate-500' : 'text-slate-900 hover:text-blue-600'} mono underline decoration-slate-300 underline-offset-2">
+          <button onclick="openEqDetail(${jsArg(item.equipo)})" class="font-bold ${item.isStandBy ? 'text-slate-500' : 'text-slate-900 hover:text-blue-600'} mono underline decoration-slate-300 underline-offset-2">
             ${escapeHtml(item.equipo)}
           </button>
           ${critIcon}
@@ -992,7 +999,7 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2.5 px-3 text-center">
           <div class="inline-flex flex-col items-center">
             <input type="number" min="1" max="365" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''} data-roles="administrador,analista"
-              onchange="quickUpdateCycle('${escapeHtml(item.equipo)}', this.value)"
+              onchange="quickUpdateCycle(${jsArg(item.equipo)}, this.value)"
               class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded border ${item.isStandBy ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-50 border-purple-300 text-purple-700' : 'bg-white border-slate-200 text-slate-900')} focus:outline-none focus:border-blue-500"
               title="Modificar días de ciclo para este equipo" />
             ${segTag}
@@ -1009,10 +1016,10 @@ function renderConsolidadoTable(allEquipments) {
         <td class="py-2.5 px-3 max-w-[230px] truncate" title="${escapeHtml(item.note || item.lastMotivo)}">${noteText}</td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
           ${standByBtn}
-          <button onclick="markMeasuredToday('${escapeHtml(item.equipo)}', '${escapeHtml(item.area)}')" title="Marcar medido hoy (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+          <button onclick="markMeasuredToday(${jsArg(item.equipo)}, ${jsArg(item.area)})" title="Marcar medido hoy (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
             <i class="fa-solid fa-check"></i>
           </button>
-          <button onclick="openEditModal('${escapeHtml(item.equipo)}')" title="Configurar seguimiento, estado y nota" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px]">
+          <button onclick="openEditModal(${jsArg(item.equipo)})" title="Configurar seguimiento, estado y nota" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px]">
             <i class="fa-solid fa-pen"></i>
           </button>
         </td>
@@ -1536,6 +1543,9 @@ function closeModal(id) {
   document.getElementById(id).classList.add('hidden');
 }
 
+function jsArg(value) {
+  return escapeHtml(JSON.stringify(String(value == null ? '' : value)));
+}
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')

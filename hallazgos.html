@@ -7,8 +7,8 @@
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -51,7 +51,7 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js" integrity="sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ" crossorigin="anonymous"></script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -1079,7 +1079,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderAll();
 
   document.getElementById('todayRefInput').addEventListener('change', renderAll);
-  document.getElementById('searchInput').addEventListener('input', renderAll);
+  document.getElementById('searchInput').addEventListener('input', debounce(renderAll, 200));
   document.getElementById('areaFilter').addEventListener('change', renderAll);
   document.getElementById('origenFilter').addEventListener('change', renderAll);
   document.getElementById('sevFilter').addEventListener('change', renderAll);
@@ -1244,6 +1244,13 @@ function autoFillArea(val) {
 // ============================================================================
 // RENDERIZADO PRINCIPAL
 // ============================================================================
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
 function renderAll() {
   // Refuerzo final: la vista nunca muestra ni cuenta equipos que no sean MH.
   findings = findings.filter(f => f && isValidMhCode(f.equipo));
@@ -1341,7 +1348,7 @@ function renderActivosCards(activos, todayStr) {
     const lastSegText = lastSeg && lastSeg.nota.length > 160 ? lastSeg.nota.slice(0, 160) + '…' : (lastSeg ? lastSeg.nota : '');
 
     return `
-      <article onclick="openFindingDetail('${escapeHtml(f.id)}')" class="glass-card rounded-lg px-2.5 py-2 border ${borderClass} flex items-center gap-2 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
+      <article onclick="openFindingDetail(${jsArg(f.id)})" class="glass-card rounded-lg px-2.5 py-2 border ${borderClass} flex items-center gap-2 cursor-pointer hover:shadow-md hover:border-sky-300 transition" title="Ver detalle del hallazgo">
         <div class="w-9 h-9 flex-shrink-0 rounded-md overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center">
           ${thumbHtml}
         </div>
@@ -1398,17 +1405,17 @@ function openFindingDetail(id) {
     : '<p class="text-[11px] text-slate-500">Sin seguimientos registrados aún.</p>';
 
   const photoHtml = f.foto
-    ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
+    ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
     : `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin foto referencial</div>`;
 
   const actions = f.estado === 'ACTIVO'
     ? `
-      <button onclick="postponeFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold"><i class="fa-solid fa-forward-step mr-1"></i>+${freq}d</button>
-      <button onclick="followupFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold"><i class="fa-solid fa-notes-medical mr-1"></i>Seguimiento</button>
-      <button onclick="resolveFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Resolver</button>
+      <button onclick="postponeFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold"><i class="fa-solid fa-forward-step mr-1"></i>+${freq}d</button>
+      <button onclick="followupFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold"><i class="fa-solid fa-notes-medical mr-1"></i>Seguimiento</button>
+      <button onclick="resolveFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-check mr-1"></i>Resolver</button>
     `
     : `
-      <button onclick="reopenFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i>Reabrir</button>
+      <button onclick="reopenFindingFromDetail(${jsArg(f.id)})" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold"><i class="fa-solid fa-rotate-left mr-1"></i>Reabrir</button>
     `;
 
   document.getElementById('findingDetailTitle').textContent = `${f.equipo} · ${f.area}`;
@@ -1458,8 +1465,8 @@ function openFindingDetail(id) {
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200">
-      <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial equipo</button>
-      <button onclick="editFindingFromDetail('${escapeHtml(f.id)}')" data-roles="administrador,analista" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
+      <button onclick="openEquipmentHistory(${jsArg(f.equipo)})" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial equipo</button>
+      <button onclick="editFindingFromDetail(${jsArg(f.id)})" data-roles="administrador,analista" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
       <span data-roles="administrador,analista" class="contents">${actions}</span>
       <button onclick="closeModal('findingDetailModal')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
     </div>
@@ -1507,12 +1514,12 @@ function renderHistoricoTable(resueltos) {
     <tr class="hover:bg-slate-100 transition">
       <td class="py-2.5 px-3.5">
         ${f.foto
-          ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
+          ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
           : '<span class="text-slate-500 text-[10px]">Sin foto</span>'}
       </td>
       <td class="py-2.5 px-3 font-semibold text-slate-500 mono">${escapeHtml(f.area)}</td>
       <td class="py-2.5 px-3">
-        <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="font-bold text-slate-900 hover:text-blue-600 mono underline decoration-slate-300">${escapeHtml(f.equipo)}</button>
+        <button onclick="openEquipmentHistory(${jsArg(f.equipo)})" class="font-bold text-slate-900 hover:text-blue-600 mono underline decoration-slate-300">${escapeHtml(f.equipo)}</button>
       </td>
       <td class="py-2.5 px-3 text-amber-700 font-medium">${escapeHtml(f.componente)}</td>
       <td class="py-2.5 px-3 text-slate-500">${escapeHtml(f.tecnica)}</td>
@@ -1521,10 +1528,10 @@ function renderHistoricoTable(resueltos) {
       <td class="py-2.5 px-3 mono text-emerald-700 font-bold whitespace-nowrap">${escapeHtml(f.fechaResuelto)}</td>
       <td class="py-2.5 px-3 max-w-[240px] truncate text-emerald-200/90" title="${escapeHtml(f.notaCierre)}">${escapeHtml(f.notaCierre)}</td>
       <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
-        <button onclick="reopenFinding('${escapeHtml(f.id)}')" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
+        <button onclick="reopenFinding(${jsArg(f.id)})" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
           <i class="fa-solid fa-rotate-left"></i>
         </button>
-        <button onclick="deleteFinding('${escapeHtml(f.id)}')" title="Eliminar registro" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">
+        <button onclick="deleteFinding(${jsArg(f.id)})" title="Eliminar registro" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px]">
           <i class="fa-solid fa-trash"></i>
         </button>
       </td>
@@ -1802,7 +1809,7 @@ function renderRankingTable() {
         <td class="py-3 px-3 text-slate-500">${techSummary}</td>
         <td class="py-3 px-3 text-slate-500 text-[11px]">${originSummaryText || '—'}</td>
         <td class="py-3 px-3 text-right">
-          <button onclick="openEquipmentHistory('${escapeHtml(item.equipo)}')" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-700 font-semibold">
+          <button onclick="openEquipmentHistory(${jsArg(item.equipo)})" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-700 font-semibold">
             Ver Historial
           </button>
         </td>
@@ -1818,7 +1825,7 @@ function renderRankingTable() {
   }
 
   areaGrid.innerHTML = areaList.map(a => `
-    <div onclick="openAreaDetail('${escapeHtml(a.area)}')" class="rounded-xl border border-slate-200 bg-white p-3 space-y-2 cursor-pointer hover:border-sky-400 hover:shadow-md transition">
+    <div onclick="openAreaDetail(${jsArg(a.area)})" class="rounded-xl border border-slate-200 bg-white p-3 space-y-2 cursor-pointer hover:border-sky-400 hover:shadow-md transition">
       <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-extrabold text-slate-900 mono">${escapeHtml(a.area)}</span>
         <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[11px] font-bold mono">${a.total}</span>
@@ -1881,7 +1888,7 @@ function openAreaDetail(area) {
     return `
       <tr class="hover:bg-slate-50">
         <td class="py-2 px-2.5">
-          <button onclick="openEquipmentHistory('${escapeHtml(e.equipo)}')" class="font-bold text-slate-900 mono hover:text-blue-600">${escapeHtml(e.equipo)}</button>
+          <button onclick="openEquipmentHistory(${jsArg(e.equipo)})" class="font-bold text-slate-900 mono hover:text-blue-600">${escapeHtml(e.equipo)}</button>
         </td>
         <td class="py-2 px-2.5 text-center mono font-bold text-slate-700">${e.total}</td>
         <td class="py-2 px-2.5 text-center mono text-amber-700">${e.activos}</td>
@@ -1889,7 +1896,7 @@ function openAreaDetail(area) {
         <td class="py-2 px-2.5 text-center mono text-rose-700">${e.criticosActivos}</td>
         <td class="py-2 px-2.5 text-slate-600">${escapeHtml(mainComp[0])} <span class="text-slate-400">(${mainComp[1]})</span></td>
         <td class="py-2 px-2.5 text-right">
-          <button onclick="openEquipmentHistory('${escapeHtml(e.equipo)}')" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-blue-700 text-[10px] font-semibold">Historial</button>
+          <button onclick="openEquipmentHistory(${jsArg(e.equipo)})" class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-blue-700 text-[10px] font-semibold">Historial</button>
         </td>
       </tr>
     `;
@@ -2395,7 +2402,7 @@ function openEquipmentHistory(equipo) {
 
   document.getElementById('eqHistList').innerHTML = eqItems.map(f => `
     <div class="bg-white/90 border ${f.estado === 'ACTIVO' ? 'border-amber-300' : 'border-emerald-200'} rounded-xl p-3.5 flex gap-3.5 items-start">
-      ${f.foto ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer('${escapeHtml(f.id)}')" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
+      ${f.foto ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
       <div class="flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-xs text-amber-700">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
@@ -3046,6 +3053,9 @@ function parseWhatsappMessage() {
   notifyUser('¡Mensaje de WhatsApp analizado y campos autocompletados con éxito!');
 }
 
+function jsArg(value) {
+  return escapeHtml(JSON.stringify(String(value == null ? '' : value)));
+}
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
