@@ -5,144 +5,370 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Suite Operativa MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
-    :root {
-      --bg-main: #F4F6F8;
-      --card-bg: #FFFFFF;
-      --border-color: #E2E8F0;
-    }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
     body {
       font-family: 'Inter', sans-serif;
-      background-color: var(--bg-main);
+      background-color: #F4F6F8;
       color: #1F2937;
       background-image:
-        radial-gradient(at 15% 15%, rgba(29, 78, 216, 0.06) 0px, transparent 45%),
-        radial-gradient(at 85% 85%, rgba(14, 165, 233, 0.05) 0px, transparent 45%);
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
     }
     .mono { font-family: 'JetBrains Mono', monospace; }
     .glass-card {
-      background: var(--card-bg);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border-color);
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .hero-shadow {
+      box-shadow: 0 24px 60px -24px rgba(11, 37, 69, 0.65);
     }
   </style>
 
-  <!-- Guard de sesión: oculta el contenido hasta validar el login -->
+  <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
     html.auth-pending body > *:not(#authGate) { visibility: hidden; }
   </style>
   <script>
     (function () {
-      try {
-        var raw = localStorage.getItem('moncon_auth_v2');
-        var ok = !!raw && Number(raw) > Date.now();
-        var isLogin = /(?:^|\/)index\.html$/.test(location.pathname) || /\/$/.test(location.pathname);
-        if (!ok) {
-          document.documentElement.classList.add('auth-pending');
-          if (!isLogin) location.replace('./index.html');
-        }
-      } catch (e) {}
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
 </head>
-<body class="min-h-screen flex flex-col justify-between p-4 sm:p-8">
+<body class="min-h-screen flex flex-col">
 
-  <header class="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-    <div class="flex items-center gap-3.5">
-      <div class="w-[76px] h-[52px] shrink-0 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 shadow-sm">
-        <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
-      </div>
-      <div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">MONCON PLANTA · SUITE PREDICTIVA</h1>
-          <span class="px-2.5 py-0.5 text-[11px] font-bold uppercase rounded-md bg-blue-50 text-blue-700 border border-blue-200">Mina Los Colorados</span>
-        </div>
-        <p class="text-xs text-slate-500 mt-0.5">CPF Ingeniería Ltda · Monitoreo de Condiciones (CMP)</p>
-      </div>
+  <div class="max-w-[1500px] mx-auto px-4 lg:px-8 pt-3 flex items-center justify-between gap-3 w-full">
+    <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      Portal operativo · CPF Ingeniería
     </div>
+    <div id="authAccessSlot" class="flex items-center gap-2"></div>
+  </div>
 
-    <div id="syncBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-xs text-slate-500">
-      <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
-      <span id="syncText">Conectando a Firebase...</span>
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON · CENTRO DE OPERACIONES</h1>
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
+          </div>
+          <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Monitoreo de condiciones y confiabilidad de activos</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div id="syncBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs text-blue-100">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="syncDot"></span>
+          <span id="syncText">Conectando a Firebase…</span>
+        </div>
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-blue-100/70">
+          <i class="fa-solid fa-database text-sky-300"></i> v3
+        </span>
+      </div>
     </div>
   </header>
 
-  <main class="max-w-5xl w-full mx-auto my-auto py-8 space-y-6">
-    <div class="text-center max-w-xl mx-auto space-y-1.5">
-      <h2 class="text-lg font-bold text-slate-900">Selecciona la herramienta de trabajo</h2>
-      <p class="text-xs text-slate-500">Información aislada en nodos limpios (v3) sincronizada en tiempo real para todo el equipo.</p>
-    </div>
+  <main class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 py-6 space-y-6 flex-1">
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-      
-      <a href="./ciclos.html" class="glass-card rounded-2xl p-6 hover:border-blue-400 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group shadow-xl">
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 text-xl group-hover:bg-blue-600 group-hover:text-white transition">
-              <i class="fa-solid fa-gauge-high"></i>
-            </div>
-            <span class="text-xs font-semibold text-blue-700 flex items-center gap-1">
-              Abrir módulo <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+    <!-- HERO / RESUMEN -->
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 hero-shadow">
+      <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
+      <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
+
+      <div class="relative grid lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7">
+          <div class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">
+            <span class="h-px w-8 bg-sky-400/70"></span>
+            Panel de control
+          </div>
+
+          <h2 class="mt-3 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
+            <span id="welcomeGreeting">Bienvenido,</span>
+            <span id="welcomeName" class="text-sky-200">equipo</span>
+          </h2>
+
+          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/80">
+            Controla el cumplimiento de ciclos, registra hallazgos de terreno, anticipa fallas con
+            análisis RUF/RUL y consulta la biblioteca técnica. Una vista única para priorizar el trabajo
+            del equipo de confiabilidad.
+          </p>
+
+          <div class="mt-5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span id="welcomeRole" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/15 text-sky-200 border border-sky-400/30">
+              <i class="fa-solid fa-user-shield text-[10px]"></i> Rol
+            </span>
+            <span id="welcomeDate" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+              <i class="fa-regular fa-calendar text-[10px]"></i> —
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+              <i class="fa-solid fa-lock text-[10px]"></i> Sesión Firebase
             </span>
           </div>
-          <div>
-            <h3 class="text-lg font-extrabold text-slate-900">Control de Ciclos y Frecuencias</h3>
-            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-              Consolidado SAP, detección de última ejecución por TAG, alertas de vencimiento (30D) y ajuste rápido de ciclos personalizados (7D, 14D, 15D).
-            </p>
-          </div>
         </div>
-        <div class="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-slate-200">
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-            <span class="block text-[10px] uppercase text-slate-500 font-semibold">Registros Nube</span>
-            <span id="statCiclosTotal" class="text-lg font-extrabold text-blue-700 mono">—</span>
-          </div>
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-            <span class="block text-[10px] uppercase text-slate-500 font-semibold">En Seguimiento</span>
-            <span id="statCiclosSeg" class="text-lg font-extrabold text-purple-700 mono">—</span>
-          </div>
-        </div>
-      </a>
 
-      <a href="./hallazgos.html" class="glass-card rounded-2xl p-6 hover:border-sky-500/70 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group shadow-xl">
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
-            <div class="w-12 h-12 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 text-xl group-hover:bg-sky-500 group-hover:text-white transition">
-              <i class="fa-solid fa-clipboard-check"></i>
+        <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
+              <span>Hallazgos activos</span>
+              <i class="fa-solid fa-triangle-exclamation text-amber-300"></i>
             </div>
-            <span class="text-xs font-semibold text-sky-700 flex items-center gap-1">
-              Abrir módulo <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
-            </span>
+            <div id="statHallazgosActivos" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
+            <div class="text-[10px] text-blue-100/60 mt-0.5">Pendientes de cierre</div>
+          </div>
+
+          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
+              <span>Críticos</span>
+              <i class="fa-solid fa-fire text-rose-300"></i>
+            </div>
+            <div id="statHallazgosCrit" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
+            <div class="text-[10px] text-blue-100/60 mt-0.5">Prioridad de intervención</div>
+          </div>
+
+          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
+              <span>Planes activos</span>
+              <i class="fa-solid fa-diagram-project text-sky-300"></i>
+            </div>
+            <div id="statCiclosTotal" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
+            <div class="text-[10px] text-blue-100/60 mt-0.5">Equipos MH en faena</div>
+          </div>
+
+          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
+            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
+              <span>En seguimiento</span>
+              <i class="fa-solid fa-crosshairs text-purple-300"></i>
+            </div>
+            <div id="statCiclosSeg" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
+            <div class="text-[10px] text-blue-100/60 mt-0.5">Ciclo distinto a 30D</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÓDULOS -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Módulos de trabajo</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Herramientas integradas para el ciclo completo de confiabilidad.</p>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">
+          <i class="fa-solid fa-layer-group text-blue-600 mr-1"></i> <span id="moduleCountBadge">5 módulos</span>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+
+        <a href="./ciclos.html" class="glass-card rounded-2xl p-5 hover:border-blue-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 text-lg group-hover:bg-blue-600 group-hover:text-white transition">
+                <i class="fa-solid fa-gauge-high"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-blue-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Control de Ciclos</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Consolidado SAP, proyección PMS y seguimiento de vencimientos por equipo.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">30D estándar</span>
+            <span class="rounded-lg bg-sky-50 border border-sky-200 px-2 py-1.5 font-semibold text-sky-700">PMS proyectado</span>
+          </div>
+        </a>
+
+        <a href="./hallazgos.html" class="glass-card rounded-2xl p-5 hover:border-sky-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 text-lg group-hover:bg-sky-500 group-hover:text-white transition">
+                <i class="fa-solid fa-clipboard-check"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-sky-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Hallazgos y Terreno</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Registro, evidencia fotográfica, memoria de seguimiento y cierre auditado.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">Terreno</span>
+            <span class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1.5 font-semibold text-emerald-700">Seguimiento</span>
+          </div>
+        </a>
+
+        <a href="./ruf-rul.html" class="glass-card rounded-2xl p-5 hover:border-cyan-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-700 text-lg group-hover:bg-cyan-600 group-hover:text-white transition">
+                <i class="fa-solid fa-chart-line"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-cyan-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">RUF & RUL Predictivo</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Severidad ISO 20816-3, tendencia de aceite y prognosis para decidir a tiempo.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">ISO 20816-3</span>
+            <span class="rounded-lg bg-purple-50 border border-purple-200 px-2 py-1.5 font-semibold text-purple-700">RUL dual</span>
+          </div>
+        </a>
+
+        <a href="./usuarios.html" data-roles="administrador" class="glass-card rounded-2xl p-5 hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 text-lg group-hover:bg-slate-800 group-hover:text-white transition">
+                <i class="fa-solid fa-users-gear"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Usuarios y Roles</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Perfiles de administrador, analista y usuario; áreas, estado y accesos.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">3 perfiles</span>
+            <span class="rounded-lg bg-blue-50 border border-blue-200 px-2 py-1.5 font-semibold text-blue-700"><span id="statUsuariosTotal" class="mono">—</span> <span id="statUsuariosLabel">registrados</span></span>
+          </div>
+        </a>
+
+      </div>
+
+      <a href="./biblioteca.html" class="mt-4 glass-card rounded-2xl p-5 hover:border-indigo-300 hover:-translate-y-1 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-5 group">
+        <div class="flex items-start gap-4">
+          <div class="w-12 h-12 shrink-0 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700 text-xl group-hover:bg-indigo-600 group-hover:text-white transition">
+            <i class="fa-solid fa-book-open-reader"></i>
           </div>
           <div>
-            <h3 class="text-lg font-extrabold text-slate-900">Bitácora de Hallazgos y Terreno</h3>
-            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-              Registro de anomalías con foto referencial, analizador automático de WhatsApp, cierre con botón <em>Problema Resuelto</em>, minuta OCR y ranking histórico.
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-base font-extrabold text-slate-900">Biblioteca Técnica y Simulador</h3>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[9px] font-bold uppercase tracking-wider text-indigo-700">Conocimiento</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1 max-w-3xl leading-relaxed">
+              Biblioteca de apoyo con conceptos por nivel, glosario, guía por tipo de máquina y buscador de
+              fallas; además, simulación de espectros y catálogo de fallas típicas y atípicas.
             </p>
+            <div class="flex flex-wrap gap-1.5 mt-3 text-[10px] font-semibold">
+              <span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-1 text-slate-500">Conceptos</span>
+              <span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-1 text-slate-500">Glosario</span>
+              <span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-1 text-slate-500">Máquinas</span>
+              <span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-1 text-slate-500">Buscador de fallas</span>
+              <span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-1 text-slate-500">Órbitas</span>
+            </div>
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3 mt-6 pt-4 border-t border-slate-200">
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-            <span class="block text-[10px] uppercase text-slate-500 font-semibold">Condiciones Activas</span>
-            <span id="statHallazgosActivos" class="text-lg font-extrabold text-sky-700 mono">—</span>
-          </div>
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
-            <span class="block text-[10px] uppercase text-slate-500 font-semibold">Severidad Crítica</span>
-            <span id="statHallazgosCrit" class="text-lg font-extrabold text-rose-700 mono">—</span>
-          </div>
-        </div>
+        <span class="shrink-0 inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 group-hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2.5 transition shadow-md shadow-indigo-600/20">
+          Abrir biblioteca <i class="fa-solid fa-arrow-right text-[10px]"></i>
+        </span>
       </a>
+    </section>
 
-    </div>
+    <!-- ESTADO + FLUJO + ACCESOS -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="glass-card rounded-2xl p-5">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Estado del sistema</h3>
+          <span id="systemStatus" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Validando
+          </span>
+        </div>
+        <div class="mt-3 space-y-2.5 text-[11px]">
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-slate-500">Sincronización</span>
+            <span class="font-semibold text-slate-700">Firebase Realtime DB</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-slate-500">Autenticación</span>
+            <span class="font-semibold text-slate-700">Firebase Auth</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-slate-500">Rol actual</span>
+            <span id="systemRole" class="font-semibold text-blue-700">—</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-slate-500">Última lectura</span>
+            <span id="systemUpdated" class="font-semibold text-slate-700 mono">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Flujo de trabajo</h3>
+        <ol class="mt-3 space-y-3 text-[11px]">
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 shrink-0 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold flex items-center justify-center mono">1</span>
+            <div><strong class="text-slate-800">Planifica</strong><p class="text-slate-500 mt-0.5">Revisa ciclos y proyección PMS por equipo.</p></div>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 shrink-0 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold flex items-center justify-center mono">2</span>
+            <div><strong class="text-slate-800">Registra</strong><p class="text-slate-500 mt-0.5">Documenta hallazgos, fotos y seguimientos.</p></div>
+          </li>
+          <li class="flex gap-2.5">
+            <span class="w-5 h-5 shrink-0 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-700 text-[10px] font-bold flex items-center justify-center mono">3</span>
+            <div><strong class="text-slate-800">Anticipa</strong><p class="text-slate-500 mt-0.5">Analiza RUF/RUL y comparte reportes.</p></div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Accesos rápidos</h3>
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <a href="./ciclos.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition">
+            <i class="fa-solid fa-gauge-high text-blue-600"></i> Ciclos
+          </a>
+          <a href="./hallazgos.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-sky-700 transition">
+            <i class="fa-solid fa-clipboard-check text-sky-600"></i> Hallazgos
+          </a>
+          <a href="./ruf-rul.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-cyan-50 border border-slate-200 hover:border-cyan-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-cyan-700 transition">
+            <i class="fa-solid fa-chart-line text-cyan-600"></i> RUF/RUL
+          </a>
+          <a href="./usuarios.html" data-roles="administrador" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
+            <i class="fa-solid fa-users-gear text-slate-600"></i> Usuarios
+          </a>
+          <a href="./biblioteca.html" class="col-span-2 flex items-center gap-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-2 text-[11px] font-semibold text-indigo-700 transition">
+            <i class="fa-solid fa-book-open-reader text-indigo-600"></i> Biblioteca técnica y simulador
+            <i class="fa-solid fa-arrow-right text-[9px] ml-auto"></i>
+          </a>
+        </div>
+        <p class="mt-3 text-[10px] text-slate-400 leading-relaxed">Los permisos de escritura se validan en Firebase según tu rol.</p>
+      </div>
+    </section>
   </main>
 
-  <footer class="max-w-5xl w-full mx-auto text-center text-[11px] text-slate-500 border-t border-slate-200 pt-4">
-    Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda · Mina Los Colorados
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+      <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-600">Francisco Leiva</strong> · Mina Los Colorados · Suite predictiva CMP</span>
+    </div>
   </footer>
 
   <script type="module">
@@ -156,50 +382,140 @@
       return /^MH\d{3,6}[A-Z]?$/.test(String(code || '').trim().toUpperCase());
     }
 
+    function formatNow() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear()).slice(-2);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}-${mm}-${yy} ${hh}:${mi}`;
+    }
+
+    function formatDateLong() {
+      const d = new Date();
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+
     function markOk() {
       if (errors.size > 0) return;
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      txt.textContent = 'Sincronizado en vivo · Firebase (v3)';
-      txt.className = 'text-emerald-700 font-medium';
+      txt.textContent = 'Sincronizado en vivo · Firebase v3';
+      txt.className = 'text-blue-100/80';
+      const upd = document.getElementById('systemUpdated');
+      if (upd) upd.textContent = formatNow();
+      const st = document.getElementById('systemStatus');
+      if (st) {
+        st.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700';
+        st.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Operativo';
+      }
     }
 
     function markError(node, err) {
       errors.add(node);
       console.error('Error Firebase en ' + node + ':', err);
-      dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-      txt.textContent = 'Error de conexión Firebase';
-      txt.className = 'text-rose-700 font-medium';
+      const denied = /permission|denied/i.test(String(err && (err.code || err.message) || ''));
+      dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+      txt.textContent = denied ? 'Reglas de Firebase pendientes' : 'Error de conexión Firebase';
+      txt.className = 'text-rose-200 font-medium';
+      txt.title = denied
+        ? `Sin permiso de lectura en ${node}. Publica firebase-rules.json en Realtime Database → Rules.`
+        : `No se pudo leer ${node}. Revisa la conexión a Internet.`;
+      const st = document.getElementById('systemStatus');
+      if (st) {
+        st.className = 'inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700';
+        st.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> ${denied ? 'Reglas pendientes' : 'Con error'}`;
+      }
     }
 
-    onValue(ref(db, 'moncon_hallazgos_v3'), (snap) => {
-      markOk();
-      const val = snap.val();
-      const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-      const mh = list.filter(x => x && isValidMhCode(x.equipo));
-      const activos = mh.filter(x => x.estado === 'ACTIVO');
-      const criticos = activos.filter(x => x.severidad === 'CRITICA');
+    function renderWelcome(detail) {
+      const profile = (detail && detail.profile) || (window.MonconAuth && window.MonconAuth.profile) || {};
+      const role = (detail && detail.role) || (window.MonconAuth && window.MonconAuth.role) || '';
+      const labels = { administrador: 'Administrador', analista: 'Analista', usuario: 'Usuario' };
+      const fullName = String(profile.nombre || '').trim();
+      const email = String(profile.email || '').trim();
+      const name = fullName ? fullName.split(/\s+/)[0] : (email ? email.split('@')[0] : 'equipo');
 
-      document.getElementById('statHallazgosActivos').textContent = activos.length;
-      document.getElementById('statHallazgosCrit').textContent = criticos.length;
-    }, (err) => markError('moncon_hallazgos_v3', err));
+      const hour = new Date().getHours();
+      const greeting = hour < 12 ? 'Buenos días,' : (hour < 20 ? 'Buenas tardes,' : 'Buenas noches,');
 
-    onValue(ref(db, 'moncon_ciclos_records_v3'), (snap) => {
-      markOk();
-      const val = snap.val();
-      const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-      const mh = list.filter(x => x && isValidMhCode(x.e));
-      document.getElementById('statCiclosTotal').textContent = mh.length.toLocaleString('es-CL');
-    }, (err) => markError('moncon_ciclos_records_v3', err));
+      document.getElementById('welcomeGreeting').textContent = greeting;
+      document.getElementById('welcomeName').textContent = name;
+      document.getElementById('welcomeDate').textContent = formatDateLong();
+      document.getElementById('systemRole').textContent = labels[role] || '—';
+      document.getElementById('moduleCountBadge').textContent = role === 'administrador' ? '5 módulos' : '4 módulos';
 
-    onValue(ref(db, 'moncon_ciclos_config_v3'), (snap) => {
-      markOk();
-      const cfg = snap.val() || {};
-      const enSeg = Object.keys(cfg)
-        .filter(eq => isValidMhCode(eq))
-        .map(eq => cfg[eq])
-        .filter(c => c && Number(c.cycleDays) && Number(c.cycleDays) !== 30).length;
-      document.getElementById('statCiclosSeg').textContent = enSeg;
-    }, (err) => markError('moncon_ciclos_config_v3', err));
+      const roleChip = document.getElementById('welcomeRole');
+      if (roleChip) {
+        const styles = {
+          administrador: 'bg-sky-400/15 text-sky-200 border-sky-400/30',
+          analista: 'bg-purple-400/15 text-purple-200 border-purple-400/30',
+          usuario: 'bg-emerald-400/15 text-emerald-200 border-emerald-400/30'
+        };
+        roleChip.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${styles[role] || 'bg-white/5 text-blue-100/70 border-white/10'}`;
+        roleChip.innerHTML = `<i class="fa-solid fa-user-shield text-[10px]"></i> ${labels[role] || 'Sin rol'}`;
+      }
+    }
+
+    function startSync() {
+      onValue(ref(db, 'moncon_hallazgos_v4'), (snap) => {
+        markOk();
+        const val = snap.val();
+        const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+        const mh = list.filter(x => x && isValidMhCode(x.equipo));
+        const activos = mh.filter(x => x.estado === 'ACTIVO');
+        const criticos = activos.filter(x => x.severidad === 'CRITICA');
+
+        document.getElementById('statHallazgosActivos').textContent = activos.length;
+        document.getElementById('statHallazgosCrit').textContent = criticos.length;
+      }, (err) => markError('moncon_hallazgos_v4', err));
+
+      onValue(ref(db, 'moncon_ciclos_records_v3'), (snap) => {
+        markOk();
+        const val = snap.val();
+        const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+        const equipos = new Set(list
+          .filter(x => x && isValidMhCode(x.e))
+          .map(x => String(x.e).trim().toUpperCase()));
+        document.getElementById('statCiclosTotal').textContent = equipos.size.toLocaleString('es-CL');
+      }, (err) => markError('moncon_ciclos_records_v3', err));
+
+      onValue(ref(db, 'moncon_ciclos_config_v3'), (snap) => {
+        markOk();
+        const cfg = snap.val() || {};
+        const enSeg = Object.keys(cfg)
+          .filter(eq => isValidMhCode(eq))
+          .map(eq => cfg[eq])
+          .filter(c => c && Number(c.cycleDays) && Number(c.cycleDays) !== 30).length;
+        document.getElementById('statCiclosSeg').textContent = enSeg;
+      }, (err) => markError('moncon_ciclos_config_v3', err));
+
+      if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
+        onValue(ref(db, 'usuarios'), (snap) => {
+          const list = snap.val() || {};
+          const count = Object.keys(list).length;
+          document.getElementById('statUsuariosTotal').textContent = count;
+          document.getElementById('statUsuariosLabel').textContent = count === 1 ? 'registrado' : 'registrados';
+        }, (err) => markError('usuarios', err));
+      }
+    }
+
+    function boot() {
+      renderWelcome();
+      startSync();
+    }
+
+    if (window.MonconAuth && window.MonconAuth.user) {
+      boot();
+    } else {
+      document.addEventListener('moncon-auth-ready', (event) => {
+        renderWelcome(event.detail);
+        startSync();
+      }, { once: true });
+    }
   </script>
 </body>
 </html>

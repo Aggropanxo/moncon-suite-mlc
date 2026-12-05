@@ -1,0 +1,71 @@
+# AGENTS.md — MONCON Suite (Mina Los Colorados)
+
+## Qué es
+
+- Sitio estático multipágina (HTML + ES modules). **No hay** `package.json`, build, lint ni tests: no ejecutes `npm`.
+- Páginas: `index.html` (portal/login), `ciclos.html`, `hallazgos.html`, `ruf-rul.html`, `biblioteca.html`, `usuarios.html`. La lógica compartida vive en `js/`.
+- `ciclos.html` y `hallazgos.html` son archivos únicos con scripts inline muy grandes (150–330 KB). Usa `grep`/`Select-String` para ubicar código; no los leas completos.
+- Firebase (Auth + Realtime Database) y Tailwind/Chart.js/Lucide se cargan por CDN. Tailwind no está compilado.
+
+## Ejecutar y verificar
+
+- Los módulos ES fallan con `file://`; sirve por HTTP:
+  `python -m http.server 8765 --bind 127.0.0.1` → <http://127.0.0.1:8765/index.html>
+- Verificación mínima tras editar JS: `node --check` (copia el archivo a `.mjs`; los imports remotos no se ejecutan).
+- El login real necesita una cuenta con `usuarios/{uid}` y `roles/{uid}` y las reglas publicadas.
+- `hallazgos.html?demo=1` siembra datos de ejemplo; sin ese parámetro no hay demo.
+
+## Cache-busting (se olvida siempre)
+
+- Cada `<script src="./js/...">` y los imports entre módulos llevan `?v=YYYY-MM-DDx` (excepto `firebase-config.js`, que no se versiona). Al cambiar un módulo, sube su versión en **todas** las páginas que lo cargan y en los imports que lo referencian.
+- Cadena de la biblioteca: `biblioteca.html` → `biblioteca-tecnica.js` → `biblioteca-contenido.js`.
+- `auth.js`, `ui.js` y `tv.js` se cargan en todas las páginas; `audit.js` solo en `ciclos.html` y `hallazgos.html`.
+- Si no subes la versión, el navegador sirve el JS viejo y el cambio "no aparece".
+
+## Firebase y autenticación
+
+- Inicializa solo desde `js/firebase-config.js` (exporta `db`, `auth` y reexporta `ref/onValue/set/update/remove/get/push/query/limitToLast`). No crees otra app.
+- Carga `js/auth.js` como módulo en toda página. El cuerpo queda oculto con `html.auth-pending` hasta validar la sesión.
+- No cargues datos en `DOMContentLoaded`: espera `document.addEventListener('moncon-auth-ready', ...)`.
+- `data-roles="administrador,analista"` solo oculta UI; la barrera real es `firebase-rules.json`, que se publica **a mano** en Firebase Console.
+- Nodos `roles/{uid}` y `usuarios/{uid}` en minúscula, con `activo: true`; el rol también en minúsculas (`administrador`, `analista`, `usuario`).
+- Auto-registro solo con correo `@ndtcpf.cl`; el admin aprueba en `usuarios.html`. Plan Spark: sin Cloud Functions, no se crean cuentas desde el formulario admin.
+- El rol `usuario` es de solo lectura en las reglas.
+
+## Regla MH
+
+- Solo equipos `MH` + 3–6 dígitos + letra opcional (`/^MH\d{3,6}[A-Z]?$/`). Se filtra al leer, guardar e importar. No la relajes sin actualizar reglas y todos los módulos.
+
+## Hallazgos y ciclos
+
+- Hallazgos por registro en `moncon_hallazgos_v4/{id}`; guarda solo altas/cambios/bajas. No reescribas el nodo completo.
+- Sanea IDs con `String(id).replace(/[.#$\[\]\/]/g, '-')` antes de escribir en Firebase.
+- Migración v3→v4: una sola vez, marcada en `moncon_hallazgos_meta_v4`; `moncon_hallazgos_v3` es respaldo de solo lectura.
+- `syncEquipoToCiclos(equipo)` escribe `moncon_ciclos_config_v3/{equipo}` (`cycleDays`, `note`, `findingId`, `findingSince`, `findingCount`) y vuelve a `cycleDays: 30` cuando no quedan hallazgos activos.
+- `ciclos.html` debe conservar las claves no-MH de `moncon_ciclos_config_v3`, en especial `_ruf_rul`.
+- La carga de Excel de ciclos es **MERGE** por `semana + equipo + OM + actividad`; nunca reemplaces el historial.
+- Auditoría: `window.MonconAudit.log(modulo, accion, entidad, detalle)`. Es solo anexar y requiere `audit.js` cargado.
+
+## Fechas y proyección
+
+- Fechas de negocio en `dd-mm-aa` y hora local: no uses `toISOString()` para formatearlas.
+- La proyección PMS usa semanas calendario: semana 1 = 1–7 de enero, formato `PMSss-aaaa`. No uses números ISO de semana.
+
+## UI, TV y gráficos
+
+- Usa `window.MonconUI.toast/confirm` en vez de `alert/confirm`; requiere `ui.js` cargado.
+- Modo TV: `js/tv.js` más un script inline temprano que lee `?tv=1|0` y `localStorage.moncon_tv`; la clase `tv-mode` se aplica en `<html>`.
+- En Chart.js usa `devicePixelRatio: Math.max(2, devicePixelRatio)` y escala fuentes/líneas con `uiScale()` (1.6 en TV) para que se vean nítidos en pantalla grande.
+- El modo TV es global; no lo implementes solo en una página.
+
+## Biblioteca técnica
+
+- Contenido en `js/biblioteca-contenido.js` (`KNOWLEDGE`, `MACHINES`, `ARTICLES`, `GLOSSARY`); UI en `js/biblioteca-tecnica.js`.
+- `norm()` convierte `-`, `_` y `/` en espacios: alias y claves con guiones deben seguir encontrando su ficha.
+- El simulador solo usa fichas con `orbit.components`; no asumas que toda ficha nueva tiene órbita.
+
+## Convenciones de edición
+
+- Archivos en UTF-8 con acentos. En PowerShell lee/escribe con `-Encoding UTF8` o `[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`; `Set-Content` sin encoding corrompe tildes y ñ.
+- Hay BOM mixto (algunos HTML sin BOM, `auth.js`/`ui.js` con BOM). Haz ediciones puntuales; no reescribas HTML completos solo por estilo.
+- Existe `.git`, pero `git` no está en PATH en este entorno. Verifica con `git --version` antes de prometer commits; si falta, los cambios quedan solo en disco.

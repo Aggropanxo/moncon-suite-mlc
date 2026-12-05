@@ -1,0 +1,87 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "activos_criticos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "historial_informes": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "alertas_terreno": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "triage_hallazgos": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "control_informes_espectrales": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "usuarios": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador' && root.child('usuarios').child(auth.uid).child('activo').val() === true"
+      }
+    },
+    "roles": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador' && root.child('usuarios').child(auth.uid).child('activo').val() === true"
+      }
+    },
+    "solicitudes": {
+      ".read": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador'",
+      ".write": "auth != null && root.child('roles').child(auth.uid).child('rol').val() === 'administrador' && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.hasChildren(['nombre','email','estado','emailVerified']) && newData.child('email').val() === auth.token.email && newData.child('estado').val() === 'pendiente' && newData.child('emailVerified').val() === false && auth.token.email.matches(/@ndtcpf\\.cl$/)",
+        ".validate": "!newData.exists() || (!newData.hasChild('rol') && !newData.hasChild('activo'))",
+        "emailVerified": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isBoolean()"
+        }
+      }
+    },
+    "moncon_ciclos_records_v3": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "moncon_ciclos_config_v3": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "moncon_hallazgos_v3": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": false
+    },
+    "moncon_ruf_rul_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "moncon_hallazgos_v4": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      "$findingId": {
+        ".validate": "!newData.exists() || (newData.hasChild('equipo') && newData.child('equipo').val().matches(/^(MH|mh)[0-9]{3,6}[A-Za-z]?$/))"
+      }
+    },
+    "moncon_hallazgos_meta_v4": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')"
+    },
+    "moncon_auditoria_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      "$entryId": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista') && !data.exists() && newData.hasChildren(['fecha','usuario','accion','modulo']) && newData.child('usuario').val() === auth.uid",
+        ".validate": "newData.child('fecha').isNumber()"
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control de Ciclos MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -40,7 +41,8 @@
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
     }
     .glass-header {
-      background: #0B2545;
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     }
@@ -57,18 +59,13 @@
   </style>
   <script>
     (function () {
-      try {
-        var raw = localStorage.getItem('moncon_auth_v2');
-        var ok = !!raw && Number(raw) > Date.now();
-        var isLogin = /(?:^|\/)index\.html$/.test(location.pathname) || /\/$/.test(location.pathname);
-        if (!ok) {
-          document.documentElement.classList.add('auth-pending');
-          if (!isLogin) location.replace('./index.html');
-        }
-      } catch (e) {}
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -91,7 +88,7 @@
             <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
             <span id="pmsBadge" class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Consolidado PMS49</span>
           </div>
-          <p class="text-xs text-blue-100/80 mt-0.5">CPF Ingeniería Ltda · Ciclo Estándar 30D + Seguimientos Personalizados</p>
+          <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Ciclo Estándar 30D + Seguimientos Personalizados</p>
         </div>
       </div>
 
@@ -104,7 +101,7 @@
         </div>
 
         <!-- Subir Excel -->
-        <label class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
+        <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-file-excel"></i>
           <span>Cargar Excel (.xlsx)</span>
           <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden" />
@@ -123,7 +120,7 @@
         </button>
 
         <!-- Resetear a Historial Base -->
-        <button onclick="resetToBaseHistory()" class="bg-white/5 hover:bg-rose-500/20 text-blue-100 hover:text-rose-200 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Restaurar historial base Sem 01–49">
+        <button onclick="resetToBaseHistory()" data-roles="administrador,analista" class="bg-white/5 hover:bg-rose-500/20 text-blue-100 hover:text-rose-200 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Restaurar historial base Sem 01–49">
           <i class="fa-solid fa-rotate-left"></i>
         </button>
       </div>
@@ -204,11 +201,11 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openNewMedicionModal()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+          <button onclick="openNewMedicionModal()" data-roles="administrador,analista" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i>
             <span>Registrar Medición Manual</span>
           </button>
-          <button onclick="openBatchCycleModal()" class="bg-purple-600/90 hover:bg-purple-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+          <button onclick="openBatchCycleModal()" data-roles="administrador,analista" class="bg-purple-600/90 hover:bg-purple-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-solid fa-sliders"></i>
             <span>Ajuste Masivo de Días</span>
           </button>
@@ -289,7 +286,7 @@
               <th class="py-3 px-3">Próxima Fecha</th>
               <th class="py-3 px-3" title="Semana ISO proyectada de la próxima medición. Si está vencido, se proyecta a la siguiente ocurrencia del ciclo.">Proyección PMS</th>
               <th class="py-3 px-3">Nota Seguimiento / Últ. Motivo</th>
-              <th class="py-3 px-3 text-right">Acciones</th>
+              <th class="py-3 px-3 text-right" data-roles="administrador,analista">Acciones</th>
             </tr>
           </thead>
           <tbody id="consolidadoBody" class="divide-y divide-slate-200 text-xs">
@@ -339,6 +336,12 @@
     </section>
 
   </main>
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
 
   <!-- MODAL: EDITAR CICLO / SEGUIMIENTO DE EQUIPO -->
   <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -524,7 +527,14 @@
   </div>
 
 <script type="module">
-import { db, ref, onValue, set } from './js/firebase-config.js';
+
+  // Aviso no bloqueante: el tono se deduce del mensaje (error o éxito).
+  function notifyUser(message) {
+    const text = String(message == null ? '' : message);
+    const type = /error|no se pudo|solo se|debe|ingresa|pega |formato|por favor/i.test(text) ? 'error' : 'success';
+    window.MonconUI.toast(text, { type });
+  }
+import { db, ref, onValue, set, update } from './js/firebase-config.js';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN MH
@@ -606,7 +616,11 @@ document.addEventListener('DOMContentLoaded', () => {
   refInput.value = todayISO();
   updatePmsBadge();
 
-  initFirebaseSync();
+  if (window.MonconAuth && window.MonconAuth.user) {
+    initFirebaseSync();
+  } else {
+    document.addEventListener('moncon-auth-ready', initFirebaseSync, { once: true });
+  }
 
   refInput.addEventListener('change', () => {
     updatePmsBadge();
@@ -637,12 +651,12 @@ function initFirebaseSync() {
     renderAll();
   }, (error) => {
     console.error('Error sincronizando ciclos:', error);
-    alert('No se pudo leer el historial de ciclos desde Firebase: ' + error.message);
+    notifyUser('No se pudo leer el historial de ciclos desde Firebase: ' + error.message);
   });
 
   onValue(ref(db, NODE_CONFIG), (snapshot) => {
     const raw = snapshot.val() || {};
-    // Solo configuración de equipos MH.
+    // Solo configuración de equipos MH; las claves internas (p. ej. _ruf_rul) se ignoran.
     eqConfig = {};
     Object.keys(raw).forEach(eq => {
       if (isValidMhCode(eq)) eqConfig[eq] = raw[eq];
@@ -656,7 +670,7 @@ function initFirebaseSync() {
 function saveRecords() {
   records = records.filter(isMhRecord);
   set(ref(db, NODE_RECORDS), records)
-    .catch(err => alert('Error guardando registros de ciclos: ' + err.message));
+    .catch(err => notifyUser('Error guardando registros de ciclos: ' + err.message));
 }
 
 function saveConfig() {
@@ -665,16 +679,32 @@ function saveConfig() {
     if (isValidMhCode(eq)) clean[eq] = eqConfig[eq];
   });
   eqConfig = clean;
-  set(ref(db, NODE_CONFIG), eqConfig)
-    .catch(err => alert('Error guardando configuración de ciclos: ' + err.message));
+  // Update por equipo: no toca claves internas de otros módulos (p. ej. _ruf_rul).
+  update(ref(db, NODE_CONFIG), eqConfig)
+    .catch(err => notifyUser('Error guardando configuración de ciclos: ' + err.message));
 }
 
-function resetToBaseHistory() {
-  if (!confirm('¿Restaurar el historial base en la nube (nodo v3) y limpiar cargas adicionales? Solo se conservarán equipos MH.')) return;
+async function resetToBaseHistory() {
+  const ok = await window.MonconUI.confirm({
+    title: 'Restaurar historial base',
+    message: 'Se restaurará el historial base en la nube (nodo v3) y se limpiarán las cargas adicionales. Solo se conservarán equipos MH.',
+    confirmText: 'Restaurar',
+    tone: 'danger',
+    icon: 'fa-clock-rotate-left'
+  });
+  if (!ok) return;
+  window.MonconAudit?.log('ciclos', 'restaurar', NODE_CONFIG, 'Historial base restaurado en la nube');
   records = SEED_RECORDS.filter(isMhRecord);
+
+  // Elimina solo las claves MH; conserva claves internas (p. ej. _ruf_rul).
+  const deletions = {};
+  Object.keys(eqConfig).forEach(eq => {
+    if (isValidMhCode(eq)) deletions[eq] = null;
+  });
   eqConfig = {};
   saveRecords();
-  saveConfig();
+  update(ref(db, NODE_CONFIG), deletions)
+    .catch(err => notifyUser('Error guardando configuración de ciclos: ' + err.message));
 }
 
 function isStoppageReason(text) {
@@ -961,7 +991,7 @@ function renderConsolidadoTable(allEquipments) {
         </td>
         <td class="py-2.5 px-3 text-center">
           <div class="inline-flex flex-col items-center">
-            <input type="number" min="1" max="365" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''}
+            <input type="number" min="1" max="365" value="${item.cycleDays}" ${item.isStandBy ? 'disabled' : ''} data-roles="administrador,analista"
               onchange="quickUpdateCycle('${escapeHtml(item.equipo)}', this.value)"
               class="w-16 text-center mono font-bold text-xs py-1 px-1.5 rounded border ${item.isStandBy ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed' : (item.isSeguimiento ? 'bg-purple-50 border-purple-300 text-purple-700' : 'bg-white border-slate-200 text-slate-900')} focus:outline-none focus:border-blue-500"
               title="Modificar días de ciclo para este equipo" />
@@ -977,7 +1007,7 @@ function renderConsolidadoTable(allEquipments) {
                <div class="text-[10px] text-slate-500 mono">${escapeHtml(formatDateDisplay(item.projectedDateStr))}</div>`}
         </td>
         <td class="py-2.5 px-3 max-w-[230px] truncate" title="${escapeHtml(item.note || item.lastMotivo)}">${noteText}</td>
-        <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+        <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
           ${standByBtn}
           <button onclick="markMeasuredToday('${escapeHtml(item.equipo)}', '${escapeHtml(item.area)}')" title="Marcar medido hoy (reinicia ciclo y pone en servicio)" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
             <i class="fa-solid fa-check"></i>
@@ -1136,7 +1166,7 @@ function handleExcelUpload(event) {
       bannerText.textContent = `Excel "${file.name}" fusionado con el historial existente (${addedOrUpdated} registros MH agregados/actualizados${skippedNonMh ? `, ${skippedNonMh} excluidos por no ser MH` : ''}).`;
       setTimeout(() => banner.classList.add('hidden'), 8000);
     } catch (err) {
-      alert('Error al leer el archivo Excel: ' + err.message);
+      notifyUser('Error al leer el archivo Excel: ' + err.message);
     }
     event.target.value = '';
   };
@@ -1188,13 +1218,20 @@ function quickUpdateCycle(equipo, newDaysVal) {
   saveConfig();
 }
 
-function markMeasuredToday(equipo, area) {
+async function markMeasuredToday(equipo, area) {
   if (!isValidMhCode(equipo)) {
-    alert('Solo se pueden registrar equipos con código MH.');
+    notifyUser('Solo se pueden registrar equipos con código MH.');
     return;
   }
   const refStr = document.getElementById('refDateInput').value || todayISO();
-  if (!confirm(`¿Registrar medición ejecutada hoy (${formatDateDisplay(refStr)}) para ${equipo}, reactivarlo si estaba en Stand By y reiniciar su ciclo?`)) return;
+  const ok = await window.MonconUI.confirm({
+    title: 'Registrar medición',
+    message: `Se registrará una medición ejecutada el ${formatDateDisplay(refStr)} para ${equipo}. Si estaba en Stand By se reactivará y su ciclo se reiniciará.`,
+    confirmText: 'Registrar',
+    icon: 'fa-clipboard-check'
+  });
+  if (!ok) return;
+  window.MonconAudit?.log('ciclos', 'medicion', equipo, `Medición registrada para ${refStr}`);
 
   records.push({
     s: currentPmsWeek(),
@@ -1277,11 +1314,11 @@ function saveNewMeasurement() {
   const act = document.getElementById('nmActividad').value.trim() || 'MONCON VIB Y TERMG';
 
   if (!isValidMhCode(eq)) {
-    alert('El código de equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
+    notifyUser('El código de equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
     return;
   }
   if (!fecha) {
-    alert('Debes ingresar la fecha de ejecución.');
+    notifyUser('Debes ingresar la fecha de ejecución.');
     return;
   }
 
@@ -1320,7 +1357,7 @@ function applyBatchCycles() {
   const note = document.getElementById('batchNote').value.trim();
 
   if (codes.length === 0) {
-    alert('Ingresa al menos un código de equipo válido que comience con MH.');
+    notifyUser('Ingresa al menos un código de equipo válido que comience con MH.');
     return;
   }
 
@@ -1334,8 +1371,16 @@ function applyBatchCycles() {
   closeModal('batchModal');
 }
 
-function resetAllCyclesTo30() {
-  if (!confirm('¿Restablecer todos los equipos a su ciclo estándar de 30 días?')) return;
+async function resetAllCyclesTo30() {
+  const ok = await window.MonconUI.confirm({
+    title: 'Restablecer ciclos',
+    message: 'Todos los equipos volverán a su ciclo estándar de 30 días.',
+    confirmText: 'Restablecer',
+    tone: 'danger',
+    icon: 'fa-rotate-left'
+  });
+  if (!ok) return;
+  window.MonconAudit?.log('ciclos', 'restablecer', NODE_CONFIG, 'Todos los equipos restablecidos a 30 días');
   Object.keys(eqConfig).forEach(eq => {
     eqConfig[eq].cycleDays = 30;
   });
@@ -1410,7 +1455,7 @@ function copyWhatsappText() {
   const ta = document.getElementById('waText');
   ta.select();
   document.execCommand('copy');
-  alert('Resumen copiado al portapapeles.');
+  notifyUser('Resumen copiado al portapapeles.');
 }
 
 function exportConsolidatedCSV() {

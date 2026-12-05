@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bitácora de Hallazgos y Seguimiento MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -40,7 +41,8 @@
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
     }
     .glass-header {
-      background: #0B2545;
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     }
@@ -57,18 +59,13 @@
   </style>
   <script>
     (function () {
-      try {
-        var raw = localStorage.getItem('moncon_auth_v2');
-        var ok = !!raw && Number(raw) > Date.now();
-        var isLogin = /(?:^|\/)index\.html$/.test(location.pathname) || /\/$/.test(location.pathname);
-        if (!ok) {
-          document.documentElement.classList.add('auth-pending');
-          if (!isLogin) location.replace('./index.html');
-        }
-      } catch (e) {}
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -91,29 +88,29 @@
             <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
             <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + Plataformas + Historial</span>
           </div>
-          <p class="text-xs text-blue-100/80 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
+          <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <button onclick="openNewFindingModal()" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
+        <button onclick="openNewFindingModal()" data-roles="administrador,analista" class="bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-4 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40">
           <i class="fa-solid fa-plus"></i>
           <span>Nuevo Hallazgo</span>
         </button>
 
-        <label class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
+        <label data-roles="administrador,analista" class="cursor-pointer bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Importar hallazgos desde Excel (.xlsx) o respaldo JSON">
           <i class="fa-solid fa-file-import text-blue-200"></i>
           <span class="hidden sm:inline">Importar Excel / JSON</span>
           <input type="file" id="importFileInput" accept=".xlsx,.xls,.json" class="hidden" />
         </label>
 
-        <button onclick="downloadExcelTemplate()" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/15" title="Descargar plantilla Excel con el formato exacto">
+        <button onclick="downloadExcelTemplate()" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1.5 border border-white/15" title="Descargar plantilla Excel con el formato exacto">
           <i class="fa-solid fa-file-excel text-emerald-300"></i>
           <span class="hidden lg:inline">Plantilla .xlsx</span>
         </button>
 
         
-        <button onclick="openGerenciaModal()" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
+        <button onclick="openGerenciaModal()" data-roles="administrador,analista" class="bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-sky-400/40" title="Leer pantallazo de WhatsApp y generar minuta gerencial">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span class="hidden md:inline">Minuta Gerencia (IA OCR)</span>
         </button>
@@ -122,7 +119,7 @@
           <span class="hidden md:inline">Reporte WhatsApp</span>
         </button>
 
-        <button onclick="exportBackupJSON()" class="bg-white/5 hover:bg-white/15 text-blue-100 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Exportar respaldo completo con fotos (.json)">
+        <button onclick="exportBackupJSON()" data-roles="administrador,analista" class="bg-white/5 hover:bg-white/15 text-blue-100 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Exportar respaldo completo con fotos (.json)">
           <i class="fa-solid fa-floppy-disk"></i>
         </button>
       </div>
@@ -259,7 +256,7 @@
         <div class="text-xs text-slate-500">
           Registro histórico de hallazgos solucionados. Puedes reabrir un caso si la falla vuelve a presentarse o ver su foto original.
         </div>
-        <button onclick="exportHistoryExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+        <button onclick="exportHistoryExcel()" data-roles="administrador,analista" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
           <i class="fa-solid fa-file-excel"></i>
           <span>Exportar Análisis (5 hojas)</span>
         </button>
@@ -277,7 +274,7 @@
               <th class="py-3 px-3">Detectado</th>
               <th class="py-3 px-3">Resuelto</th>
               <th class="py-3 px-3">Acción / Solución Aplicada</th>
-              <th class="py-3 px-3 text-right">Opciones</th>
+              <th class="py-3 px-3 text-right" data-roles="administrador,analista">Opciones</th>
             </tr>
           </thead>
           <tbody id="historicoTableBody" class="divide-y divide-slate-200"></tbody>
@@ -301,7 +298,7 @@
               <option value="6">Últimos 6 meses</option>
               <option value="3">Últimos 3 meses</option>
             </select>
-            <button onclick="exportHistoryExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+            <button onclick="exportHistoryExcel()" data-roles="administrador,analista" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
               <i class="fa-solid fa-file-excel"></i>
               <span>Informe Excel (5 hojas)</span>
             </button>
@@ -343,7 +340,7 @@
             <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Mapa de Reincidencia y Frecuencia de Fallas por Activo</h2>
             <p class="text-xs text-slate-500 mt-0.5">Consolida tanto condiciones activas como problemas ya resueltos para identificar qué equipos y componentes fallan más.</p>
           </div>
-          <button onclick="openAnalysisWhatsappReport()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+          <button onclick="openAnalysisWhatsappReport()" data-roles="administrador,analista" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
             <i class="fa-brands fa-whatsapp"></i>
             <span>Informe de Reincidencia</span>
           </button>
@@ -371,6 +368,12 @@
     </section>
 
   </main>
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
 
   
   <!-- MODAL: MINUTA GERENCIA DESDE PANTALLAZO WHATSAPP (OCR) -->
@@ -757,7 +760,14 @@
   <div id="appToast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] hidden max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center"></div>
 
 <script type="module">
-import { db, ref, onValue, set, update } from './js/firebase-config.js';
+
+  // Aviso no bloqueante: el tono se deduce del mensaje (error o éxito).
+  function notifyUser(message) {
+    const text = String(message == null ? '' : message);
+    const type = /error|no se pudo|solo se|debe|ingresa|pega |formato|por favor/i.test(text) ? 'error' : 'success';
+    window.MonconUI.toast(text, { type });
+  }
+import { db, ref, onValue, set, update, get } from './js/firebase-config.js';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -896,14 +906,7 @@ function lastFollowup(f) {
 }
 
 function showToast(message, isError = false) {
-  const el = document.getElementById('appToast');
-  if (!el) return;
-  el.textContent = message;
-  el.className = isError
-    ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] max-w-md w-[calc(100%-2rem)] rounded-xl bg-rose-700 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center'
-    : 'fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998] max-w-md w-[calc(100%-2rem)] rounded-xl bg-slate-900 text-white text-xs font-semibold px-4 py-3 shadow-2xl text-center';
-  clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => el.classList.add('hidden'), 4200);
+  window.MonconUI.toast(message, { type: isError ? 'error' : 'success' });
 }
 
 // Diccionario de equipos de Mina Los Colorados para autocompletar Área
@@ -985,7 +988,9 @@ const INITIAL_FINDINGS = [
   }
 ];
 
-const NODE_HALLAZGOS = 'moncon_hallazgos_v3';
+const NODE_HALLAZGOS = 'moncon_hallazgos_v4';
+const LEGACY_NODE_HALLAZGOS = 'moncon_hallazgos_v3';
+const NODE_HALLAZGOS_META = 'moncon_hallazgos_meta_v4';
 const NODE_CICLOS_CONFIG = 'moncon_ciclos_config_v3';
 let findings = [];
 let ciclosConfig = {};
@@ -1056,9 +1061,18 @@ loadAnalysisPeriod();
 
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('todayRefInput').value = todayISO();
-  loadFindings();
-  loadCiclosConfig();
   refreshFreqHints();
+
+  function startFirebaseData() {
+    loadFindings();
+    loadCiclosConfig();
+  }
+
+  if (window.MonconAuth && window.MonconAuth.user) {
+    startFirebaseData();
+  } else {
+    document.addEventListener('moncon-auth-ready', startFirebaseData, { once: true });
+  }
   const periodSel = document.getElementById('analysisPeriod');
   if (periodSel) periodSel.value = analysisPeriod;
   populateDatalistAndFilters();
@@ -1081,18 +1095,29 @@ function loadCiclosConfig() {
   });
 }
 
+// Estado último sincronizado por id (solo equipos MH), para escribir solo lo que cambió.
+let syncedById = new Map();
+let migrationRunning = false;
+
 function loadFindings() {
-  onValue(ref(db, NODE_HALLAZGOS), (snapshot) => {
+  onValue(ref(db, NODE_HALLAZGOS), async (snapshot) => {
     const data = snapshot.val();
     if (data) {
       const list = Array.isArray(data) ? data : Object.values(data);
       // Solo se conservan equipos MH; el resto se descarta de la vista.
       findings = list.filter(f => f && isValidMhCode(f.equipo));
+      syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
     } else {
+      if (await migrateLegacyFindings()) return;
       // Los datos de ejemplo solo se cargan de forma explícita con ?demo=1.
       const demo = new URLSearchParams(window.location.search).get('demo') === '1';
       findings = demo ? [...INITIAL_FINDINGS] : [];
-      if (demo) set(ref(db, NODE_HALLAZGOS), INITIAL_FINDINGS);
+      syncedById = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
+      if (demo) {
+        const updates = {};
+        INITIAL_FINDINGS.forEach(f => { updates[f.id] = f; });
+        update(ref(db, NODE_HALLAZGOS), updates).catch(err => notifyUser('Error al cargar datos de ejemplo: ' + err.message));
+      }
     }
     populateDatalistAndFilters();
     renderAll();
@@ -1101,11 +1126,97 @@ function loadFindings() {
   });
 }
 
+// Copia única de la bitácora legada (moncon_hallazgos_v3) a registros por id.
+async function migrateLegacyFindings() {
+  const role = window.MonconAuth && window.MonconAuth.role;
+  if (role !== 'administrador' && role !== 'analista') return false;
+  if (migrationRunning) return true;
+  migrationRunning = true;
+  try {
+    const metaSnap = await get(ref(db, NODE_HALLAZGOS_META));
+    if (metaSnap.val() && metaSnap.val().migrado) return false;
+
+    const legacySnap = await get(ref(db, LEGACY_NODE_HALLAZGOS));
+    const legacy = legacySnap.val();
+    const list = legacy
+      ? (Array.isArray(legacy) ? legacy : Object.values(legacy)).filter(f => f && isValidMhCode(f.equipo))
+      : [];
+
+    const updates = {};
+    list.forEach((f, i) => {
+      const id = f.id || `H-${Date.now()}-${i}`;
+      updates[id] = { ...f, id };
+    });
+    if (Object.keys(updates).length) await update(ref(db, NODE_HALLAZGOS), updates);
+    await set(ref(db, NODE_HALLAZGOS_META), { migrado: true, origen: LEGACY_NODE_HALLAZGOS, fecha: Date.now(), registros: list.length });
+
+    if (list.length) window.MonconAudit?.log('hallazgos', 'migracion', LEGACY_NODE_HALLAZGOS, `${list.length} registros copiados a ${NODE_HALLAZGOS}`);
+    return list.length > 0;
+  } catch (err) {
+    console.error('Error migrando hallazgos:', err);
+    notifyUser('No se pudo migrar la bitácora: ' + err.message);
+    return false;
+  } finally {
+    migrationRunning = false;
+  }
+}
+
 function saveFindings() {
   // Refuerzo: nunca guardar registros que no empiecen con MH.
   findings = findings.filter(f => f && isValidMhCode(f.equipo));
-  set(ref(db, NODE_HALLAZGOS), findings)
-    .catch(err => alert('Error al sincronizar con Firebase: ' + err.message));
+  findings.forEach(f => {
+    if (!f.id) f.id = 'H-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    // Firebase no admite . # $ [ ] / en las claves.
+    f.id = String(f.id).replace(/[.#$\[\]\/]/g, '-');
+  });
+
+  const updates = {};
+  const events = [];
+  const nextIds = new Set();
+
+  findings.forEach(f => {
+    nextIds.add(f.id);
+    const json = JSON.stringify(f);
+    const prev = syncedById.get(f.id);
+    if (prev === json) return;
+    updates[f.id] = f;
+    events.push(prev === undefined
+      ? { tipo: 'crear', nuevo: f }
+      : { tipo: 'modificar', previo: JSON.parse(prev), nuevo: f });
+  });
+
+  syncedById.forEach((prevJson, id) => {
+    if (nextIds.has(id)) return;
+    updates[id] = null;
+    events.push({ tipo: 'eliminar', previo: JSON.parse(prevJson) });
+  });
+
+  if (!events.length) return;
+
+  const nextMap = new Map(findings.map(f => [f.id, JSON.stringify(f)]));
+  update(ref(db, NODE_HALLAZGOS), updates)
+    .then(() => {
+      syncedById = nextMap;
+      auditFindingEvents(events);
+    })
+    .catch(err => notifyUser('Error al sincronizar con Firebase: ' + err.message));
+}
+
+function auditFindingEvents(events) {
+  if (!window.MonconAudit) return;
+  if (events.length > 25) {
+    window.MonconAudit.log('hallazgos', 'lote', 'bitácora', `${events.length} cambios sincronizados en lote`);
+    return;
+  }
+  events.forEach(ev => {
+    const r = ev.nuevo || ev.previo;
+    const entidad = `${r.id} · ${r.equipo || ''}`;
+    let detalle = String(r.descripcion || '');
+    if (ev.tipo === 'modificar' && ev.previo.estado !== ev.nuevo.estado) {
+      detalle = `Estado ${ev.previo.estado || '—'} → ${ev.nuevo.estado || '—'}`;
+    }
+    window.MonconAudit.log('hallazgos', ev.tipo, entidad, detalle);
+  });
 }
 
 function populateDatalistAndFilters() {
@@ -1348,8 +1459,8 @@ function openFindingDetail(id) {
 
     <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200">
       <button onclick="openEquipmentHistory('${escapeHtml(f.equipo)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-clock-rotate-left mr-1"></i>Historial equipo</button>
-      <button onclick="editFindingFromDetail('${escapeHtml(f.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
-      ${actions}
+      <button onclick="editFindingFromDetail('${escapeHtml(f.id)}')" data-roles="administrador,analista" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
+      <span data-roles="administrador,analista" class="contents">${actions}</span>
       <button onclick="closeModal('findingDetailModal')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-500">Cerrar</button>
     </div>
   `;
@@ -1409,7 +1520,7 @@ function renderHistoricoTable(resueltos) {
       <td class="py-2.5 px-3 mono text-slate-500 whitespace-nowrap">${escapeHtml(f.fechaDeteccion)}</td>
       <td class="py-2.5 px-3 mono text-emerald-700 font-bold whitespace-nowrap">${escapeHtml(f.fechaResuelto)}</td>
       <td class="py-2.5 px-3 max-w-[240px] truncate text-emerald-200/90" title="${escapeHtml(f.notaCierre)}">${escapeHtml(f.notaCierre)}</td>
-      <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+      <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1" data-roles="administrador,analista">
         <button onclick="reopenFinding('${escapeHtml(f.id)}')" title="Reabrir condición (volver a Activos)" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px]">
           <i class="fa-solid fa-rotate-left"></i>
         </button>
@@ -2030,11 +2141,11 @@ async function saveFinding() {
   const accion = document.getElementById('fAccion').value.trim();
 
   if (!isValidMhCode(equipo)) {
-    alert('El Código de Equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
+    notifyUser('El Código de Equipo debe tener el formato MH + números (ej. MH2702, MH27100A).');
     return;
   }
   if (!descripcion) {
-    alert('Por favor ingresa la Descripción del Hallazgo.');
+    notifyUser('Por favor ingresa la Descripción del Hallazgo.');
     return;
   }
 
@@ -2102,7 +2213,7 @@ async function saveFollowup() {
   const fecha = document.getElementById('fuFecha').value || todayISO();
   const nota = document.getElementById('fuNota').value.trim();
   if (!nota) {
-    alert('Ingresa la observación del seguimiento para guardarla en la memoria del hallazgo.');
+    notifyUser('Ingresa la observación del seguimiento para guardarla en la memoria del hallazgo.');
     return;
   }
   const freq = Math.max(1, Math.min(365, Number(item.freqDias) || 7));
@@ -2232,7 +2343,13 @@ async function confirmResolveFinding() {
 }
 
 async function reopenFinding(id) {
-  if (!confirm('¿Reabrir esta condición y devolverla a la lista de Hallazgos Activos?')) return;
+  const ok = await window.MonconUI.confirm({
+    title: 'Reabrir condición',
+    message: 'La condición volverá a la lista de Hallazgos Activos y su equipo regresará al seguimiento de Ciclos.',
+    confirmText: 'Reabrir',
+    icon: 'fa-rotate-left'
+  });
+  if (!ok) return;
   const idx = findings.findIndex(f => f.id === id);
   const equipo = idx !== -1 ? findings[idx].equipo : '';
   if (idx !== -1) {
@@ -2247,7 +2364,13 @@ async function reopenFinding(id) {
 }
 
 async function deleteFinding(id) {
-  if (!confirm('¿Eliminar permanentemente este registro del historial?')) return;
+  const ok = await window.MonconUI.confirm({
+    title: 'Eliminar del historial',
+    message: 'El registro se eliminará de forma permanente del historial. Esta acción no se puede deshacer.',
+    confirmText: 'Eliminar',
+    tone: 'danger'
+  });
+  if (!ok) return;
   const item = findings.find(f => f.id === id);
   const equipo = item ? item.equipo : '';
   findings = findings.filter(f => f.id !== id);
@@ -2406,7 +2529,7 @@ function handleImportFile(event) {
           : (imported && Array.isArray(imported.findings) ? imported.findings : null);
 
         if (!arr) {
-          alert('El JSON debe contener un arreglo de hallazgos (o { "findings": [...] }).');
+          notifyUser('El JSON debe contener un arreglo de hallazgos (o { "findings": [...] }).');
           return;
         }
 
@@ -2431,9 +2554,9 @@ function handleImportFile(event) {
         populateDatalistAndFilters();
         renderAll();
         await syncEquiposToCiclos([...affected]);
-        alert(`Respaldo JSON importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
+        notifyUser(`Respaldo JSON importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
       } catch (err) {
-        alert('Error al leer JSON: ' + err.message);
+        notifyUser('Error al leer JSON: ' + err.message);
       }
     };
     reader.readAsText(file);
@@ -2487,9 +2610,9 @@ function handleImportFile(event) {
         populateDatalistAndFilters();
         renderAll();
         await syncEquiposToCiclos([...affected]);
-        alert(`Excel importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
+        notifyUser(`Excel importado: ${added} nuevos, ${skipped} omitidos (sin MH, sin descripción o duplicados).`);
       } catch (err) {
-        alert('Error al leer Excel: ' + err.message);
+        notifyUser('Error al leer Excel: ' + err.message);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -2722,7 +2845,7 @@ function copyWaText() {
   const ta = document.getElementById('waText');
   ta.select();
   document.execCommand('copy');
-  alert('Reporte copiado para WhatsApp.');
+  notifyUser('Reporte copiado para WhatsApp.');
 }
 
 // ============================================================================
@@ -2778,7 +2901,7 @@ async function processWhatsappScreenshot(event) {
     generateGerenciaReportFromText();
   } catch (err) {
     loading.classList.add('hidden');
-    alert('Error al procesar la imagen con OCR: ' + err.message);
+    notifyUser('Error al procesar la imagen con OCR: ' + err.message);
   }
   event.target.value = '';
 }
@@ -2843,7 +2966,7 @@ function copyGerenciaReport() {
   const ta = document.getElementById('gerenciaReportOutput');
   ta.select();
   document.execCommand('copy');
-  alert('Minuta gerencial copiada al portapapeles.');
+  notifyUser('Minuta gerencial copiada al portapapeles.');
 }
 
 function downloadGerenciaTxt() {
@@ -2861,7 +2984,7 @@ function downloadGerenciaTxt() {
 function parseWhatsappMessage() {
   const text = document.getElementById('waQuickParse').value.trim();
   if (!text) {
-    alert('Pega el mensaje de WhatsApp primero.');
+    notifyUser('Pega el mensaje de WhatsApp primero.');
     return;
   }
 
@@ -2920,7 +3043,7 @@ function parseWhatsappMessage() {
     }
   }
 
-  alert('¡Mensaje de WhatsApp analizado y campos autocompletados con éxito!');
+  notifyUser('¡Mensaje de WhatsApp analizado y campos autocompletados con éxito!');
 }
 
 function escapeHtml(str) {

@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usuarios y Roles | MONCON Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #1F2937;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div class="max-w-[1400px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">USUARIOS Y ROLES</h1>
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Firebase Auth</span>
+          </div>
+          <p class="text-xs text-blue-50 mt-0.5">Administración de cuentas, perfiles y permisos de la suite MONCON</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1400px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5 flex-1">
+
+    <section data-roles="administrador" class="space-y-5">
+      <div class="glass-card rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Perfiles de Acceso</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Crea la cuenta en Firebase Authentication y luego asigna aquí su perfil y rol.</p>
+          </div>
+          <div id="userStats" class="flex flex-wrap items-center gap-2"></div>
+        </div>
+
+        <form id="userForm" class="grid grid-cols-1 md:grid-cols-12 gap-3" autocomplete="off">
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="uUid">UID de Firebase Auth *</label>
+            <input id="uUid" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" placeholder="Ej. AbC123..." />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="uName">Nombre *</label>
+            <input id="uName" type="text" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" placeholder="Juan Pérez" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="uEmail">Correo *</label>
+            <input id="uEmail" type="email" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" placeholder="juan@cpf.cl" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="uRole">Rol *</label>
+            <select id="uRole" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="usuario">Usuario</option>
+              <option value="analista">Analista</option>
+              <option value="administrador">Administrador</option>
+            </select>
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1" for="uAreas">Áreas (opcional)</label>
+            <input id="uAreas" type="text" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" placeholder="AR50, AR52" />
+          </div>
+
+          <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+            <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+              <input id="uActive" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              Cuenta activa
+            </label>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="clearUserForm()" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Limpiar</button>
+              <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-md shadow-blue-600/20">
+                <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar perfil
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <p id="formHelp" class="text-[11px] text-slate-500 mt-3">
+          El UID se copia desde Firebase Console → Authentication → Users. Guardar aquí no crea la cuenta de Authentication; crea/actualiza su perfil y rol.
+          <span class="block mt-1 text-amber-700 font-semibold">Si eres el único administrador, no cambies tu propio rol ni desactives tu cuenta.</span>
+          <a href="https://console.firebase.google.com/project/dashboard-vulnerabilidades-mlc/authentication/users" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold text-blue-700 hover:text-blue-800 hover:underline">
+            Crear cuenta en Firebase Authentication <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+          </a>
+        </p>
+
+        <div class="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-800 leading-relaxed">
+          <strong class="font-bold"><i class="fa-solid fa-key mr-1"></i>Contraseñas:</strong>
+          el administrador no puede ver ni definir la contraseña de un usuario. Usa el botón
+          <strong>Restablecer clave</strong> de la tabla para enviarle un enlace; la persona crea
+          o cambia su contraseña desde su correo.
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Solicitudes Pendientes</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Cuentas auto-registradas que esperan aprobación y rol.</p>
+          </div>
+          <span id="requestCountBadge" class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-bold text-amber-700 mono">0</span>
+        </div>
+        <div id="requestsBody" class="divide-y divide-slate-100">
+          <div class="py-6 text-center text-xs text-slate-500">Sin solicitudes pendientes.</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Usuarios Registrados</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Perfiles en <span class="mono">usuarios</span> y roles en <span class="mono">roles</span>.</p>
+          </div>
+          <span id="userCountBadge" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 mono">0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-4">Usuario</th>
+                <th class="py-3 px-4">Correo</th>
+                <th class="py-3 px-4">Rol</th>
+                <th class="py-3 px-4">Áreas</th>
+                <th class="py-3 px-4 text-center">Estado</th>
+                <th class="py-3 px-4">Actualizado</th>
+                <th class="py-3 px-4 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="usersBody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="py-8 text-center text-slate-500">Cargando usuarios…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="glass-card rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-900">Registro de auditoría</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Últimos 100 cambios en hallazgos y ciclos. Solo lectura: las entradas no se editan ni se borran.</p>
+          </div>
+          <button id="auditRefresh" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition"><i class="fa-solid fa-rotate mr-1"></i> Actualizar</button>
+        </div>
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0">
+              <tr>
+                <th class="py-3 px-4">Fecha</th>
+                <th class="py-3 px-4">Usuario</th>
+                <th class="py-3 px-4">Módulo</th>
+                <th class="py-3 px-4">Acción</th>
+                <th class="py-3 px-4">Entidad</th>
+                <th class="py-3 px-4">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody" class="divide-y divide-slate-100">
+              <tr><td colspan="6" class="py-6 text-center text-slate-500">Sin registros cargados.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section data-roles="analista,usuario" class="glass-card rounded-xl p-8 text-center space-y-2">
+      <i class="fa-solid fa-lock text-3xl text-slate-400"></i>
+      <h2 class="text-sm font-bold text-slate-900">Acceso restringido</h2>
+      <p class="text-xs text-slate-500">Solo un administrador puede gestionar usuarios y roles.</p>
+      <a href="./index.html" class="inline-flex items-center gap-2 mt-2 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition">
+        <i class="fa-solid fa-arrow-left"></i> Volver al Portal
+      </a>
+    </section>
+
+  </main>
+  <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados</span>
+    </div>
+  </footer>
+
+
+  <script type="module">
+    import { db, ref, onValue, set, remove, update, auth, get, query, limitToLast } from './js/firebase-config.js';
+    import { sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+    let profiles = {};
+    let roles = {};
+    let solicitudes = {};
+    let loadedProfiles = false;
+    let loadedRoles = false;
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtTs(ts) {
+      const d = new Date(Number(ts) || 0);
+      if (!ts || isNaN(d.getTime())) return '—';
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}-${mm}-${yy}`;
+    }
+
+    function roleBadge(role) {
+      const map = {
+        administrador: 'bg-blue-50 text-blue-700 border-blue-200',
+        analista: 'bg-purple-50 text-purple-700 border-purple-200',
+        usuario: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+      const labels = { administrador: 'Administrador', analista: 'Analista', usuario: 'Usuario' };
+      return `<span class="px-2 py-0.5 rounded-full border text-[10px] font-bold ${map[role] || 'bg-slate-100 text-slate-600 border-slate-200'}">${labels[role] || 'Sin rol'}</span>`;
+    }
+
+    function showToast(message, type = 'info') {
+      window.MonconUI.toast(message, { type });
+    }
+
+    function renderStats() {
+      const list = Object.keys(profiles);
+      const admins = list.filter(uid => (roles[uid] || {}).rol === 'administrador').length;
+      const analysts = list.filter(uid => (roles[uid] || {}).rol === 'analista').length;
+      const users = list.filter(uid => (roles[uid] || {}).rol === 'usuario').length;
+      const active = list.filter(uid => profiles[uid] && profiles[uid].activo !== false).length;
+
+      document.getElementById('userStats').innerHTML = `
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-600 mono">${list.length} total</span>
+        <span class="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[11px] font-bold text-blue-700 mono">${admins} admin</span>
+        <span class="px-2.5 py-1 rounded-full bg-purple-50 border border-purple-200 text-[11px] font-bold text-purple-700 mono">${analysts} analistas</span>
+        <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 mono">${users} usuarios</span>
+        <span class="px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] font-bold text-slate-500 mono">${active} activos</span>
+      `;
+      document.getElementById('userCountBadge').textContent = list.length;
+    }
+
+    function renderUsers() {
+      const tbody = document.getElementById('usersBody');
+      const uids = Array.from(new Set([...Object.keys(profiles), ...Object.keys(roles)]));
+
+      if (!uids.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">Aún no hay usuarios registrados. Crea una cuenta en Firebase Authentication y registra su UID.</td></tr>';
+        renderStats();
+        return;
+      }
+
+      const ordered = uids.sort((a, b) => {
+        const pa = profiles[a] || {}, pb = profiles[b] || {};
+        return String(pa.nombre || '').localeCompare(String(pb.nombre || ''));
+      });
+
+      tbody.innerHTML = ordered.map(uid => {
+        const p = profiles[uid] || {};
+        const role = (roles[uid] || {}).rol || '';
+        const areas = Array.isArray(p.areas) ? p.areas.join(', ') : (p.areas || '');
+        const active = p.activo !== false;
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3 px-4">
+              <div class="font-bold text-slate-900">${escapeHtml(p.nombre || 'Sin nombre')}</div>
+              <div class="text-[10px] text-slate-400 mono">${escapeHtml(uid)}</div>
+            </td>
+            <td class="py-3 px-4 text-slate-600">${escapeHtml(p.email || '—')}</td>
+            <td class="py-3 px-4">${roleBadge(role)}</td>
+            <td class="py-3 px-4 text-slate-500">${escapeHtml(areas || '—')}</td>
+            <td class="py-3 px-4 text-center">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}">${active ? 'Activo' : 'Inactivo'}</span>
+            </td>
+            <td class="py-3 px-4 text-slate-500 mono">${fmtTs(p.actualizadoEn || p.creadoEn)}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+              <button onclick="sendUserReset('${escapeHtml(p.email || '')}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-semibold" title="Enviar enlace para crear o restablecer contraseña">
+                <i class="fa-solid fa-key"></i>
+              </button>
+              <button onclick="editUser('${escapeHtml(uid)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold" title="Editar perfil">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button onclick="deleteUser('${escapeHtml(uid)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold" title="Eliminar perfil y rol">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      renderStats();
+    }
+
+    function renderRequests() {
+  const body = document.getElementById('requestsBody');
+  const badge = document.getElementById('requestCountBadge');
+  const pending = Object.entries(solicitudes)
+    .filter(([, r]) => r && r.estado === 'pendiente')
+    .sort((a, b) => (Number(a[1].creadoEn) || 0) - (Number(b[1].creadoEn) || 0));
+
+  badge.textContent = pending.length;
+
+  if (!pending.length) {
+    body.innerHTML = '<div class="py-6 text-center text-xs text-slate-500">Sin solicitudes pendientes.</div>';
+    return;
+  }
+
+  body.innerHTML = pending.map(([uid, r]) => `
+    <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="font-bold text-slate-900">${escapeHtml(r.nombre || 'Sin nombre')}</div>
+        <div class="text-[11px] text-slate-500">${escapeHtml(r.email || '—')} · ${fmtTs(r.creadoEn)}</div>
+        <div class="text-[10px] mt-0.5 ${r.emailVerified ? 'text-emerald-700' : 'text-amber-700'}">
+          <i class="fa-solid ${r.emailVerified ? 'fa-circle-check' : 'fa-triangle-exclamation'} mr-1"></i>
+          ${r.emailVerified ? 'Correo verificado' : 'Correo pendiente de verificación'}
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="approveRequest('${escapeHtml(uid)}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+          <i class="fa-solid fa-user-check mr-1"></i> Aprobar
+        </button>
+        <button onclick="rejectRequest('${escapeHtml(uid)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold">
+          <i class="fa-solid fa-ban mr-1"></i> Rechazar
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function approveRequest(uid) {
+  const r = solicitudes[uid];
+  if (!r) return;
+  document.getElementById('uUid').value = uid;
+  document.getElementById('uUid').readOnly = true;
+  document.getElementById('uName').value = r.nombre || '';
+  document.getElementById('uEmail').value = r.email || '';
+  document.getElementById('uRole').value = 'usuario';
+  document.getElementById('uAreas').value = '';
+  document.getElementById('uActive').checked = true;
+  document.getElementById('formHelp').textContent = 'Solicitud cargada. Elige el rol y pulsa Guardar perfil para aprobar el acceso.';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  showToast('Solicitud cargada. Asigna el rol y guarda el perfil.', 'info');
+}
+
+async function rejectRequest(uid) {
+  const r = solicitudes[uid];
+  if (!r) return;
+  const ok = await window.MonconUI.confirm({
+    title: 'Rechazar solicitud',
+    message: `La solicitud de ${r.nombre || r.email || uid} quedará rechazada. La persona no podrá entrar hasta que la apruebes.`,
+    confirmText: 'Rechazar',
+    tone: 'danger',
+    icon: 'fa-user-xmark'
+  });
+  if (!ok) return;
+
+  try {
+    await update(ref(db, `solicitudes/${uid}`), {
+      estado: 'rechazado',
+      rechazadoEn: Date.now(),
+      rechazadoPor: auth.currentUser ? auth.currentUser.uid : ''
+    });
+    showToast('Solicitud rechazada.', 'success');
+  } catch (err) {
+    console.error('Error rechazando solicitud:', err);
+    showToast('No se pudo rechazar: ' + err.message, 'error');
+  }
+}
+
+function editUser(uid) {
+      const p = profiles[uid] || {};
+      const role = (roles[uid] || {}).rol || 'usuario';
+      document.getElementById('uUid').value = uid;
+      document.getElementById('uUid').readOnly = true;
+      document.getElementById('uName').value = p.nombre || '';
+      document.getElementById('uEmail').value = p.email || '';
+      document.getElementById('uRole').value = role;
+      document.getElementById('uAreas').value = Array.isArray(p.areas) ? p.areas.join(', ') : (p.areas || '');
+      document.getElementById('uActive').checked = p.activo !== false;
+      document.getElementById('formHelp').textContent = `Editando perfil de ${p.nombre || uid}. El UID no se puede cambiar.`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function clearUserForm() {
+      document.getElementById('userForm').reset();
+      document.getElementById('uUid').readOnly = false;
+      document.getElementById('uRole').value = 'usuario';
+      document.getElementById('uActive').checked = true;
+      document.getElementById('formHelp').innerHTML = 'El UID se copia desde Firebase Console → Authentication → Users. Guardar aquí no crea la cuenta de Authentication; crea/actualiza su perfil y rol. <span class="block mt-1 text-amber-700 font-semibold">Si eres el único administrador, no cambies tu propio rol ni desactives tu cuenta.</span><a href="https://console.firebase.google.com/project/dashboard-vulnerabilidades-mlc/authentication/users" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 text-[11px] font-semibold text-blue-700 hover:text-blue-800 hover:underline">Crear cuenta en Firebase Authentication <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i></a>';
+    }
+
+    async function saveUser(event) {
+      if (event) event.preventDefault();
+
+      const uid = document.getElementById('uUid').value.trim();
+      const nombre = document.getElementById('uName').value.trim();
+      const email = document.getElementById('uEmail').value.trim();
+      const rol = document.getElementById('uRole').value;
+      const areasRaw = document.getElementById('uAreas').value;
+      const activo = document.getElementById('uActive').checked;
+
+      if (!uid || !nombre || !email) {
+        showToast('Completa UID, nombre y correo.', 'error');
+        return;
+      }
+
+      const adminUid = auth.currentUser ? auth.currentUser.uid : '';
+
+      // Evita que el administrador se bloquee a sí mismo la suite.
+      if (uid === adminUid && (rol !== 'administrador' || !activo)) {
+        showToast('No puedes quitarte el rol de administrador ni desactivar tu propia cuenta.', 'error');
+        return;
+      }
+
+      const areas = areasRaw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+      const previous = profiles[uid] || {};
+      const now = Date.now();
+
+      const profile = {
+        nombre,
+        email,
+        areas,
+        activo,
+        creadoEn: Number(previous.creadoEn) || now,
+        creadoPor: previous.creadoPor || adminUid,
+        actualizadoEn: now,
+        actualizadoPor: adminUid
+      };
+
+      const request = solicitudes[uid];
+      // Una solicitud pendiente o rechazada queda aprobada al guardar su perfil.
+      const approvedNow = !!request && request.estado !== 'aprobado';
+
+      try {
+        await set(ref(db, `usuarios/${uid}`), profile);
+        await set(ref(db, `roles/${uid}`), {
+          rol,
+          actualizadoEn: now,
+          actualizadoPor: adminUid
+        });
+
+        if (approvedNow) {
+          await update(ref(db, `solicitudes/${uid}`), {
+            estado: 'aprobado',
+            aprobadoEn: now,
+            aprobadoPor: adminUid
+          });
+        }
+
+        showToast(approvedNow
+          ? 'Solicitud aprobada. El usuario ya puede ingresar con su cuenta.'
+          : 'Perfil y rol guardados correctamente.', 'success');
+        clearUserForm();
+      } catch (err) {
+        console.error('Error guardando usuario:', err);
+        showToast('No se pudo guardar: ' + err.message, 'error');
+      }
+    }
+
+    async function sendUserReset(email) {
+      const target = String(email || '').trim();
+      if (!target) {
+        showToast('El usuario no tiene correo registrado.', 'error');
+        return;
+      }
+      const ok = await window.MonconUI.confirm({
+        title: 'Enviar enlace de contraseña',
+        message: `Se enviará a ${target} un enlace para crear o restablecer su contraseña. El administrador no verá ni definirá la clave.`,
+        confirmText: 'Enviar enlace',
+        icon: 'fa-key'
+      });
+      if (!ok) return;
+
+      try {
+        await sendPasswordResetEmail(auth, target);
+        showToast('Enlace enviado. La persona debe revisar su correo para crear o restablecer la contraseña.', 'success');
+      } catch (err) {
+        console.error('Error enviando enlace de contraseña:', err);
+        const code = String(err && err.code || '');
+        if (code === 'auth/user-not-found') {
+          showToast('Ese correo no está registrado en Firebase Authentication. Crea primero la cuenta.', 'error');
+        } else if (code === 'auth/too-many-requests') {
+          showToast('Demasiados envíos. Espera unos minutos e intenta nuevamente.', 'error');
+        } else if (code === 'auth/invalid-email') {
+          showToast('El correo del usuario no es válido.', 'error');
+        } else {
+          showToast('No se pudo enviar el enlace: ' + err.message, 'error');
+        }
+      }
+    }
+
+    async function deleteUser(uid) {
+      const p = profiles[uid] || {};
+      const adminUid = auth.currentUser ? auth.currentUser.uid : '';
+      if (uid === adminUid) {
+        showToast('No puedes eliminar tu propio perfil mientras tienes la sesión activa.', 'error');
+        return;
+      }
+      const ok = await window.MonconUI.confirm({
+        title: 'Eliminar perfil',
+        message: `Se eliminarán el perfil y el rol de ${p.nombre || uid}. La cuenta de Firebase Authentication NO se elimina.`,
+        confirmText: 'Eliminar',
+        tone: 'danger'
+      });
+      if (!ok) return;
+
+      try {
+        await remove(ref(db, `usuarios/${uid}`));
+        await remove(ref(db, `roles/${uid}`));
+        showToast('Perfil y rol eliminados de la base.', 'success');
+        clearUserForm();
+      } catch (err) {
+        console.error('Error eliminando usuario:', err);
+        showToast('No se pudo eliminar: ' + err.message, 'error');
+      }
+    }
+
+    function loadData() {
+      onValue(ref(db, 'usuarios'), (snap) => {
+        profiles = snap.val() || {};
+        loadedProfiles = true;
+        renderUsers();
+      }, (err) => {
+        console.error('Error leyendo usuarios:', err);
+        document.getElementById('usersBody').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-600">No se pudieron leer los usuarios. Revisa las reglas de Firebase.</td></tr>';
+      });
+
+      onValue(ref(db, 'roles'), (snap) => {
+        roles = snap.val() || {};
+        loadedRoles = true;
+        renderUsers();
+      }, (err) => {
+        console.error('Error leyendo roles:', err);
+      });
+
+      onValue(ref(db, 'solicitudes'), (snap) => {
+        solicitudes = snap.val() || {};
+        renderRequests();
+      }, (err) => {
+        console.error('Error leyendo solicitudes:', err);
+        document.getElementById('requestsBody').innerHTML = '<div class="py-6 text-center text-xs text-rose-600">No se pudieron leer las solicitudes. Revisa las reglas de Firebase.</div>';
+      });
+    }
+
+    document.getElementById('userForm').addEventListener('submit', saveUser);
+
+    function fmtDateTime(ts) {
+      const d = new Date(Number(ts) || 0);
+      if (!ts || isNaN(d.getTime())) return '—';
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${fmtTs(ts)} ${hh}:${mi}`;
+    }
+
+    async function loadAudit() {
+      const body = document.getElementById('auditBody');
+      body.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">Cargando auditoría…</td></tr>';
+      try {
+        const snap = await get(query(ref(db, 'moncon_auditoria_v1'), limitToLast(100)));
+        const data = snap.val() || {};
+        const entries = Object.values(data).sort((a, b) => (Number(b.fecha) || 0) - (Number(a.fecha) || 0));
+        if (!entries.length) {
+          body.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">Sin registros de auditoría todavía.</td></tr>';
+          return;
+        }
+        body.innerHTML = entries.map(e => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-2.5 px-4 mono text-slate-500 whitespace-nowrap">${fmtDateTime(e.fecha)}</td>
+            <td class="py-2.5 px-4"><div class="font-semibold text-slate-800">${escapeHtml(e.nombre || '—')}</div><div class="text-[10px] text-slate-400">${escapeHtml(e.rol || '')}</div></td>
+            <td class="py-2.5 px-4 text-slate-600">${escapeHtml(e.modulo || '—')}</td>
+            <td class="py-2.5 px-4 text-slate-700 font-semibold">${escapeHtml(e.accion || '—')}</td>
+            <td class="py-2.5 px-4 mono text-slate-600">${escapeHtml(e.entidad || '—')}</td>
+            <td class="py-2.5 px-4 text-slate-500">${escapeHtml(e.detalle || '—')}</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.error('Error leyendo auditoría:', err);
+        body.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-rose-600">No se pudo leer la auditoría. Revisa las reglas de Firebase.</td></tr>';
+      }
+    }
+
+    function startData() {
+      if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
+        loadData();
+        loadAudit();
+      }
+    }
+
+    document.getElementById('auditRefresh').addEventListener('click', loadAudit);
+
+    if (window.MonconAuth && window.MonconAuth.user) {
+      startData();
+    } else {
+      document.addEventListener('moncon-auth-ready', startData, { once: true });
+    }
+
+    Object.assign(window, { editUser, clearUserForm, deleteUser, sendUserReset, approveRequest, rejectRequest });
+  </script>
+</body>
+</html>

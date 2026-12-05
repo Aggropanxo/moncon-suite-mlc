@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biblioteca Técnica y Simulador de Fallas | MONCON</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #1F2937;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .chart-box { position: relative; height: 320px; }
+    @media (min-width: 1024px) { .chart-box { height: 370px; } }
+    #tabs, #tab-docs, #tab-sim, #tab-catalog { scroll-margin-top: 92px; }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      border-radius: 0.55rem;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #475569;
+      transition: all 0.18s ease;
+      border: 1px solid transparent;
+    }
+    .tab-btn:hover { background: #F1F5F9; color: #0F172A; }
+    .tab-btn.active {
+      background: #0B2545;
+      color: #FFFFFF;
+      border-color: #0B2545;
+      box-shadow: 0 8px 20px -12px rgba(11, 37, 69, 0.8);
+    }
+    .filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-radius: 9999px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #475569;
+      transition: all 0.18s ease;
+    }
+    .filter-btn:hover { border-color: #BFDBFE; color: #1D4ED8; background: #EFF6FF; }
+    .filter-btn.active { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
+    .doc-table th { font-size: 0.63rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .doc-table td { font-size: 0.72rem; vertical-align: top; }
+    .doc-table th, .doc-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid #E2E8F0; }
+    details > summary { list-style: none; cursor: pointer; }
+    details > summary::-webkit-details-marker { display: none; }
+    input[type="range"] { accent-color: #1D4ED8; }
+  </style>
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/biblioteca-tecnica.js?v=2026-12-07g"></script>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div class="max-w-[1450px] mx-auto px-4 pt-3 flex items-center justify-between gap-3 w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="authAccessSlot" class="flex items-center gap-2"></div>
+  </div>
+
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1450px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">BIBLIOTECA TÉCNICA</h1>
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Vibraciones · Termografía</span>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">MONCON</span>
+          </div>
+          <p class="text-xs text-blue-50 mt-0.5">Conceptos, glosario, máquinas y fallas para la ruta de monitoreo</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" data-goto="sim" class="inline-flex items-center gap-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold px-3.5 py-2 transition shadow-lg shadow-sky-950/30">
+          <i class="fa-solid fa-wave-square"></i> Simulador
+        </button>
+        <button type="button" data-goto="catalog" class="inline-flex items-center gap-2 rounded-lg bg-white/10 hover:bg-white/20 text-blue-100 text-xs font-semibold px-3.5 py-2 transition border border-white/15">
+          <i class="fa-solid fa-book-open"></i> Catálogo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1450px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5 flex-1">
+
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 shadow-[0_24px_60px_-24px_rgba(11,37,69,0.65)]">
+      <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
+      <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
+      <div class="relative grid lg:grid-cols-12 gap-6 items-center">
+        <div class="lg:col-span-7">
+          <div class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">
+            <span class="h-px w-8 bg-sky-400/70"></span>
+            Conocimiento técnico aplicado
+          </div>
+          <h2 class="mt-3 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
+            Entiende la firma antes de<br class="hidden sm:block" /> decidir la intervención.
+          </h2>
+          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/80">
+            Conceptos, glosario, guía por máquina y buscador de fallas para la ruta de monitoreo.
+            Incluye simulador de espectros, órbitas y catálogo de fallas típicas y atípicas.
+          </p>
+          <div class="mt-5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/15 text-sky-200 border border-sky-400/30">
+              <i class="fa-solid fa-certificate text-[10px]"></i> ISO 20816-3
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+              <i class="fa-solid fa-chart-line text-[10px]"></i> FFT + envolvente
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+              <i class="fa-solid fa-temperature-half text-[10px]"></i> Termografía
+            </span>
+          </div>
+        </div>
+        <div class="lg:col-span-5 grid grid-cols-3 gap-2.5">
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Conceptos</div>
+            <div class="mt-1 text-2xl font-extrabold text-white mono">14</div>
+            <div class="text-[9px] text-blue-100/55 mt-0.5">por nivel de lectura</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Glosario</div>
+            <div class="mt-1 text-2xl font-extrabold text-white mono">36</div>
+            <div class="text-[9px] text-blue-100/55 mt-0.5">términos simples</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-blue-100/65">Catálogo</div>
+            <div class="mt-1 text-2xl font-extrabold text-white mono">14</div>
+            <div class="text-[9px] text-blue-100/55 mt-0.5">fallas con simulación</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <nav id="tabs" class="glass-card rounded-xl p-1.5 flex flex-wrap gap-1" aria-label="Secciones de la biblioteca">
+      <button type="button" class="tab-btn active" data-tab="conceptos">
+        <i class="fa-solid fa-book-open"></i> Conceptos
+      </button>
+      <button type="button" class="tab-btn" data-tab="glosario">
+        <i class="fa-solid fa-spell-check"></i> Glosario
+      </button>
+      <button type="button" class="tab-btn" data-tab="maquinas">
+        <i class="fa-solid fa-industry"></i> Máquinas
+      </button>
+      <button type="button" class="tab-btn" data-tab="buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscador técnico</button>
+      <button type="button" class="tab-btn" data-tab="sim">
+        <i class="fa-solid fa-wave-square"></i> Simulador de espectros
+      </button>
+      <button type="button" class="tab-btn" data-tab="catalog">
+        <i class="fa-solid fa-table-list"></i> Catálogo de fallas
+      </button>
+      <button type="button" class="tab-btn" data-tab="docs">
+        <i class="fa-solid fa-book"></i> Guía rápida
+      </button>
+    </nav>
+
+    <!-- ==================== CONCEPTOS ==================== -->
+    <section id="tab-conceptos" class="space-y-4"></section>
+
+    <!-- ==================== GLOSARIO ==================== -->
+    <section id="tab-glosario" class="hidden space-y-4"></section>
+
+    <!-- ==================== MÁQUINAS ==================== -->
+    <section id="tab-maquinas" class="hidden space-y-4"></section>
+
+    <!-- ==================== GUÍA RÁPIDA ==================== -->
+    <section id="tab-docs" class="hidden space-y-4">
+
+      <div class="grid lg:grid-cols-12 gap-4">
+        <article class="lg:col-span-7 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center text-xs"><i class="fa-solid fa-wave-square"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">1. Fundamentos de vibración</h2>
+              <p class="text-[11px] text-slate-500">Qué se mide, en qué unidad y qué rango mirar.</p>
+            </div>
+          </div>
+
+          <p class="mt-3 text-xs text-slate-600 leading-relaxed">
+            La vibración es la respuesta dinámica de una máquina a fuerzas internas o externas. Se analiza en
+            <strong>amplitud</strong>, <strong>frecuencia</strong> y <strong>fase</strong>. La amplitud indica la severidad;
+            la frecuencia ayuda a identificar el mecanismo; la fase y la dirección permiten separar fallas que se parecen.
+          </p>
+
+          <div class="mt-3 grid sm:grid-cols-3 gap-2.5">
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Desplazamiento</div>
+              <div class="text-sm font-extrabold text-slate-900 mt-1 mono">µm</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Baja frecuencia, holguras y movimiento relativo.</p>
+            </div>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-blue-700">Velocidad</div>
+              <div class="text-sm font-extrabold text-blue-800 mt-1 mono">mm/s RMS</div>
+              <p class="text-[10px] text-blue-700/80 mt-1 leading-relaxed">Severidad global y zonas ISO 20816-3.</p>
+            </div>
+            <div class="rounded-lg border border-purple-200 bg-purple-50 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-purple-700">Aceleración</div>
+              <div class="text-sm font-extrabold text-purple-800 mt-1 mono">g / m/s²</div>
+              <p class="text-[10px] text-purple-700/80 mt-1 leading-relaxed">Alta frecuencia, impactos y fallas incipientes.</p>
+            </div>
+          </div>
+
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full doc-table text-left">
+              <thead class="bg-slate-50 text-slate-500">
+                <tr>
+                  <th>Rango / firma</th>
+                  <th>Qué suele indicar</th>
+                </tr>
+              </thead>
+              <tbody class="text-slate-600">
+                <tr><td class="mono font-semibold">0.4X – 0.5X</td><td>Oil whirl, correas, inestabilidad de película, soltura.</td></tr>
+                <tr><td class="mono font-semibold">1X</td><td>Desbalance, excentricidad, desalineación, giro.</td></tr>
+                <tr><td class="mono font-semibold">2X – 3X</td><td>Desalineación, acople, soltura, pata coja.</td></tr>
+                <tr><td class="mono font-semibold">Armónicos de 1X</td><td>Soltura mecánica, no linealidad, contacto intermitente.</td></tr>
+                <tr><td class="mono font-semibold">Alta frecuencia &gt; 1 kHz</td><td>Rodamientos, engranajes, cavitación, fricción.</td></tr>
+                <tr><td class="mono font-semibold">2×LF</td><td>Origen electromagnético en motores y generadores.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800 leading-relaxed">
+            <strong><i class="fa-solid fa-triangle-exclamation mr-1"></i>Regla de oro:</strong>
+            una sola frecuencia no es un diagnóstico. Confirma con tendencia, dirección, fase, carga, temperatura y las demás técnicas.
+          </div>
+        </article>
+
+        <article class="lg:col-span-5 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center text-xs"><i class="fa-solid fa-ruler-combined"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Frecuencias clave</h2>
+              <p class="text-[11px] text-slate-500">Fórmulas rápidas para la ruta.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 overflow-x-auto">
+            <table class="w-full doc-table text-left">
+              <thead class="bg-slate-50 text-slate-500">
+                <tr><th>Frecuencia</th><th>Fórmula / valor</th></tr>
+              </thead>
+              <tbody class="text-slate-600">
+                <tr><td class="font-bold text-slate-800">1X</td><td class="mono">RPM / 60</td></tr>
+                <tr><td class="font-bold text-slate-800">2X / 3X</td><td class="mono">2 × 1X / 3 × 1X</td></tr>
+                <tr><td class="font-bold text-slate-800">BPFO</td><td class="mono">N/2 × 1X × (1 − Bd/Pd·cosθ)</td></tr>
+                <tr><td class="font-bold text-slate-800">BPFI</td><td class="mono">N/2 × 1X × (1 + Bd/Pd·cosθ)</td></tr>
+                <tr><td class="font-bold text-slate-800">BSF</td><td class="mono">Pd/(2Bd) × 1X × (1 − (Bd/Pd·cosθ)²)</td></tr>
+                <tr><td class="font-bold text-slate-800">FTF</td><td class="mono">1X/2 × (1 − Bd/Pd·cosθ)</td></tr>
+                <tr><td class="font-bold text-slate-800">GMF</td><td class="mono">N° dientes × 1X</td></tr>
+                <tr><td class="font-bold text-slate-800">2×LF</td><td class="mono">2 × frecuencia de red</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 leading-relaxed">
+            <strong class="text-slate-800">N:</strong> número de elementos rodantes.
+            <strong class="text-slate-800">Bd:</strong> diámetro del elemento.
+            <strong class="text-slate-800">Pd:</strong> diámetro de paso.
+            <strong class="text-slate-800">θ:</strong> ángulo de contacto.
+            Las fórmulas asumen pista exterior fija y rodadura sin deslizamiento.
+          </div>
+
+          <button type="button" data-goto="sim" class="mt-3 w-full rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2.5 transition shadow-md shadow-blue-600/20">
+            <i class="fa-solid fa-calculator mr-1"></i> Calcular con la geometría de mi rodamiento
+          </button>
+        </article>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-4">
+        <article class="lg:col-span-5 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 text-purple-700 flex items-center justify-center text-xs"><i class="fa-solid fa-circle-nodes"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Rodamientos: lectura por etapas</h2>
+              <p class="text-[11px] text-slate-500">De la señal temprana a la falla declarada.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 space-y-2">
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-emerald-800">Etapa 1 · Incipiente</span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-emerald-600">Ultrasonido / alta frecuencia</span>
+              </div>
+              <p class="text-[11px] text-emerald-800/80 mt-1 leading-relaxed">Aún no aparecen las frecuencias de rodamiento. La envolvente y la energía de alta frecuencia son más sensibles.</p>
+            </div>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-blue-800">Etapa 2 · Frecuencias de defecto</span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-blue-600">BPFO / BPFI / BSF / FTF</span>
+              </div>
+              <p class="text-[11px] text-blue-800/80 mt-1 leading-relaxed">Aparecen las frecuencias características y sus primeros armónicos. La envolvente suele ser concluyente.</p>
+            </div>
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-amber-800">Etapa 3 · Armónicos y sidebands</span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-amber-600">Modulación</span>
+              </div>
+              <p class="text-[11px] text-amber-800/80 mt-1 leading-relaxed">Más armónicos, bandas laterales y elevación del piso de ruido. La falla ya es progresiva y planificable.</p>
+            </div>
+            <div class="rounded-lg border border-rose-200 bg-rose-50 p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-extrabold text-rose-800">Etapa 4 · Falla avanzada</span>
+                <span class="text-[9px] font-bold uppercase tracking-wider text-rose-600">Ruido broadband</span>
+              </div>
+              <p class="text-[11px] text-rose-800/80 mt-1 leading-relaxed">Espectro difuso, calor, ruido audible y riesgo de gripado. La intervención es prioritaria.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-600 leading-relaxed">
+            <strong class="text-slate-800">Típico:</strong> BPFO/BPFI/BSF/FTF con armónicos y bandas laterales coherentes.
+            <strong class="text-slate-800">Atípico:</strong> suma y diferencia de frecuencias, múltiples defectos, baja amplitud o ruido que oculta los picos.
+          </div>
+        </article>
+
+        <article class="lg:col-span-7 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 flex items-center justify-center text-xs"><i class="fa-solid fa-temperature-half"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Termografía aplicada</h2>
+              <p class="text-[11px] text-slate-500">La temperatura como evidencia, no como conclusión aislada.</p>
+            </div>
+          </div>
+
+          <p class="mt-3 text-xs text-slate-600 leading-relaxed">
+            La termografía detecta diferencias de temperatura asociadas a resistencia eléctrica, fricción, carga o
+            pérdida de aislamiento. Para que la lectura sea válida debes controlar emisividad, reflexión, distancia,
+            enfoque, carga y condiciones ambientales.
+          </p>
+
+          <div class="mt-3 grid sm:grid-cols-2 gap-3">
+            <div class="overflow-x-auto">
+              <table class="w-full doc-table text-left">
+                <thead class="bg-slate-50 text-slate-500"><tr><th>Superficie</th><th>Emisividad aprox.</th></tr></thead>
+                <tbody class="text-slate-600">
+                  <tr><td>Acero oxidado / pintura mate</td><td class="mono">0.80 – 0.95</td></tr>
+                  <tr><td>Metal pulido / brillante</td><td class="mono">0.10 – 0.30</td></tr>
+                  <tr><td>Cinta eléctrica / pintura</td><td class="mono">0.90 – 0.95</td></tr>
+                  <tr><td>Goma / concreto</td><td class="mono">0.90 – 0.95</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="space-y-2">
+              <div class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <p class="text-[11px] font-extrabold text-amber-800">Criterio orientativo de ΔT</p>
+                <p class="text-[11px] text-amber-800/80 mt-1 leading-relaxed">1–3 °C: posible anomalía. 4–15 °C: probable. &gt; 15 °C: severa. Usa siempre el criterio del fabricante o la norma aplicable.</p>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p class="text-[11px] font-extrabold text-slate-800">Compara siempre</p>
+                <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Fases similares, misma carga, misma distancia y misma hora de operación. Una foto térmica sin referencia visible es difícil de defender.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 grid sm:grid-cols-3 gap-2">
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Conexión eléctrica</div>
+              <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Punto caliente en terminal, diferencia entre fases, resistencia de contacto.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Rodamiento / fricción</div>
+              <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Calor localizado en descanso, comparar con el rodamiento opuesto y con la carga.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Aislamiento</div>
+              <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">Puente térmico, gradiente anómalo, humedad o pérdida dieléctrica.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-800 leading-relaxed">
+            <strong><i class="fa-solid fa-helmet-safety mr-1"></i>Seguridad:</strong>
+            usa EPP y protección contra arco eléctrico. Evita superficies reflectantes, sol directo y mediciones sin carga.
+            Registra la imagen térmica junto con la visual, el ΔT, la carga y la recomendación.
+          </div>
+        </article>
+      </div>
+
+      <div class="grid lg:grid-cols-12 gap-4">
+        <article class="lg:col-span-7 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-700 flex items-center justify-center text-xs"><i class="fa-solid fa-diagram-project"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">MONCON: de la señal a la decisión</h2>
+              <p class="text-[11px] text-slate-500">Cómo se conecta la biblioteca con la operación.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 grid sm:grid-cols-5 gap-2">
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">01</div>
+              <div class="text-[11px] font-extrabold text-slate-800 mt-1">Planifica</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Ruta, criticidad, puntos y frecuencia de medición.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">02</div>
+              <div class="text-[11px] font-extrabold text-slate-800 mt-1">Mide</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Misma carga, mismo punto, misma dirección y sensor.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">03</div>
+              <div class="text-[11px] font-extrabold text-slate-800 mt-1">Contrasta</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Vibración + temperatura + aceite + proceso.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">04</div>
+              <div class="text-[11px] font-extrabold text-slate-800 mt-1">Registra</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Hallazgo, severidad, evidencia y seguimiento.</p>
+            </div>
+            <div class="rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">05</div>
+              <div class="text-[11px] font-extrabold text-slate-800 mt-1">Cierra</div>
+              <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Verifica la intervención y actualiza la línea base.</p>
+            </div>
+          </div>
+
+          <div class="mt-3 space-y-2 text-[11px] text-slate-600 leading-relaxed">
+            <p><strong class="text-slate-800"><a href="./ciclos.html" class="text-blue-700 hover:underline">Control de Ciclos</a>:</strong> la biblioteca explica la firma; el ciclo define cuándo volver a medir. Si un hallazgo crítico cambia la frecuencia, sincroniza el ciclo y documenta la nota.</p>
+            <p><strong class="text-slate-800"><a href="./hallazgos.html" class="text-blue-700 hover:underline">Hallazgos</a>:</strong> registra el origen (TERRENO, PLATAFORMA, SAP, EXTERNO), la evidencia y la memoria de seguimiento. No cierres un hallazgo solo porque la amplitud bajó: verifica la causa.</p>
+            <p><strong class="text-slate-800"><a href="./ruf-rul.html" class="text-blue-700 hover:underline">RUF/RUL</a>:</strong> usa la tendencia y el contexto para estimar la ventana de intervención. La biblioteca te ayuda a explicar el mecanismo; el RUL te ayuda a priorizar el momento.</p>
+          </div>
+
+          <div class="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-800 leading-relaxed">
+            <strong><i class="fa-solid fa-lightbulb mr-1"></i>Práctica MONCON:</strong>
+            cada hallazgo debe responder tres preguntas: <strong>¿qué firma lo sustenta?</strong>,
+            <strong>¿qué riesgo implica?</strong> y <strong>¿qué acción y fecha de verificación quedan?</strong>
+          </div>
+        </article>
+
+        <article class="lg:col-span-5 glass-card rounded-xl p-5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-xs"><i class="fa-solid fa-list-check"></i></span>
+            <div>
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Checklist antes de dictaminar</h2>
+              <p class="text-[11px] text-slate-500">Para no confundir una firma típica con una atípica.</p>
+            </div>
+          </div>
+
+          <ul class="mt-3 space-y-2 text-[11px] text-slate-600 leading-relaxed">
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Confirma RPM, carga, temperatura y condición de lubricación.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Revisa la tendencia, no solo la última medición.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Compara dirección radial, axial y vertical; la fase separa desbalance de desalineación.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Busca armónicos y bandas laterales: indican modulación o no linealidad.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Usa envolvente para rodamientos cuando el espectro directo no es concluyente.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Contrasta con termografía, aceite, proceso y ruido audible.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Documenta la incertidumbre si la firma es ambigua o hay múltiples fallas.</span></li>
+            <li class="flex gap-2"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Define acción, responsable y fecha de verificación.</span></li>
+          </ul>
+
+          <div class="mt-3 pt-3 border-t border-slate-200">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Glosario rápido</p>
+            <div class="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold">
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">FFT</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">RMS</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">Envolvente</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">Sideband</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">BPFO</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">GMF</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">ΔT</span>
+              <span class="rounded-full bg-slate-100 border border-slate-200 px-2 py-1 text-slate-600">RUL</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="glass-card rounded-xl p-5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center text-xs"><i class="fa-solid fa-bookmark"></i></span>
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Normas y referencias de apoyo</h2>
+            <p class="text-[11px] text-slate-500">Para profundizar y alinear criterios con el cliente.</p>
+          </div>
+        </div>
+        <div class="mt-3 grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="text-[11px] font-extrabold text-slate-800">ISO 20816-3</p>
+            <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Medición y evaluación de vibración en máquinas. Zonas A/B/C/D y severidad global.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="text-[11px] font-extrabold text-slate-800">ISO 13373</p>
+            <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Monitoreo y diagnóstico de condición por vibración: medición, análisis y tendencia.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="text-[11px] font-extrabold text-slate-800">ISO 18436</p>
+            <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Cualificación y certificación del personal de monitoreo de condición.</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="text-[11px] font-extrabold text-slate-800">ISO 18434-1 · NETA</p>
+            <p class="text-[10px] text-slate-500 mt-1 leading-relaxed">Termografía de máquinas y criterios de inspección eléctrica. Verifica la edición vigente.</p>
+          </div>
+        </div>
+        <p class="mt-3 text-[10px] text-slate-400 leading-relaxed">
+          Material de apoyo técnico. Las normas se actualizan: confirma la edición vigente, el alcance aplicable y los criterios acordados con el cliente antes de emitir un dictamen.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== BUSCADOR ==================== -->
+    <section id="tab-buscar" class="hidden space-y-4"></section>
+
+    <!-- ==================== SIMULADOR ==================== -->
+    <section id="tab-sim" class="hidden space-y-4">
+      <div class="grid xl:grid-cols-12 gap-4">
+
+        <aside class="xl:col-span-4 space-y-4">
+          <div class="glass-card rounded-xl p-5">
+            <div class="flex items-center gap-2.5 pb-3 border-b border-slate-200">
+              <span class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center text-xs"><i class="fa-solid fa-sliders"></i></span>
+              <div>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Configuración</h2>
+                <p class="text-[11px] text-slate-500">Ajusta la falla y observa la firma.</p>
+              </div>
+            </div>
+
+            <div class="mt-3 space-y-3">
+              <div>
+                <label for="simFault" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo de falla</label>
+                <select id="simFault" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20">
+                  <optgroup label="Referencia">
+                    <option value="healthy">Máquina sana</option>
+                  </optgroup>
+                  <optgroup label="Mecánicas">
+                    <option value="unbalance" selected>Desbalance</option>
+                    <option value="misalignment">Desalineación</option>
+                    <option value="looseness">Soltura mecánica</option>
+                    <option value="belt">Correa / poleas</option>
+                    <option value="resonance">Resonancia</option>
+                    <option value="oilWhirl">Oil whirl</option>
+                  </optgroup>
+                  <optgroup label="Rodamientos">
+                    <option value="bearingOuter">Pista exterior (BPFO)</option>
+                    <option value="bearingInner">Pista interior (BPFI)</option>
+                    <option value="bearingBall">Elemento rodante (BSF)</option>
+                    <option value="bearingCage">Jaula (FTF)</option>
+                  </optgroup>
+                  <optgroup label="Engranajes">
+                    <option value="gear">Engranaje (GMF)</option>
+                  </optgroup>
+                  <optgroup label="Eléctricas">
+                    <option value="electrical">Eléctrica (2×LF)</option>
+                  </optgroup>
+                  <optgroup label="Proceso">
+                    <option value="cavitation">Cavitación</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="simRpm" class="block text-[11px] font-semibold text-slate-600 mb-1">RPM</label>
+                  <input id="simRpm" type="number" min="100" max="12000" step="10" value="1780"
+                    class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                </div>
+                <div>
+                  <label for="simPattern" class="block text-[11px] font-semibold text-slate-600 mb-1">Patrón</label>
+                  <select id="simPattern" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+                    <option value="typical" selected>Típico</option>
+                    <option value="atypical">Atípico</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <label for="simSeverity" class="text-[11px] font-semibold text-slate-600">Severidad</label>
+                  <span id="simSeverityLabel" class="text-[11px] font-bold text-blue-700 mono">6/10</span>
+                </div>
+                <input id="simSeverity" type="range" min="1" max="10" value="6" class="w-full mt-1" />
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <label for="simNoise" class="text-[11px] font-semibold text-slate-600">Ruido / incertidumbre</label>
+                  <span id="simNoiseLabel" class="text-[11px] font-bold text-slate-500 mono">18%</span>
+                </div>
+                <input id="simNoise" type="range" min="0" max="100" value="18" class="w-full mt-1" />
+              </div>
+
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[11px] font-bold text-slate-700">Geometría del rodamiento</p>
+                  <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Fórmulas ISO</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                  <div>
+                    <label for="simNb" class="block text-[10px] font-semibold text-slate-500 mb-1">N° elementos (N)</label>
+                    <input id="simNb" type="number" min="3" max="30" step="1" value="8" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label for="simBd" class="block text-[10px] font-semibold text-slate-500 mb-1">Diám. bola Bd (mm)</label>
+                    <input id="simBd" type="number" min="1" max="100" step="0.1" value="12.7" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label for="simPd" class="block text-[10px] font-semibold text-slate-500 mb-1">Diám. paso Pd (mm)</label>
+                    <input id="simPd" type="number" min="5" max="500" step="0.1" value="39" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label for="simAngle" class="block text-[10px] font-semibold text-slate-500 mb-1">Ángulo contacto (°)</label>
+                    <input id="simAngle" type="number" min="0" max="45" step="0.5" value="0" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+                <p id="geometryWarning" class="hidden mt-2 text-[10px] font-semibold text-rose-600">
+                  <i class="fa-solid fa-triangle-exclamation mr-1"></i> Pd debe ser mayor que Bd para una geometría física coherente.
+                </p>
+              </div>
+
+              <details class="rounded-xl border border-slate-200 bg-white p-3">
+                <summary class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-700">
+                  <span><i class="fa-solid fa-gear mr-1 text-slate-400"></i> Parámetros avanzados</span>
+                  <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+                </summary>
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                  <div>
+                    <label for="simTeeth" class="block text-[10px] font-semibold text-slate-500 mb-1">Dientes engranaje</label>
+                    <input id="simTeeth" type="number" min="4" max="200" step="1" value="24" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label for="simBelt" class="block text-[10px] font-semibold text-slate-500 mb-1">Factor correa (×1X)</label>
+                    <input id="simBelt" type="number" min="1" max="10" step="0.1" value="3.5" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label for="simLine" class="block text-[10px] font-semibold text-slate-500 mb-1">Red eléctrica</label>
+                    <select id="simLine" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+                      <option value="50" selected>50 Hz</option>
+                      <option value="60">60 Hz</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="simNatural" class="block text-[10px] font-semibold text-slate-500 mb-1">Frec. natural (Hz)</label>
+                    <input id="simNatural" type="number" min="100" max="5000" step="10" value="1200" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+              </details>
+
+              <div class="flex gap-2">
+                <button type="button" id="simRun" class="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2.5 transition shadow-md shadow-blue-600/20">
+                  <i class="fa-solid fa-play"></i> Actualizar
+                </button>
+                <button type="button" id="simReset" class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold px-3 py-2.5 transition border border-slate-200">
+                  <i class="fa-solid fa-rotate-left"></i> Restablecer
+                </button>
+              </div>
+
+              <button type="button" id="simDownload" class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold px-3 py-2.5 transition border border-slate-200">
+                <i class="fa-solid fa-download text-blue-600"></i> Descargar espectro PNG
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-xl p-4">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Presets rápidos</p>
+            <div id="presetChips" class="mt-2 flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[10px] text-amber-800 leading-relaxed">
+            <strong><i class="fa-solid fa-triangle-exclamation mr-1"></i>Modelo educativo.</strong>
+            Las amplitudes son relativas y didácticas. No reemplazan una medición real, el análisis de fase ni el
+            diagnóstico firmado por un especialista.
+          </div>
+        </aside>
+
+        <div id="simResults" class="xl:col-span-8 space-y-4">
+          <div class="glass-card rounded-xl p-3 flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">Magnitud</span>
+              <button type="button" class="filter-btn" data-unit="vel">Velocidad · mm/s</button>
+              <button type="button" class="filter-btn" data-unit="acc">Aceleración · g</button>
+              <button type="button" class="filter-btn" data-unit="disp">Desplazamiento · µm</button></div>
+            <div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">Frecuencia</span>
+              <button type="button" class="filter-btn" data-freq="cpm">CPM</button>
+              <button type="button" class="filter-btn" data-freq="hz">Hz</button></div>
+            <p class="text-[10px] text-slate-400 ml-auto">Referencia didáctica: 10 mm/s por unidad relativa.</p>
+          </div>
+          <div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-7 gap-2.5"></div>
+
+          <div class="glass-card rounded-xl p-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+              <div>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Espectro de vibración</h2>
+                <p id="spectrumSubtitle" class="text-[11px] text-slate-500 mt-0.5">Comparación máquina sana vs falla seleccionada.</p>
+              </div>
+              <span id="simStatusBadge" class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-1 text-[10px] font-bold text-blue-700">
+                <i class="fa-solid fa-circle-info"></i> Desbalance · típico
+              </span>
+            </div>
+            <div class="chart-box mt-3">
+              <canvas id="spectrumChart" aria-label="Espectro de vibración simulado"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-xl p-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+              <div>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Forma de onda</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Señal en el tiempo: suma de las componentes del espectro en la magnitud seleccionada.</p>
+              </div>
+              <span id="waveLabel" class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-1 text-[10px] font-bold text-sky-700"></span>
+            </div>
+            <div class="chart-box mt-3">
+              <canvas id="waveformChart" aria-label="Forma de onda simulada"></canvas>
+            </div>
+          </div>
+          <div class="glass-card rounded-xl p-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+              <div>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Órbita del eje</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Trayectoria del centro del eje con dos sondas a 90°. La forma depende de la falla y de la máquina.</p>
+              </div>
+              <button type="button" id="orbitSearch" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold px-3 py-1.5 transition"><i class="fa-solid fa-book-open"></i> Ver ficha completa</button>
+            </div>
+            <div class="mt-3 grid lg:grid-cols-5 gap-4">
+              <div class="lg:col-span-3 chart-box">
+                <canvas id="orbitChart" aria-label="Órbita simulada del eje"></canvas>
+              </div>
+              <div class="lg:col-span-2 space-y-3">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Forma</p>
+                  <p id="orbitShape" class="text-sm font-extrabold text-slate-900 mt-0.5">—</p>
+                  <p id="orbitDesc" class="text-[12px] text-slate-600 leading-relaxed mt-1"></p>
+                </div>
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Máquinas donde se aplica</p>
+                  <div id="orbitMachines" class="mt-1.5 flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="envelopeCard" class="glass-card rounded-xl p-4 hidden">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+              <div>
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Espectro de envolvente</h2>
+                <p class="text-[11px] text-slate-500 mt-0.5">Demodulación de impactos: la vista más sensible para rodamientos.</p>
+              </div>
+              <span id="envFaultLabel" class="inline-flex items-center gap-1.5 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-1 text-[10px] font-bold text-purple-700">
+                <i class="fa-solid fa-circle-nodes"></i> Rodamiento
+              </span>
+            </div>
+            <div class="chart-box mt-3">
+              <canvas id="envelopeChart" aria-label="Espectro de envolvente simulado"></canvas>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="glass-card rounded-xl p-4">
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Picos esperados</h3>
+                <span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Ordenadas por amplitud</span>
+              </div>
+              <div class="overflow-x-auto mt-2">
+                <table class="w-full text-left text-[11px]">
+                  <thead class="text-[9px] uppercase tracking-wider text-slate-400 border-b border-slate-200">
+                    <tr><th id="peakFreqHead" class="py-2 pr-2">Hz</th><th class="py-2 pr-2">Orden</th><th id="peakAmpHead" class="py-2 pr-2">Amplitud</th><th class="py-2">Componente</th></tr>
+                  </thead>
+                  <tbody id="peakList" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-xl p-4">
+              <div class="flex items-center gap-2 pb-3 border-b border-slate-200">
+                <span class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-[10px]"><i class="fa-solid fa-stethoscope"></i></span>
+                <div>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Lectura del caso</h3>
+                  <p class="text-[10px] text-slate-500">Firma, variante y acción sugerida.</p>
+                </div>
+              </div>
+              <div id="faultCase" class="mt-3 space-y-3"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CATÁLOGO ==================== -->
+    <section id="tab-catalog" class="hidden space-y-4">
+      <div class="glass-card rounded-xl p-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Catálogo de fallas típicas y atípicas</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Firmas, variantes y acciones para la ruta de monitoreo. Pulsa una ficha para simularla.</p>
+          </div>
+          <div class="w-full sm:w-72">
+            <label for="catalogSearch" class="sr-only">Buscar en el catálogo</label>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]"></i>
+              <input id="catalogSearch" type="search" placeholder="Buscar falla, síntoma o acción…"
+                class="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+            </div>
+          </div>
+        </div>
+        <div id="catalogFilters" class="mt-3 flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="faultCatalog" class="grid md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      <div id="catalogEmpty" class="hidden glass-card rounded-xl p-8 text-center">
+        <i class="fa-solid fa-magnifying-glass text-2xl text-slate-300"></i>
+        <p class="text-sm font-bold text-slate-700 mt-3">Sin coincidencias</p>
+        <p class="text-xs text-slate-500 mt-1">Prueba con otra palabra o cambia el filtro de categoría.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="max-w-[1450px] w-full mx-auto px-4 lg:px-8 pb-5">
+    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+      <span>Biblioteca técnica · Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
+      <span>Desarrollado por <strong class="font-semibold text-slate-700">Francisco Leiva</strong> · Mina Los Colorados · Suite predictiva CMP</span>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script type="module">
+    import { KNOWLEDGE, HEALTHY_ORBIT, orbitPoints } from './js/biblioteca-contenido.js?v=2026-12-07g';
+
+const $ = (id) => document.getElementById(id);
+
+    // Densidad mínima de 2x para que los gráficos no se vean pixelados en TV o pantallas grandes.
+    const CHART_DPR = Math.max(2, window.devicePixelRatio || 1);
+    const uiScale = () => (document.documentElement.classList.contains('tv-mode') ? 1.6 : 1);
+    const ChartLib = window.Chart;
+
+    const whiteBgPlugin = {
+      id: 'whiteBg',
+      beforeDraw(chart) {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      }
+    };
+
+    const P = (freq, amp, label) => ({ freq, amp, label });
+
+    const FAULTS = {
+      healthy: {
+        label: 'Máquina sana',
+        category: 'Referencia',
+        icon: 'fa-circle-check',
+        summary: 'Referencia sin falla dominante. Se usa como línea base para comparar la evolución.',
+        typical: '1X bajo, armónicos menores y piso de ruido estable.',
+        atypical: 'Leve elevación de 1X/2X por carga o montaje; no confundir con falla.',
+        actions: 'Mantener la línea base, repetir en la misma condición y comparar tendencia.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.fr, 0.36, '1X'), P(2 * f.fr, 0.12, '2X'), P(3 * f.fr, 0.06, '3X')]
+            : [P(f.fr, 0.28, '1X'), P(2 * f.fr, 0.07, '2X'), P(3 * f.fr, 0.03, '3X')];
+          return { peaks, noise: 0.02, broadband: 0, envelopePeaks: [] };
+        }
+      },
+
+      unbalance: {
+        label: 'Desbalance',
+        category: 'Mecánicas',
+        icon: 'fa-weight-hanging',
+        summary: 'Masa distribuida fuera del centro de giro. La fuerza centrífuga crece con el cuadrado de la velocidad.',
+        typical: '1X radial dominante, fase estable y amplitud que crece con la carga y las RPM.',
+        atypical: '1X con 2X/3X o 0.5X por soltura o pata coja; puede aparecer componente axial.',
+        actions: 'Balancear en sitio, verificar masa y limpieza, revisar acople y montaje.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.fr, 1.0, '1X'), P(2 * f.fr, 0.28, '2X'), P(3 * f.fr, 0.15, '3X'), P(0.5 * f.fr, 0.10, '0.5X')]
+            : [P(f.fr, 1.0, '1X'), P(2 * f.fr, 0.06, '2X'), P(3 * f.fr, 0.03, '3X')];
+          return { peaks, noise: 0.025, broadband: 0, envelopePeaks: [] };
+        }
+      },
+
+      misalignment: {
+        label: 'Desalineación',
+        category: 'Mecánicas',
+        icon: 'fa-arrows-left-right',
+        summary: 'Ejes no colineales. Genera esfuerzos alternantes en el acople y en los descansos.',
+        typical: '1X y 2X, con 2X axial fuerte y fase característica entre lados del acople.',
+        atypical: '3X/4X, armónicos altos y ruido; puede simular soltura o falla de rodamiento.',
+        actions: 'Alineación láser, revisar patas, acople, dilatación térmica y torque de pernos.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(2 * f.fr, 1.0, '2X axial'), P(3 * f.fr, 0.60, '3X'), P(4 * f.fr, 0.35, '4X'), P(f.fr, 0.40, '1X'), P(5 * f.fr, 0.20, '5X')]
+            : [P(2 * f.fr, 0.95, '2X axial'), P(f.fr, 0.55, '1X'), P(3 * f.fr, 0.35, '3X')];
+          return { peaks, noise: 0.03, broadband: 0.01, envelopePeaks: [] };
+        }
+      },
+
+      looseness: {
+        label: 'Soltura mecánica',
+        category: 'Mecánicas',
+        icon: 'fa-screwdriver-wrench',
+        summary: 'Uniones o montajes con holgura. La respuesta deja de ser lineal y aparecen muchos armónicos.',
+        typical: '0.5X y armónicos de 1X (1X a 5X), fase inestable y dirección variable.',
+        atypical: 'Armónicos hasta 10X, piso de ruido elevado y subarmónicos.',
+        actions: 'Reapriete, revisar pernos, grouting, patas, grietas y contacto intermitente.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(0.5 * f.fr, 0.80, '0.5X'), P(f.fr, 0.70, '1X'), P(2 * f.fr, 0.70, '2X'), P(3 * f.fr, 0.60, '3X'), P(4 * f.fr, 0.45, '4X'), P(5 * f.fr, 0.35, '5X'), P(6 * f.fr, 0.25, '6X'), P(7 * f.fr, 0.18, '7X')]
+            : [P(f.fr, 0.80, '1X'), P(2 * f.fr, 0.65, '2X'), P(3 * f.fr, 0.50, '3X'), P(0.5 * f.fr, 0.40, '0.5X'), P(4 * f.fr, 0.35, '4X'), P(5 * f.fr, 0.25, '5X')];
+          return { peaks, noise: 0.05, broadband: 0.03, envelopePeaks: [] };
+        }
+      },
+
+      belt: {
+        label: 'Correa / poleas',
+        category: 'Mecánicas',
+        icon: 'fa-link',
+        summary: 'Transmisión por correa con tensión incorrecta, desgaste o poleas desalineadas.',
+        typical: 'Frecuencia de correa con armónicos, además de 1X y 2X de las poleas.',
+        atypical: 'Modulación por 1X, ruido ancho y múltiples poleas o correas.',
+        actions: 'Verificar tensión, alineación de poleas, estado de correa, poleas y rodamientos.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.belt, 1.0, 'Frecuencia de correa'), P(2 * f.belt, 0.60, '2× correa'), P(3 * f.belt, 0.35, '3× correa'), P(f.fr, 0.25, '1X'), ...(f.belt > f.fr * 1.05 ? [P(f.belt - f.fr, 0.22, 'Correa−1X')] : []), P(f.belt + f.fr, 0.22, 'Correa+1X')]
+            : [P(f.belt, 0.80, 'Frecuencia de correa'), P(f.fr, 0.35, '1X'), P(2 * f.belt, 0.35, '2× correa'), P(2 * f.fr, 0.20, '2X')];
+          return { peaks, noise: 0.04, broadband: 0.02, envelopePeaks: [] };
+        }
+      },
+
+      resonance: {
+        label: 'Resonancia',
+        category: 'Mecánicas',
+        icon: 'fa-tower-broadcast',
+        summary: 'Excitación cercana a una frecuencia natural de la estructura o del componente.',
+        typical: 'Pico en la frecuencia natural, con amplificación alta y sensibilidad a la velocidad.',
+        atypical: 'Múltiples frecuencias naturales, ruido y respuesta no lineal.',
+        actions: 'Análisis modal, rigidizar, cambiar velocidad de operación o aislar la excitación.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.natural, 1.0, 'Frecuencia natural'), P(0.5 * f.natural, 0.40, 'Subarmónico'), P(1.5 * f.natural, 0.30, 'Armónico'), P(f.fr, 0.15, '1X')]
+            : [P(f.natural, 0.90, 'Frecuencia natural'), P(f.fr, 0.22, '1X'), P(2 * f.fr, 0.10, '2X')];
+          return { peaks, noise: 0.05, broadband: 0.03, envelopePeaks: [] };
+        }
+      },
+
+      oilWhirl: {
+        label: 'Oil whirl',
+        category: 'Mecánicas',
+        icon: 'fa-oil-can',
+        summary: 'Inestabilidad de la película lubricante en cojinetes de deslizamiento.',
+        typical: 'Componente subsincrónica 0.42X–0.48X, con 1X bajo y sensible a carga/viscosidad.',
+        atypical: '0.5X, armónicos y ruido; puede evolucionar a oil whip.',
+        actions: 'Revisar holgura, viscosidad, carga, presión y temperatura del aceite.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(0.42 * f.fr, 1.0, '0.42X'), P(0.5 * f.fr, 0.55, '0.5X'), P(2 * 0.42 * f.fr, 0.30, '2×0.42X'), P(f.fr, 0.30, '1X'), P(0.25 * f.fr, 0.20, '0.25X')]
+            : [P(0.42 * f.fr, 0.85, '0.42X'), P(0.5 * f.fr, 0.35, '0.5X'), P(f.fr, 0.20, '1X')];
+          return { peaks, noise: 0.04, broadband: 0.03, envelopePeaks: [] };
+        }
+      },
+
+      bearingOuter: {
+        label: 'Rodamiento · pista exterior',
+        category: 'Rodamientos',
+        icon: 'fa-circle-dot',
+        summary: 'Defecto en la pista exterior. La frecuencia BPFO suele ser la primera firma espectral clara.',
+        typical: 'BPFO y armónicos; la envolvente confirma impactos repetitivos.',
+        atypical: 'Armónicos altos, bandas laterales ±FTF y ruido de alta frecuencia.',
+        actions: 'Confirmar con envolvente, revisar lubricación y temperatura; planificar cambio.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.bpfo, 1.0, 'BPFO'), P(2 * f.bpfo, 0.55, '2×BPFO'), P(3 * f.bpfo, 0.32, '3×BPFO'), P(4 * f.bpfo, 0.20, '4×BPFO'), P(f.bpfo - f.ftf, 0.22, 'BPFO−FTF'), P(f.bpfo + f.ftf, 0.22, 'BPFO+FTF'), P(f.fr, 0.18, '1X modulación')]
+            : [P(f.bpfo, 0.90, 'BPFO'), P(2 * f.bpfo, 0.45, '2×BPFO'), P(3 * f.bpfo, 0.22, '3×BPFO')];
+          return {
+            peaks, noise: 0.035, broadband: 0.05,
+            envelopePeaks: [P(f.bpfo, 1.0, 'BPFO'), P(2 * f.bpfo, 0.55, '2×BPFO'), P(3 * f.bpfo, 0.30, '3×BPFO'), P(4 * f.bpfo, 0.18, '4×BPFO')]
+          };
+        }
+      },
+
+      bearingInner: {
+        label: 'Rodamiento · pista interior',
+        category: 'Rodamientos',
+        icon: 'fa-circle-notch',
+        summary: 'Defecto en la pista interior. La frecuencia BPFI aparece modulada por la rotación del eje.',
+        typical: 'BPFI y armónicos con bandas laterales ±1X.',
+        atypical: 'Bandas laterales múltiples, suma/diferencia de frecuencias y ruido.',
+        actions: 'Confirmar con envolvente y análisis de aceite; planificar intervención.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.bpfi, 1.0, 'BPFI'), P(2 * f.bpfi, 0.50, '2×BPFI'), P(f.bpfi - f.fr, 0.30, 'BPFI−1X'), P(f.bpfi + f.fr, 0.30, 'BPFI+1X'), P(2 * f.bpfi - f.fr, 0.22, '2×BPFI−1X'), P(2 * f.bpfi + f.fr, 0.22, '2×BPFI+1X')]
+            : [P(f.bpfi, 0.90, 'BPFI'), P(2 * f.bpfi, 0.40, '2×BPFI'), P(f.bpfi - f.fr, 0.25, 'BPFI−1X'), P(f.bpfi + f.fr, 0.25, 'BPFI+1X')];
+          return {
+            peaks, noise: 0.035, broadband: 0.05,
+            envelopePeaks: [P(f.bpfi, 1.0, 'BPFI'), P(2 * f.bpfi, 0.50, '2×BPFI'), P(f.bpfi - f.fr, 0.35, 'BPFI−1X'), P(f.bpfi + f.fr, 0.35, 'BPFI+1X')]
+          };
+        }
+      },
+
+      bearingBall: {
+        label: 'Rodamiento · elemento rodante',
+        category: 'Rodamientos',
+        icon: 'fa-baseball',
+        summary: 'Defecto en un elemento rodante. Habitualmente se observa 2×BSF por el paso por la zona cargada.',
+        typical: '2×BSF dominante, BSF y componente FTF.',
+        atypical: '4×BSF, bandas laterales de FTF y ruido.',
+        actions: 'Revisar lubricación, jaula y temperatura; planificar reemplazo.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(2 * f.bsf, 1.0, '2×BSF'), P(f.bsf, 0.50, 'BSF'), P(4 * f.bsf, 0.30, '4×BSF'), P(2 * f.bsf - f.ftf, 0.25, '2×BSF−FTF'), P(2 * f.bsf + f.ftf, 0.25, '2×BSF+FTF'), P(f.ftf, 0.20, 'FTF')]
+            : [P(2 * f.bsf, 0.85, '2×BSF'), P(f.bsf, 0.35, 'BSF'), P(4 * f.bsf, 0.20, '4×BSF'), P(f.ftf, 0.15, 'FTF')];
+          return {
+            peaks, noise: 0.04, broadband: 0.04,
+            envelopePeaks: [P(2 * f.bsf, 1.0, '2×BSF'), P(f.bsf, 0.50, 'BSF'), P(4 * f.bsf, 0.30, '4×BSF')]
+          };
+        }
+      },
+
+      bearingCage: {
+        label: 'Rodamiento · jaula',
+        category: 'Rodamientos',
+        icon: 'fa-border-all',
+        summary: 'Desgaste o daño de la jaula. La frecuencia FTF suele ser de baja amplitud.',
+        typical: 'FTF y armónicos; puede pasar desapercibido en el espectro directo.',
+        atypical: 'Bandas laterales ±1X, ruido y múltiples componentes FTF.',
+        actions: 'Inspección de jaula, lubricación y reemplazo del rodamiento.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.ftf, 1.0, 'FTF'), P(2 * f.ftf, 0.55, '2×FTF'), P(3 * f.ftf, 0.30, '3×FTF'), P(f.ftf + f.fr, 0.20, 'FTF+1X'), P(2 * f.ftf + f.fr, 0.15, '2×FTF+1X'), P(f.fr, 0.18, '1X')]
+            : [P(f.ftf, 0.70, 'FTF'), P(2 * f.ftf, 0.35, '2×FTF'), P(3 * f.ftf, 0.18, '3×FTF')];
+          return {
+            peaks, noise: 0.04, broadband: 0.03,
+            envelopePeaks: [P(f.ftf, 1.0, 'FTF'), P(2 * f.ftf, 0.50, '2×FTF'), P(3 * f.ftf, 0.25, '3×FTF')]
+          };
+        }
+      },
+
+      gear: {
+        label: 'Engranaje',
+        category: 'Engranajes',
+        icon: 'fa-gears',
+        summary: 'Engranajes con desgaste, desalineación o carga irregular. La GMF y sus bandas laterales son la clave.',
+        typical: 'GMF y 2×GMF con bandas laterales ±1X.',
+        atypical: 'Muchas bandas laterales, 3×GMF, frecuencias fantasma y ruido.',
+        actions: 'Revisar lubricación, alineación, estado de dientes, carga y juego.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.gmf, 1.0, 'GMF'), P(2 * f.gmf, 0.55, '2×GMF'), P(3 * f.gmf, 0.30, '3×GMF'), P(f.gmf - f.fr, 0.35, 'GMF−1X'), P(f.gmf + f.fr, 0.35, 'GMF+1X'), P(f.gmf - 2 * f.fr, 0.22, 'GMF−2X'), P(f.gmf + 2 * f.fr, 0.22, 'GMF+2X'), P(f.fr, 0.20, '1X')]
+            : [P(f.gmf, 0.95, 'GMF'), P(2 * f.gmf, 0.38, '2×GMF'), P(f.gmf - f.fr, 0.30, 'GMF−1X'), P(f.gmf + f.fr, 0.30, 'GMF+1X'), P(f.fr, 0.22, '1X')];
+          return { peaks, noise: 0.03, broadband: 0.02, envelopePeaks: [] };
+        }
+      },
+
+      electrical: {
+        label: 'Falla eléctrica',
+        category: 'Eléctricas',
+        icon: 'fa-bolt',
+        summary: 'Fuerzas electromagnéticas en motor o generador. La firma típica aparece en 2×LF y sus armónicos.',
+        typical: '2×LF y 4×LF, con 1X estable; desaparece al cortar la energía.',
+        atypical: '6×LF, bandas laterales, ruido y dependencia de la carga.',
+        actions: 'Revisar estator, rotor, entrehierro, aislamiento, alimentación y carga.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.lf2, 1.0, '2×LF'), P(2 * f.lf2, 0.55, '4×LF'), P(3 * f.lf2, 0.30, '6×LF'), ...(f.lf2 > f.fr * 1.05 ? [P(f.lf2 - f.fr, 0.22, '2×LF−1X')] : []), P(f.lf2 + f.fr, 0.22, '2×LF+1X'), P(f.fr, 0.20, '1X')]
+            : [P(f.lf2, 0.85, '2×LF'), P(2 * f.lf2, 0.40, '4×LF'), P(3 * f.lf2, 0.18, '6×LF'), P(f.fr, 0.22, '1X')];
+          return { peaks, noise: 0.03, broadband: 0.01, envelopePeaks: [] };
+        }
+      },
+
+      cavitation: {
+        label: 'Cavitación',
+        category: 'Proceso',
+        icon: 'fa-water',
+        summary: 'Vaporización local en una bomba. Las burbujas implosionan y generan energía de banda ancha.',
+        typical: 'Ruido ancho de alta frecuencia, sin picos discretos dominantes.',
+        atypical: 'Energía broadband con 1X residual y variación con caudal y succión.',
+        actions: 'Revisar NPSH, succión, filtros, caudal, válvulas y condición del impulsor.',
+        peaks: (f, pattern) => {
+          const peaks = pattern === 'atypical'
+            ? [P(f.fr, 0.12, '1X residual'), P(2 * f.fr, 0.06, '2X residual'), P(3 * f.fr, 0.04, '3X residual')]
+            : [P(f.fr, 0.18, '1X'), P(2 * f.fr, 0.08, '2X'), P(3 * f.fr, 0.04, '3X')];
+          return { peaks, noise: 0.08, broadband: 0.20, envelopePeaks: [] };
+        }
+      }
+    };
+
+    const DEFAULTS = {
+      fault: 'unbalance',
+      unit: 'vel',
+      freq: 'cpm',
+      pattern: 'typical',
+      rpm: 1780,
+      severity: 6,
+      noise: 18,
+      nb: 8,
+      bd: 12.7,
+      pd: 39,
+      angle: 0,
+      teeth: 24,
+      belt: 3.5,
+      line: 50,
+      natural: 1200
+    };
+
+    const state = { ...DEFAULTS };
+    let spectrumChart = null;
+    let envelopeChart = null;
+    let catalogFilter = 'Todos';
+    let catalogQuery = '';
+    let renderTimer = null;
+    let waveformChart = null;
+
+    const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+    const num = (id, fallback) => {
+      const el = $(id);
+      if (!el) return fallback;
+      const n = Number(el.value);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
+    function norm(value) {
+      return String(value == null ? '' : value)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    }
+
+    const VREF = 10;
+    const G0 = 9.80665;
+    const UNIT_META = {
+      vel: { label: 'Velocidad', short: 'mm/s', dec: 2 },
+      acc: { label: 'Aceleración', short: 'g', dec: 3 },
+      disp: { label: 'Desplazamiento', short: 'µm', dec: 1 }
+    };
+
+    function freqFactor() { return state.freq === 'hz' ? 1 : 60; }
+    function freqName() { return state.freq === 'hz' ? 'Hz' : 'CPM'; }
+    function freqDec() { return state.freq === 'hz' ? 1 : 0; }
+
+    // Convierte la amplitud de velocidad (mm/s) a la magnitud elegida a una frecuencia dada (Hz).
+    function unitFactor(hz) {
+      const w = 2 * Math.PI * Math.max(hz, 1);
+      if (state.unit === 'acc') return w / (1000 * G0);
+      if (state.unit === 'disp') return 1000 / w;
+      return 1;
+    }
+
+    function toUnitAmp(peak) {
+      return peak.amp * VREF * unitFactor(peak.freq);
+    }
+
+    function fmtAmp(value) {
+      return Number(value).toFixed(UNIT_META[state.unit].dec);
+    }
+
+    function toDisplaySpectrum(data) {
+      return data.map((p) => ({ x: p.x * freqFactor(), y: p.y * VREF * unitFactor(p.x) }));
+    }
+
+    function axisTitle(text) {
+      return { display: true, text, color: '#64748B', font: { size: 10 * uiScale() } };
+    }
+
+    function fmtHz(value) {
+      if (!Number.isFinite(value)) return '—';
+      const v = value * freqFactor();
+      return v >= 100 ? v.toFixed(0) : v.toFixed(1);
+    }
+
+
+    function niceMax(value) {
+      if (value <= 100) return 100;
+      const step = value < 1000 ? 50 : 100;
+      return Math.min(20000, Math.ceil(value / step) * step);
+    }
+
+    function computeFreqs() {
+      const fr = state.rpm / 60;
+      const ratio = (state.bd / state.pd) * Math.cos((state.angle * Math.PI) / 180);
+      const oneMinus = Math.max(0.02, 1 - ratio);
+      const onePlus = 1 + ratio;
+      const oneMinusSq = Math.max(0.01, 1 - ratio * ratio);
+
+      return {
+        fr,
+        bpfo: (state.nb / 2) * fr * oneMinus,
+        bpfi: (state.nb / 2) * fr * onePlus,
+        bsf: (state.pd / (2 * state.bd)) * fr * oneMinusSq,
+        ftf: (fr / 2) * oneMinus,
+        gmf: state.teeth * fr,
+        lf2: 2 * state.line,
+        belt: state.beltFactor * fr,
+        natural: state.natural
+      };
+    }
+
+    function axisMax(key, f) {
+      switch (key) {
+        case 'bearingOuter': return niceMax(5.6 * f.bpfo);
+        case 'bearingInner': return niceMax(5.6 * f.bpfi);
+        case 'bearingBall': return niceMax(7.0 * f.bsf);
+        case 'bearingCage': return niceMax(Math.max(120, 9.0 * f.ftf));
+        case 'gear': return niceMax(2.5 * f.gmf);
+        case 'belt': return niceMax(3.2 * f.belt);
+        case 'resonance': return niceMax(1.5 * f.natural);
+        case 'electrical': return niceMax(4.5 * f.lf2);
+        case 'cavitation': return niceMax(Math.max(1000, 8 * f.fr));
+        case 'oilWhirl': return niceMax(8 * f.fr);
+        case 'unbalance': return niceMax(6 * f.fr);
+        default: return niceMax(8 * f.fr);
+      }
+    }
+
+    function pseudoNoise(i, seed) {
+      const v = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    }
+
+    function buildSpectrum(profile, maxFreq, points, seed, noiseOverride) {
+      const noise = noiseOverride == null ? state.noise : noiseOverride;
+      const noiseFloor = 0.008 + 0.05 * noise;
+      const broadband = (profile.broadband || 0) * (0.35 + 0.65 * noise);
+      const peaks = profile.peaks || [];
+      const data = [];
+
+      for (let i = 0; i <= points; i++) {
+        const x = (maxFreq * i) / points;
+        let y = noiseFloor * (0.35 + 0.65 * pseudoNoise(i, seed));
+
+        for (const p of peaks) {
+          if (!p || !Number.isFinite(p.freq) || p.freq <= 0) continue;
+          const width = Math.max(0.7, p.freq * 0.006);
+          const d = (x - p.freq) / width;
+          y += Math.max(0, p.amp) * Math.exp(-0.5 * d * d);
+        }
+
+        if (broadband > 0) {
+          const hf = x > maxFreq * 0.12 ? 1 : 0.15;
+          y += broadband * hf * pseudoNoise(i + 1000, seed + 7);
+        }
+
+        data.push({ x: Number(x.toFixed(2)), y: Number(y.toFixed(4)) });
+      }
+
+      return data;
+    }
+
+    function readState() {
+      state.fault = $('simFault').value || 'unbalance';
+      state.pattern = $('simPattern').value === 'atypical' ? 'atypical' : 'typical';
+      state.rpm = clamp(num('simRpm', DEFAULTS.rpm), 100, 12000);
+      state.severity = clamp(Math.round(num('simSeverity', DEFAULTS.severity)), 1, 10);
+      state.noise = clamp(num('simNoise', DEFAULTS.noise), 0, 100) / 100;
+      state.nb = clamp(Math.round(num('simNb', DEFAULTS.nb)), 3, 30);
+      state.bd = clamp(num('simBd', DEFAULTS.bd), 1, 100);
+      state.pd = clamp(num('simPd', DEFAULTS.pd), 5, 500);
+      state.angle = clamp(num('simAngle', DEFAULTS.angle), 0, 45);
+      state.teeth = clamp(Math.round(num('simTeeth', DEFAULTS.teeth)), 4, 200);
+      state.belt = clamp(num('simBelt', DEFAULTS.belt), 1, 10);
+      state.line = num('simLine', DEFAULTS.line) === 60 ? 60 : 50;
+      state.natural = clamp(num('simNatural', DEFAULTS.natural), 100, 5000);
+    }
+
+    function updateLabels() {
+      $('simSeverityLabel').textContent = `${state.severity}/10`;
+      $('simNoiseLabel').textContent = `${Math.round(state.noise * 100)}%`;
+      const warning = $('geometryWarning');
+      if (warning) warning.classList.toggle('hidden', state.pd > state.bd * 1.02);
+    }
+
+    function renderKpis(f) {
+      const items = [
+        { label: '1X', value: f.fr, hint: 'Frecuencia de giro' },
+        { label: 'BPFO', value: f.bpfo, hint: 'Pista exterior' },
+        { label: 'BPFI', value: f.bpfi, hint: 'Pista interior' },
+        { label: 'BSF', value: f.bsf, hint: 'Elemento rodante' },
+        { label: 'FTF', value: f.ftf, hint: 'Jaula' },
+        { label: 'GMF', value: f.gmf, hint: `${state.teeth} dientes` },
+        { label: '2×LF', value: f.lf2, hint: `Red ${state.line} Hz` }
+      ];
+
+      $('kpiGrid').innerHTML = items.map((item) => `
+        <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm" title="${item.hint}">
+          <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${item.label}</div>
+          <div class="mt-1 text-lg font-extrabold text-slate-900 mono leading-none">${fmtHz(item.value)}<span class="text-[9px] font-semibold text-slate-400 ml-1">${freqName()}</span></div>
+          <div class="text-[9px] text-slate-400 mt-1 leading-tight">${item.hint}</div>
+        </div>
+      `).join('');
+    }
+
+
+    function renderPeaks(peaks, f) {
+      const sorted = [...peaks].sort((a, b) => b.amp - a.amp).slice(0, 10);
+      $('peakFreqHead').textContent = freqName();
+      $('peakAmpHead').textContent = `Amplitud (${UNIT_META[state.unit].short})`;
+      if (!sorted.length) {
+        $('peakList').innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400">Sin picos para el caso seleccionado.</td></tr>';
+        return;
+      }
+
+      $('peakList').innerHTML = sorted.map((p) => {
+        const width = Math.min(100, Math.max(5, p.amp * 100));
+        return `
+          <tr>
+            <td class="py-2 pr-2 mono font-semibold text-slate-800">${(p.freq * freqFactor()).toFixed(freqDec())}</td>
+            <td class="py-2 pr-2 mono text-slate-500">${(p.freq / f.fr).toFixed(2)}×</td>
+            <td class="py-2 pr-2">
+              <div class="flex items-center gap-1.5">
+                <span class="inline-block w-12 h-1.5 rounded-full bg-blue-100 overflow-hidden"><span class="block h-1.5 rounded-full bg-blue-600" style="width:${width}%"></span></span>
+                <span class="mono text-[10px] text-slate-500">${fmtAmp(toUnitAmp(p))}</span>
+              </div>
+            </td>
+            <td class="py-2 text-slate-600">${p.label}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+
+    function renderCase(fault, pattern) {
+      const atypical = pattern === 'atypical';
+      $('faultCase').innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-[9px] font-bold uppercase tracking-wider text-slate-400">${fault.category}</p>
+            <h3 class="text-base font-extrabold text-slate-900 leading-tight mt-0.5">${fault.label}</h3>
+          </div>
+          <span class="shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold ${atypical ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-blue-50 text-blue-700 border-blue-200'}">
+            ${atypical ? 'Atípico' : 'Típico'}
+          </span>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">${fault.summary}</p>
+        <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Firma típica</p>
+          <p class="text-[11px] text-slate-600 mt-1 leading-relaxed">${fault.typical}</p>
+        </div>
+        <div class="rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Variante atípica</p>
+          <p class="text-[11px] text-amber-800/90 mt-1 leading-relaxed">${fault.atypical}</p>
+        </div>
+        <div class="rounded-lg border border-blue-200 bg-blue-50 p-2.5">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-blue-700">Acción recomendada</p>
+          <p class="text-[11px] text-blue-800/90 mt-1 leading-relaxed">${fault.actions}</p>
+        </div>
+        ${atypical ? '<p class="text-[10px] text-amber-700 font-semibold leading-relaxed"><i class="fa-solid fa-triangle-exclamation mr-1"></i>El patrón atípico puede coexistir con otra falla. Confirma con fase, tendencia y otras técnicas.</p>' : ''}
+      `;
+    }
+
+    function spectrumConfig() {
+      return {
+        type: 'line',
+        plugins: [whiteBgPlugin],
+        data: {
+          datasets: [
+            { label: 'Sano (referencia)', data: [], borderColor: '#94A3B8', backgroundColor: 'transparent', borderWidth: 1.2, borderDash: [4, 3], pointRadius: 0, tension: 0.15 },
+            { label: 'Con falla', data: [], borderColor: '#1D4ED8', backgroundColor: 'rgba(29,78,216,0.08)', borderWidth: 1.8 * uiScale(), pointRadius: 0, fill: true, tension: 0.15 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: CHART_DPR,
+          animation: false,
+          interaction: { mode: 'nearest', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, font: { size: 10 * uiScale(), family: 'Inter' }, color: '#475569' } },
+            tooltip: {
+              callbacks: {
+                title: (items) => `${freqName()}: ${Number(items[0].parsed.x).toFixed(freqDec())}`,
+                label: (item) => `${item.dataset.label}: ${fmtAmp(item.parsed.y)} ${UNIT_META[state.unit].short}`
+              }
+            }
+          },
+          scales: {
+            x: { type: 'linear', min: 0, max: 250, title: axisTitle(`Frecuencia (${freqName()})`), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() }, maxTicksLimit: 12 }, grid: { color: 'rgba(226,232,240,0.7)' } },
+            y: { beginAtZero: true, title: axisTitle(`Amplitud (${UNIT_META[state.unit].short})`), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() } }, grid: { color: 'rgba(226,232,240,0.7)' } }
+          }
+        }
+      };
+    }
+
+
+    function envelopeConfig() {
+      return {
+        type: 'line',
+        plugins: [whiteBgPlugin],
+        data: {
+          datasets: [
+            { label: 'Envolvente', data: [], borderColor: '#7C3AED', backgroundColor: 'rgba(124,58,237,0.08)', borderWidth: 1.6 * uiScale(), pointRadius: 0, fill: true, tension: 0.12 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: CHART_DPR,
+          animation: false,
+          interaction: { mode: 'nearest', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => `${freqName()}: ${Number(items[0].parsed.x).toFixed(freqDec())}`,
+                label: (item) => `Envolvente: ${Number(item.parsed.y).toFixed(3)}`
+              }
+            }
+          },
+          scales: {
+            x: { type: 'linear', min: 0, max: 500, title: axisTitle(`Frecuencia de defecto (${freqName()})`), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() }, maxTicksLimit: 12 }, grid: { color: 'rgba(226,232,240,0.7)' } },
+            y: { beginAtZero: true, title: axisTitle('Amplitud demodulada (relativa)'), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() } }, grid: { color: 'rgba(226,232,240,0.7)' } }
+          }
+        }
+      };
+    }
+
+    function waveformConfig() {
+      return {
+        type: 'line',
+        plugins: [whiteBgPlugin],
+        data: {
+          datasets: [
+            { label: 'Señal', data: [], borderColor: '#0B2545', backgroundColor: 'transparent', borderWidth: 1.4 * uiScale(), pointRadius: 0, tension: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: CHART_DPR,
+          animation: false,
+          interaction: { mode: 'nearest', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => `t = ${Number(items[0].parsed.x).toFixed(2)} ms`,
+                label: (item) => `${fmtAmp(item.parsed.y)} ${UNIT_META[state.unit].short}`
+              }
+            }
+          },
+          scales: {
+            x: { type: 'linear', min: 0, max: 100, title: axisTitle('Tiempo (ms)'), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() }, maxTicksLimit: 10 }, grid: { color: 'rgba(226,232,240,0.7)' } },
+            y: { title: axisTitle('Amplitud (mm/s)'), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() } }, grid: { color: 'rgba(226,232,240,0.7)' } }
+          }
+        }
+      };
+    }
+
+
+    function renderSpectrum(healthyData, faultData, maxX, fault, pattern) {
+      if (!ChartLib) {
+        $('spectrumChart').parentElement.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-rose-600 font-semibold">No se pudo cargar Chart.js. Revisa la conexión a Internet.</div>';
+        return;
+      }
+
+      if (!spectrumChart) {
+        spectrumChart = new ChartLib($('spectrumChart').getContext('2d'), spectrumConfig());
+      }
+
+      const color = state.severity >= 8 ? '#E11D48' : (state.severity >= 5 ? '#D97706' : '#1D4ED8');
+      spectrumChart.data.datasets[0].data = healthyData;
+      spectrumChart.data.datasets[1].data = faultData;
+      spectrumChart.data.datasets[1].borderColor = color;
+      spectrumChart.options.scales.x.max = maxX;
+      spectrumChart.options.scales.x.title.text = `Frecuencia (${freqName()})`;
+      spectrumChart.options.scales.y.title.text = `Amplitud (${UNIT_META[state.unit].short})`;
+      spectrumChart.update('none');
+
+      $('spectrumSubtitle').textContent = `${fault.label} · patrón ${pattern === 'atypical' ? 'atípico' : 'típico'} · ${state.rpm} RPM · ${UNIT_META[state.unit].label} · ${freqName()} · severidad ${state.severity}/10`;
+      $('simStatusBadge').innerHTML = `<i class="fa-solid fa-circle-info"></i> ${fault.label} · ${pattern === 'atypical' ? 'atípico' : 'típico'}`;
+    }
+
+
+        let orbitChart = null;
+
+    function orbitConfig() {
+      return {
+        type: 'scatter',
+        data: {
+          datasets: [
+            { label: 'Órbita', data: [], showLine: true, borderColor: '#0B2545', backgroundColor: 'transparent', borderWidth: 1.6 * uiScale(), pointRadius: 0, tension: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          devicePixelRatio: CHART_DPR,
+          animation: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: {
+            x: { type: 'linear', min: -1.8, max: 1.8, title: axisTitle('Sonda X (relativa)'), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() } }, grid: { color: 'rgba(226,232,240,0.7)' } },
+            y: { type: 'linear', min: -1.8, max: 1.8, title: axisTitle('Sonda Y (relativa)'), ticks: { color: '#94A3B8', font: { size: 9 * uiScale() } }, grid: { color: 'rgba(226,232,240,0.7)' } }
+          }
+        }
+      };
+    }
+
+    function orbitFor(fault) {
+      if (fault === 'healthy') return HEALTHY_ORBIT;
+      const direct = KNOWLEDGE.find((e) => e.simFault === fault && e.orbit && Array.isArray(e.orbit.components));
+      if (direct) return direct.orbit;
+      if (fault.startsWith('bearing')) return KNOWLEDGE.find((e) => e.key === 'rodamiento').orbit;
+      return HEALTHY_ORBIT;
+    }
+
+    function renderOrbit() {
+      if (!ChartLib || !$('orbitChart')) return;
+      const orbit = orbitFor(state.fault);
+      const scale = state.fault === 'healthy' ? 1 : 0.35 + 0.65 * (state.severity / 10);
+      if (!orbitChart) {
+        orbitChart = new ChartLib($('orbitChart').getContext('2d'), orbitConfig());
+      }
+      orbitChart.data.datasets[0].data = orbitPoints(orbit.components, scale, 6, 720);
+      orbitChart.update('none');
+      $('orbitShape').textContent = orbit.shape;
+      $('orbitDesc').textContent = orbit.description;
+      $('orbitMachines').innerHTML = orbit.machines
+        .map((m) => `<span class="rounded-full bg-slate-50 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">${m}</span>`)
+        .join('');
+    }
+    function renderEnvelope(profile, f, fault) {
+      const card = $('envelopeCard');
+      const peaks = profile.envelopePeaks || [];
+      if (!peaks.length) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      const k = 0.35 + 0.65 * (state.severity / 10);
+      const scaled = peaks.map((p) => ({ ...p, amp: p.amp * k }));
+      const envMax = niceMax(Math.max(4.5 * f.bpfo, 4.5 * f.bpfi, 5.5 * f.bsf, 8 * f.ftf, 120));
+      const data = buildSpectrum({ peaks: scaled, noise: 0.008, broadband: 0 }, envMax, 900, 29, 0.02)
+        .map((p) => ({ x: p.x * freqFactor(), y: p.y }));
+
+      if (!ChartLib) return;
+      if (!envelopeChart) {
+        envelopeChart = new ChartLib($('envelopeChart').getContext('2d'), envelopeConfig());
+      }
+
+      envelopeChart.data.datasets[0].data = data;
+      envelopeChart.options.scales.x.max = envMax * freqFactor();
+      envelopeChart.options.scales.x.title.text = `Frecuencia de defecto (${freqName()})`;
+      envelopeChart.update('none');
+      $('envFaultLabel').innerHTML = `<i class="fa-solid fa-circle-nodes"></i> ${fault.label}`;
+    }
+
+
+    function buildWaveform(peaks, fr) {
+      const duration = Math.min(0.6, Math.max(0.05, 2 / Math.max(fr, 1)));
+      const comps = peaks
+        .filter((p) => p.amp > 0.01 && p.freq > 0)
+        .map((p, i) => ({ f: p.freq, a: toUnitAmp(p), phi: ((i * 0.618034) % 1) * 2 * Math.PI }));
+      const total = comps.reduce((s, c) => s + c.a, 0) || 1;
+      const N = 1000;
+      const data = [];
+      for (let i = 0; i <= N; i++) {
+        const t = (duration * i) / N;
+        let y = 0;
+        for (const c of comps) y += c.a * Math.sin(2 * Math.PI * c.f * t + c.phi);
+        y += total * (0.03 + 0.12 * state.noise) * (2 * pseudoNoise(i, 41) - 1);
+        data.push({ x: Number((t * 1000).toFixed(3)), y: Number(y.toFixed(6)) });
+      }
+      return { data, duration };
+    }
+
+    function renderWaveform(peaks, f) {
+      if (!ChartLib) return;
+      if (!waveformChart) {
+        waveformChart = new ChartLib($('waveformChart').getContext('2d'), waveformConfig());
+      }
+      const wave = buildWaveform(peaks, f.fr);
+      waveformChart.data.datasets[0].data = wave.data;
+      waveformChart.options.scales.x.max = wave.duration * 1000;
+      waveformChart.options.scales.y.title.text = `${UNIT_META[state.unit].label} (${UNIT_META[state.unit].short})`;
+      waveformChart.update('none');
+      $('waveLabel').textContent = `${UNIT_META[state.unit].label} · ventana ${(wave.duration * 1000).toFixed(0)} ms`;
+    }
+
+    function updateUnitControls() {
+      document.querySelectorAll('[data-unit]').forEach((b) => {
+        const on = b.dataset.unit === state.unit;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      document.querySelectorAll('[data-freq]').forEach((b) => {
+        const on = b.dataset.freq === state.freq;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    }
+
+    function renderAll() {
+      readState();
+      updateLabels();
+      updateUnitControls();
+
+      const f = computeFreqs();
+      const fault = FAULTS[state.fault] || FAULTS.healthy;
+      const pattern = state.pattern;
+      const k = state.fault === 'healthy' ? 1 : 0.30 + 0.70 * (state.severity / 10);
+      const profile = fault.peaks(f, pattern);
+      const scaledPeaks = profile.peaks.map((p) => ({ ...p, amp: p.amp * k }));
+      const scaledProfile = { ...profile, peaks: scaledPeaks };
+      const maxFreq = axisMax(state.fault, f);
+      const points = Math.max(1000, Math.min(2200, Math.round(maxFreq * 1.5)));
+
+      const healthyProfile = FAULTS.healthy.peaks(f, 'typical');
+      const healthyData = toDisplaySpectrum(buildSpectrum(healthyProfile, maxFreq, points, 3));
+      const faultData = toDisplaySpectrum(buildSpectrum(scaledProfile, maxFreq, points, 11));
+
+      renderKpis(f);
+      renderPeaks(scaledPeaks, f);
+      renderCase(fault, pattern);
+      renderSpectrum(healthyData, faultData, maxFreq * freqFactor(), fault, pattern);
+      renderWaveform(scaledPeaks, f);
+      renderOrbit();
+      renderEnvelope(scaledProfile, f, fault);
+    }
+
+
+    function rebuildChartsForTv() {
+      [spectrumChart, envelopeChart, waveformChart, orbitChart].forEach((chart) => {
+        if (chart) chart.destroy();
+      });
+      spectrumChart = null;
+      envelopeChart = null;
+      waveformChart = null;
+      orbitChart = null;
+      renderAll();
+    }
+
+    function scheduleRender() {
+      if (renderTimer) clearTimeout(renderTimer);
+      renderTimer = setTimeout(renderAll, 120);
+    }
+
+    function setControlValues(values) {
+      $('simFault').value = values.fault;
+      $('simPattern').value = values.pattern;
+      $('simRpm').value = values.rpm;
+      $('simSeverity').value = values.severity;
+      $('simNoise').value = values.noise;
+      $('simNb').value = values.nb;
+      $('simBd').value = values.bd;
+      $('simPd').value = values.pd;
+      $('simAngle').value = values.angle;
+      $('simTeeth').value = values.teeth;
+      $('simBelt').value = values.belt;
+      $('simLine').value = values.line;
+      $('simNatural').value = values.natural;
+    }
+
+    function setTab(name, initial = false) {
+      const panels = { conceptos: 'tab-conceptos', glosario: 'tab-glosario', maquinas: 'tab-maquinas', buscar: 'tab-buscar', sim: 'tab-sim', catalog: 'tab-catalog', docs: 'tab-docs' };
+      Object.entries(panels).forEach(([key, id]) => {
+        const panel = $(id);
+        if (panel) panel.classList.toggle('hidden', key !== name);
+      });
+
+      document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === name);
+      });
+
+      if (name === 'sim') {
+        requestAnimationFrame(() => {
+          renderAll();
+          if (spectrumChart) spectrumChart.resize();
+          if (envelopeChart) envelopeChart.resize();
+        });
+      }
+
+      if (!initial) {
+        const target = $('tabs');
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      try {
+        history.replaceState(null, '', name === 'conceptos' ? '#' : `#${name}`);
+      } catch (e) {}
+    }
+
+    function renderPresets() {
+      const keys = ['unbalance', 'misalignment', 'looseness', 'bearingOuter', 'bearingInner', 'bearingBall', 'gear', 'electrical', 'cavitation'];
+      $('presetChips').innerHTML = keys.map((key) => `
+        <button type="button" data-preset="${key}" class="rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:text-blue-700 transition">
+          ${FAULTS[key].label}
+        </button>
+      `).join('');
+    }
+
+    function categoryStyle(category) {
+      const map = {
+        Referencia: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        Mecánicas: 'bg-blue-50 text-blue-700 border-blue-200',
+        Rodamientos: 'bg-purple-50 text-purple-700 border-purple-200',
+        Engranajes: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+        Eléctricas: 'bg-amber-50 text-amber-700 border-amber-200',
+        Proceso: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+      return map[category] || 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+
+    function renderCatalogFilters() {
+      const categories = ['Todos', 'Referencia', 'Mecánicas', 'Rodamientos', 'Engranajes', 'Eléctricas', 'Proceso'];
+      $('catalogFilters').innerHTML = categories.map((cat) => `
+        <button type="button" class="filter-btn ${cat === catalogFilter ? 'active' : ''}" data-cat="${cat}">
+          ${cat}
+        </button>
+      `).join('');
+    }
+
+    function renderCatalog() {
+      const query = norm(catalogQuery);
+      const entries = Object.entries(FAULTS).filter(([, fault]) => {
+        if (catalogFilter !== 'Todos' && fault.category !== catalogFilter) return false;
+        if (!query) return true;
+        const haystack = norm(`${fault.label} ${fault.category} ${fault.summary} ${fault.typical} ${fault.atypical} ${fault.actions}`);
+        return haystack.includes(query);
+      });
+
+      if (query) {
+        const score = (fault) => (norm(fault.label).includes(query) ? 2 : 0) + (norm(fault.category).includes(query) ? 1 : 0);
+        entries.sort((a, b) => score(b[1]) - score(a[1]));
+      }
+
+      $('catalogEmpty').classList.toggle('hidden', entries.length > 0);
+
+      $('faultCatalog').innerHTML = entries.map(([key, fault]) => `
+        <article class="glass-card rounded-xl p-4 flex flex-col">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-lg ${categoryStyle(fault.category)} border flex items-center justify-center text-xs">
+                <i class="fa-solid ${fault.icon}"></i>
+              </div>
+              <div>
+                <h3 class="text-[13px] font-extrabold text-slate-900 leading-tight">${fault.label}</h3>
+                <span class="inline-block mt-1 rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider ${categoryStyle(fault.category)}">${fault.category}</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">${fault.summary}</p>
+
+          <div class="mt-3 space-y-1.5 text-[10px] leading-relaxed">
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
+              <p class="font-extrabold uppercase tracking-wider text-slate-500 text-[9px]">Típico</p>
+              <p class="text-slate-600 mt-0.5">${fault.typical}</p>
+            </div>
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-2">
+              <p class="font-extrabold uppercase tracking-wider text-amber-700 text-[9px]">Atípico</p>
+              <p class="text-amber-800/90 mt-0.5">${fault.atypical}</p>
+            </div>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-2">
+              <p class="font-extrabold uppercase tracking-wider text-blue-700 text-[9px]">Acción</p>
+              <p class="text-blue-800/90 mt-0.5">${fault.actions}</p>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200 flex flex-wrap gap-1.5">
+            <button type="button" data-sim-fault="${key}" data-sim-pattern="typical" class="flex-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold px-2 py-1.5 transition">
+              <i class="fa-solid fa-play mr-1"></i> Simular típico
+            </button>
+            <button type="button" data-sim-fault="${key}" data-sim-pattern="atypical" class="flex-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[10px] font-bold px-2 py-1.5 transition">
+              <i class="fa-solid fa-shuffle mr-1"></i> Simular atípico
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function downloadSpectrum() {
+      if (!spectrumChart) {
+        renderAll();
+        if (!spectrumChart) return;
+      }
+      const link = document.createElement('a');
+      link.download = `espectro-${state.fault}-${state.pattern}.png`;
+      link.href = spectrumChart.toBase64Image('image/png', 1);
+      link.click();
+    }
+
+    function bindEvents() {      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => setTab(btn.dataset.tab));
+      });
+
+      document.querySelectorAll('[data-goto]').forEach((btn) => {
+        btn.addEventListener('click', () => setTab(btn.dataset.goto));
+      });
+
+      const simInputs = ['simFault', 'simPattern', 'simRpm', 'simSeverity', 'simNoise', 'simNb', 'simBd', 'simPd', 'simAngle', 'simTeeth', 'simBelt', 'simLine', 'simNatural'];
+      simInputs.forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('input', () => { if (!$('tab-sim').classList.contains('hidden')) scheduleRender(); });
+        el.addEventListener('change', () => { if (!$('tab-sim').classList.contains('hidden')) renderAll(); });
+      });
+
+      $('simRun').addEventListener('click', renderAll);
+      $('simReset').addEventListener('click', () => {
+        if (renderTimer) clearTimeout(renderTimer);
+        setControlValues(DEFAULTS);
+        renderAll();
+      });
+      document.getElementById('orbitSearch').addEventListener('click', () => {
+        const entry = KNOWLEDGE.find((e) => e.simFault === state.fault) || KNOWLEDGE.find((e) => e.key === 'rodamiento');
+        document.dispatchEvent(new CustomEvent('biblioteca-open-search', { detail: { query: entry ? entry.title : '' } }));
+      });
+      $('simDownload').addEventListener('click', downloadSpectrum);
+      document.querySelectorAll('[data-unit]').forEach((b) => b.addEventListener('click', () => { state.unit = b.dataset.unit; renderAll(); }));
+      document.querySelectorAll('[data-freq]').forEach((b) => b.addEventListener('click', () => { state.freq = b.dataset.freq; renderAll(); }));
+
+      $('presetChips').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-preset]');
+        if (!btn) return;
+        $('simFault').value = btn.dataset.preset;
+        renderAll();
+      });
+
+      $('catalogFilters').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-cat]');
+        if (!btn) return;
+        catalogFilter = btn.dataset.cat;
+        renderCatalogFilters();
+        renderCatalog();
+      });
+
+      $('catalogSearch').addEventListener('input', (event) => {
+        catalogQuery = event.target.value;
+        renderCatalog();
+      });
+
+      $('faultCatalog').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-sim-fault]');
+        if (!btn) return;
+        $('simFault').value = btn.dataset.simFault;
+        $('simPattern').value = btn.dataset.simPattern || 'typical';
+        setTab('sim');
+      });
+    }
+
+    function parseInitialTab() {
+      const hash = String(window.location.hash || '').replace('#', '').toLowerCase();
+      if (hash.includes('sim')) return 'sim';
+      if (hash.includes('curso') || hash.includes('concepto')) return 'conceptos';
+      if (hash.includes('glosario')) return 'glosario';
+      if (hash.includes('maquina')) return 'maquinas';
+      if (hash.includes('buscar')) return 'buscar';
+      if (hash.includes('catalog') || hash.includes('catalogo')) return 'catalog';
+      if (hash.includes('docs') || hash.includes('guia')) return 'docs';
+      return 'conceptos';
+    }
+
+    renderPresets();
+    renderCatalogFilters();
+    renderCatalog();
+    bindEvents();
+    document.addEventListener('biblioteca-open-sim', (event) => {
+      const fault = event.detail && event.detail.fault;
+      if (fault) $('simFault').value = fault;
+      setTab('sim');
+      renderAll();
+    });
+    document.addEventListener('moncon-tv-change', () => {
+      if (!$('tab-sim').classList.contains('hidden')) rebuildChartsForTv();
+    });
+    window.bibliotecaSetTab = (name) => setTab(name);
+    setTab(parseInitialTab(), true);
+  </script>
+</body>
+</html>
