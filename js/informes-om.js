@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -2054,6 +2054,27 @@ function startFirebaseSync() {
 // ARRANQUE DEL MÓDULO
 // ============================================================================
 
+function applySpectralIaTransferIfPresent() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('from') !== 'espectros-ia') return;
+  let raw = null;
+  try {
+    raw = localStorage.getItem('moncon_espectro_ia_transfer_v1');
+    if (raw) localStorage.removeItem('moncon_espectro_ia_transfer_v1');
+  } catch (e) {}
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    const resumenEl = document.getElementById('resumenEjecutivoInput');
+    if (resumenEl && data.resumenCompleto) {
+      resumenEl.value = resumenEl.value
+        ? `${resumenEl.value.trim()}\n\n${data.resumenCompleto}`
+        : data.resumenCompleto;
+    }
+    notify(`Diagnóstico Espectral IA transferido${data.mh ? ` para ${data.mh}` : ''} y precargado en Conclusiones.`, 'success', 'Espectros IA');
+  } catch (e) {}
+}
+
 function initModule() {
   populateAreaSelects();
   const fechaEl = document.getElementById('fechaInspeccionInput');
@@ -2065,6 +2086,7 @@ function initModule() {
     plantaBadge.textContent = CONFIG_PLANTA.identidad.planta;
   }
 
+  applySpectralIaTransferIfPresent();
   bindEvents();
   startFirebaseSync();
 }

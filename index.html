@@ -92,7 +92,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-06l"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06h"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -441,6 +441,27 @@
           </div>
         </a>
 
+        <a href="./espectros-ia.html" class="glass-card mp-card mp-card--interactive mp-card--info rounded-2xl p-5 hover:border-violet-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-center text-violet-700 text-lg group-hover:bg-violet-600 group-hover:text-white transition">
+                <i class="fa-solid fa-brain"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-violet-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Diagnóstico Espectral IA</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Análisis FFT y formas de onda (Dynamox, SKF, Fluke) con Gemini Vision bajo norma ISO 20816.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">Ctrl + V FFT</span>
+            <span class="rounded-lg bg-violet-50 border border-violet-200 px-2 py-1.5 font-semibold text-violet-700">Gemini 2.5</span>
+          </div>
+        </a>
+
         <a href="./mapa-planta.html" class="glass-card mp-card mp-card--interactive mp-card--crit rounded-2xl p-5 hover:border-rose-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
@@ -607,7 +628,7 @@
 
   <script type="module">
     import { db, ref, onValue } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-06g';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-06h';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,

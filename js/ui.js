@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06g';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06h';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -512,6 +512,7 @@ const MODULE_FRIENDLY_NAMES = {
   'sensores-dynamox.html': 'Sensores Dynamox',
   'control-sap.html': 'Control Gestión SAP',
   'informes-om.html': 'Informes OM',
+  'espectros-ia.html': 'Diagnóstico Espectral IA',
   'mapa-planta.html': 'Mapa de Planta',
   'biblioteca.html': 'Biblioteca Técnica',
   'usuarios.html': 'Usuarios y Roles'

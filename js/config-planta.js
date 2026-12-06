@@ -17,7 +17,7 @@
 // ============================================================================
 
 export const CONFIG_PLANTA = {
-  version: '2026-12-06g',
+  version: '2026-12-06h',
 
   // ---------------------------------------------------------------------------
   // Identidad del sitio
@@ -48,6 +48,7 @@ export const CONFIG_PLANTA = {
     { id: 'dynamox', href: './sensores-dynamox.html', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast', roles: [] },
     { id: 'control-sap', href: './control-sap.html', etiqueta: 'Control SAP', icono: 'fa-clipboard-list', roles: [] },
     { id: 'informes-om', href: './informes-om.html', etiqueta: 'Informes OM', icono: 'fa-file-shield', roles: [] },
+    { id: 'espectros-ia', href: './espectros-ia.html', etiqueta: 'Espectros IA', icono: 'fa-brain', roles: [] },
     { id: 'mapa-planta', href: './mapa-planta.html', etiqueta: 'Mapa de Planta', icono: 'fa-map-location-dot', roles: [] },
     { id: 'biblioteca', href: './biblioteca.html', etiqueta: 'Biblioteca', icono: 'fa-book-open-reader', roles: [] },
     { id: 'usuarios', href: './usuarios.html', etiqueta: 'Usuarios', icono: 'fa-users-gear', roles: ['administrador'] }
@@ -643,6 +644,7 @@ export const CONFIG_PLANTA = {
       controlSap: 'moncon_control_sap_v1',
       activosCriticos: 'activos_criticos',
       historialInformes: 'historial_informes',
+      configuracionIa: 'configuracion_ia',
       presencia: 'moncon_presencia_v1',
       auditoria: 'moncon_auditoria_v1',
       usuarios: 'usuarios',
@@ -651,6 +653,7 @@ export const CONFIG_PLANTA = {
     },
     rutasDerivadas: {
       rufRulFallback: 'moncon_ciclos_config_v3/_ruf_rul',
+      geminiApiKey: 'configuracion_ia/gemini_api_key',
       configuracionEquipo: (equipo) => `moncon_ciclos_config_v3/${equipo}`,
       perfilUsuario: (uid) => `usuarios/${uid}`,
       rolUsuario: (uid) => `roles/${uid}`,
@@ -679,7 +682,7 @@ export const CONFIG_PLANTA = {
     frecuenciasHallazgoDias: { CRITICA: 3, ALTA: 7, MEDIA: 15 },
     origenHallazgo: ['TERRENO', 'PLATAFORMA', 'SAP', 'EXTERNO'],
     periodosAnalisis: ['ALL', '12', '6', '3'],
-    prefijos: { hallazgo: 'H-', avisoSap: 'A1 ', pms: 'PMS', cicloReporte: 'CIC-', rul: 'RUL-', dynamox: 'DYN-', sap: 'SAP-', informeOm: 'INF-OM-', mapaPlanta: 'MAPA-' },
+    prefijos: { hallazgo: 'H-', avisoSap: 'A1 ', pms: 'PMS', cicloReporte: 'CIC-', rul: 'RUL-', dynamox: 'DYN-', sap: 'SAP-', informeOm: 'INF-OM-', espectroIa: 'ESP-IA-', mapaPlanta: 'MAPA-' },
     mapaPlanta: {
       centro: [-28.29083, -70.81222],
       zoomInicial: 17,

@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update, remove } from './firebase-config.js';
-import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-06g';
+import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-06h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
