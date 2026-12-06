@@ -14,7 +14,7 @@
 // ============================================================================
 
 import { db, ref, onValue, update } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06g';
+import { CONFIG_PLANTA, resolverAreaRealEquipo } from './config-planta.js?v=2026-12-06g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
@@ -26,10 +26,23 @@ const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
 
 const MAP_CFG = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.mapaPlanta) || {};
-const PLANT_CENTER = Array.isArray(MAP_CFG.centro) && MAP_CFG.centro.length === 2 ? MAP_CFG.centro : [-28.29083, -70.81222];
+const DEFAULT_PLANT_CENTER = [-28.29083, -70.81222];
+const PLANT_CENTER = (
+  Array.isArray(MAP_CFG.centro) &&
+  MAP_CFG.centro.length === 2 &&
+  Number.isFinite(Number(MAP_CFG.centro[0])) &&
+  Number.isFinite(Number(MAP_CFG.centro[1]))
+) ? [Number(MAP_CFG.centro[0]), Number(MAP_CFG.centro[1])] : DEFAULT_PLANT_CENTER;
 const INITIAL_ZOOM = Number(MAP_CFG.zoomInicial) || 17;
 const MAX_ZOOM = Number(MAP_CFG.zoomMax) || 20;
 const SCHEMATIC_BOUNDS = Array.isArray(MAP_CFG.esquematicoBounds) ? MAP_CFG.esquematicoBounds : [[0, 0], [1000, 1400]];
+
+const ESRI_SATELLITE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const ESRI_ATTRIBUTION = 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics';
+const OSM_FALLBACK_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const ESRI_TIMEOUT_MS = 6500;
+const ESRI_ERROR_THRESHOLD = 4;
 
 const LEVELS = Array.isArray(MAP_CFG.niveles) && MAP_CFG.niveles.length
   ? MAP_CFG.niveles
@@ -98,13 +111,19 @@ let filterCrit = 'ALL';
 
 let mapInstance = null;
 let currentMapMode = null; // 'satelital' | 'esquematico'
+let activeBaseProvider = 'esri'; // 'esri' | 'osm'
+let baseTileLayer = null;
+let osmFallbackLayer = null;
+let tileFallbackTimer = null;
 let markersLayer = null;
 let schematicOverlay = null;
 let markersByMh = new Map();
+let mapResizeObserver = null;
 
 let chartAreaRanking = null;
 let chartVerticalLevels = null;
 let firebaseStarted = false;
+let moduleInitialized = false;
 
 // ============================================================================
 // UTILIDADES
@@ -210,31 +229,35 @@ function normalizeCriticidadToken(raw) {
 }
 
 function normalizeBitacora(rawBitacora) {
-  if (!rawBitacora) return [];
+  if (!rawBitacora || typeof rawBitacora !== 'object') return [];
   const list = Array.isArray(rawBitacora)
-    ? rawBitacora.filter(Boolean)
-    : Object.entries(rawBitacora).map(([k, v]) => ({ _key: k, ...(v || {}) }));
+    ? rawBitacora.filter((item) => item && typeof item === 'object')
+    : Object.entries(rawBitacora)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([k, v]) => ({ _key: k, ...v }));
   return list.sort((a, b) => {
-    const fa = String(a.fecha || '');
-    const fb = String(b.fecha || '');
+    const fa = String((a && a.fecha) || '');
+    const fb = String((b && b.fecha) || '');
     if (fa !== fb) return fb.localeCompare(fa);
-    return Number(b.timestamp || 0) - Number(a.timestamp || 0);
+    return Number((b && b.timestamp) || 0) - Number((a && a.timestamp) || 0);
   });
 }
 
 function normalizeComponents(rawComps) {
-  if (!rawComps) return [];
+  if (!rawComps || typeof rawComps !== 'object') return [];
   const list = Array.isArray(rawComps) ? rawComps : Object.values(rawComps);
-  return list.filter(Boolean).map((c, idx) => ({
-    id: String(c.id || `comp_${idx + 1}`),
-    nombre: String(c.nombre || `Componente ${idx + 1}`).trim(),
-    tipo: String(c.tipo || 'vibracion').trim(),
-    unidad: String(c.unidad || '').trim(),
-    umbralAlerta: c.umbralAlerta,
-    umbralCritico: c.umbralCritico,
-    criticidad: normalizeCriticidadToken(c.criticidad || c.estado),
-    ultimoCambio: c.ultimoCambio || null
-  }));
+  return list
+    .filter((c) => c && typeof c === 'object')
+    .map((c, idx) => ({
+      id: String(c.id || `comp_${idx + 1}`),
+      nombre: String(c.nombre || `Componente ${idx + 1}`).trim(),
+      tipo: String(c.tipo || 'vibracion').trim(),
+      unidad: String(c.unidad || '').trim(),
+      umbralAlerta: c.umbralAlerta,
+      umbralCritico: c.umbralCritico,
+      criticidad: normalizeCriticidadToken(c.criticidad || c.estado),
+      ultimoCambio: c.ultimoCambio && typeof c.ultimoCambio === 'object' ? c.ultimoCambio : null
+    }));
 }
 
 function resolveAssetCriticality(mh, raw, componentes) {
@@ -299,59 +322,83 @@ function resolveAssetCriticality(mh, raw, componentes) {
   return { criticidad: 'DETENIDO', fuente: 'sin_datos' };
 }
 
+function parseCoordNumber(val) {
+  if (val === undefined || val === null) return null;
+  if (typeof val === 'boolean') return null;
+  const str = String(val).trim().replace(',', '.');
+  if (!str) return null;
+  const num = Number(str);
+  return Number.isFinite(num) ? num : null;
+}
+
+function isValidGeoLatLng(lat, lng) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+  if (lat === 0 && lng === 0) return false;
+  return true;
+}
+
 function hasValidCoords(ubicacion) {
   if (!ubicacion || typeof ubicacion !== 'object') return false;
   const lvl = normalizeLevel(ubicacion.nivel);
   if (lvl === 0) {
-    return Number.isFinite(Number(ubicacion.lat)) && Number.isFinite(Number(ubicacion.lng));
+    return isValidGeoLatLng(ubicacion.lat, ubicacion.lng);
   }
-  return Number.isFinite(Number(ubicacion.x)) && Number.isFinite(Number(ubicacion.y));
+  return Number.isFinite(ubicacion.x) && Number.isFinite(ubicacion.y);
 }
 
 function rebuildAssetsModel() {
   const nextList = [];
   const nextMap = {};
+  const sourceObj = (rawActivos && typeof rawActivos === 'object') ? rawActivos : {};
 
-  Object.entries(rawActivos || {}).forEach(([rawKey, rawVal]) => {
-    if (!rawVal || typeof rawVal !== 'object') return;
-    const mh = String(rawKey || '').trim().toUpperCase();
-    if (!MH_REGEX.test(mh)) return;
+  Object.entries(sourceObj).forEach(([rawKey, rawVal]) => {
+    try {
+      if (!rawVal || typeof rawVal !== 'object') return;
+      const mh = String(rawKey || rawVal.mh || '').trim().toUpperCase();
+      if (!MH_REGEX.test(mh)) return;
 
-    const componentes = normalizeComponents(rawVal.componentes);
-    const bitacora = normalizeBitacora(rawVal.bitacora);
-    const area = String(rawVal.area || AREA_BY_EQUIPMENT[mh] || CONFIG_PLANTA.areaPorDefecto || 'PLANTA').trim();
-    const descripcion = String(rawVal.descripcion || rawVal.nombre || '').trim();
+      const componentes = normalizeComponents(rawVal.componentes);
+      const bitacora = normalizeBitacora(rawVal.bitacora);
+      const area = typeof resolverAreaRealEquipo === 'function'
+        ? resolverAreaRealEquipo(mh, rawVal.area, sourceObj)
+        : String(rawVal.area || AREA_BY_EQUIPMENT[mh] || CONFIG_PLANTA.areaPorDefecto || 'PLANTA').trim();
+      const descripcion = String(rawVal.descripcion || rawVal.nombre || '').trim();
 
-    const rawUb = (rawVal.ubicacion && typeof rawVal.ubicacion === 'object') ? rawVal.ubicacion : {};
-    const nivel = normalizeLevel(rawUb.nivel);
-    const lat = rawUb.lat !== undefined && rawUb.lat !== null && rawUb.lat !== '' ? Number(rawUb.lat) : null;
-    const lng = rawUb.lng !== undefined && rawUb.lng !== null && rawUb.lng !== '' ? Number(rawUb.lng) : null;
-    const x = rawUb.x !== undefined && rawUb.x !== null && rawUb.x !== '' ? Number(rawUb.x) : null;
-    const y = rawUb.y !== undefined && rawUb.y !== null && rawUb.y !== '' ? Number(rawUb.y) : null;
-    const ubicacion = { nivel, lat, lng, x, y };
+      const rawUb = (rawVal.ubicacion && typeof rawVal.ubicacion === 'object') ? rawVal.ubicacion : null;
+      const nivel = normalizeLevel(rawUb ? rawUb.nivel : (rawVal.nivel ?? 0));
+      const lat = parseCoordNumber(rawUb ? rawUb.lat : rawVal.lat);
+      const lng = parseCoordNumber(rawUb ? (rawUb.lng ?? rawUb.lon) : (rawVal.lng ?? rawVal.lon));
+      const x = parseCoordNumber(rawUb ? rawUb.x : rawVal.x);
+      const y = parseCoordNumber(rawUb ? rawUb.y : rawVal.y);
+      const ubicacion = { nivel, lat, lng, x, y };
 
-    const critInfo = resolveAssetCriticality(mh, rawVal, componentes);
+      const critInfo = resolveAssetCriticality(mh, rawVal, componentes);
+      const safeCrit = (critInfo && CRIT_META[critInfo.criticidad]) ? critInfo.criticidad : 'DETENIDO';
 
-    const asset = {
-      mh,
-      area,
-      descripcion,
-      componentes,
-      bitacora,
-      ubicacion,
-      geolocalizado: hasValidCoords(ubicacion),
-      criticidad: critInfo.criticidad,
-      criticidadFuente: critInfo.fuente,
-      updatedAt: Number(rawVal.updatedAt || 0)
-    };
+      const asset = {
+        mh,
+        area,
+        descripcion,
+        componentes,
+        bitacora,
+        ubicacion,
+        geolocalizado: hasValidCoords(ubicacion),
+        criticidad: safeCrit,
+        criticidadFuente: (critInfo && critInfo.fuente) || 'sin_datos',
+        updatedAt: Number(rawVal.updatedAt || 0)
+      };
 
-    nextList.push(asset);
-    nextMap[mh] = asset;
+      nextList.push(asset);
+      nextMap[mh] = asset;
+    } catch (assetErr) {
+      console.warn(`Activo omitido por estructura incompleta (${rawKey}):`, assetErr);
+    }
   });
 
   nextList.sort((a, b) => {
-    const oa = CRIT_META[a.criticidad].order;
-    const ob = CRIT_META[b.criticidad].order;
+    const oa = (CRIT_META[a.criticidad] || CRIT_META.DETENIDO).order;
+    const ob = (CRIT_META[b.criticidad] || CRIT_META.DETENIDO).order;
     if (oa !== ob) return oa - ob;
     return a.mh.localeCompare(b.mh);
   });
@@ -424,45 +471,192 @@ function saveFloorPlan(levelId, dataUrl) {
   }
 }
 
+function clearTileFallbackTimer() {
+  if (tileFallbackTimer) {
+    clearTimeout(tileFallbackTimer);
+    tileFallbackTimer = null;
+  }
+}
+
+function ensureMapContainerDimensions(mapEl) {
+  if (!mapEl) return;
+  if (!mapEl.style.minHeight) mapEl.style.minHeight = '560px';
+  if (!mapEl.style.width) mapEl.style.width = '100%';
+}
+
+function scheduleMapInvalidate({ recenterSchematic = false } = {}) {
+  if (!mapInstance) return;
+  const runInvalidate = () => {
+    if (!mapInstance || !mapInstance._container) return;
+    try {
+      mapInstance.invalidateSize({ pan: false, debounceMoveend: true });
+      if (recenterSchematic && currentMapMode === 'esquematico') {
+        mapInstance.fitBounds(SCHEMATIC_BOUNDS, { animate: false });
+      }
+    } catch (e) {
+      console.warn('No se pudo recalcular tamaño de Leaflet:', e);
+    }
+  };
+
+  requestAnimationFrame(() => {
+    runInvalidate();
+    setTimeout(runInvalidate, 140);
+    setTimeout(runInvalidate, 420);
+  });
+}
+
+function destroyMapInstanceSafely() {
+  clearTileFallbackTimer();
+  if (mapInstance) {
+    try {
+      mapInstance.off();
+      mapInstance.stop();
+      mapInstance.remove();
+    } catch (e) {
+      console.warn('Limpieza preventiva de instancia Leaflet:', e);
+    }
+  }
+  const mapEl = document.getElementById('plantMap');
+  if (mapEl) {
+    // Asegura que no queden nodos residuales ni _leaflet_id huérfano antes de re-instanciar
+    if (mapEl._leaflet_id) {
+      try { delete mapEl._leaflet_id; } catch (e) { mapEl._leaflet_id = null; }
+    }
+    mapEl.innerHTML = '';
+    mapEl.classList.remove('leaflet-container', 'leaflet-touch', 'leaflet-fade-anim', 'leaflet-grab', 'leaflet-touch-drag', 'leaflet-touch-zoom');
+  }
+  mapInstance = null;
+  currentMapMode = null;
+  baseTileLayer = null;
+  osmFallbackLayer = null;
+  markersLayer = null;
+  schematicOverlay = null;
+  markersByMh.clear();
+}
+
+function activateOsmFallback(reason = '') {
+  if (!mapInstance || currentMapMode !== 'satelital' || activeBaseProvider === 'osm') return;
+  clearTileFallbackTimer();
+  activeBaseProvider = 'osm';
+
+  try {
+    if (baseTileLayer && mapInstance.hasLayer(baseTileLayer)) {
+      mapInstance.removeLayer(baseTileLayer);
+    }
+  } catch (e) {}
+
+  osmFallbackLayer = L.tileLayer(OSM_FALLBACK_URL, {
+    attribution: OSM_ATTRIBUTION,
+    maxZoom: MAX_ZOOM,
+    maxNativeZoom: 19,
+    crossOrigin: true
+  }).addTo(mapInstance);
+  osmFallbackLayer.bringToBack();
+
+  updateMapHeaderControls(getLevelInfo(activeLevel));
+  scheduleMapInvalidate();
+
+  if (reason) {
+    console.warn(`Fallback a OpenStreetMap activado (${reason}).`);
+    notify('Vista satelital Esri no disponible o lenta; se activó mapa base OpenStreetMap automáticamente.', 'info', 'Mapa Base');
+  }
+}
+
+function attachSatelliteLayersWithFallback(targetMap) {
+  clearTileFallbackTimer();
+  activeBaseProvider = 'esri';
+  let loadedTiles = 0;
+  let tileErrors = 0;
+
+  baseTileLayer = L.tileLayer(ESRI_SATELLITE_URL, {
+    attribution: ESRI_ATTRIBUTION,
+    maxZoom: MAX_ZOOM,
+    maxNativeZoom: 19,
+    crossOrigin: true
+  });
+
+  baseTileLayer.on('tileload', () => {
+    loadedTiles += 1;
+    if (loadedTiles >= 1) {
+      clearTileFallbackTimer();
+    }
+  });
+
+  baseTileLayer.on('tileerror', () => {
+    tileErrors += 1;
+    if (loadedTiles === 0 && tileErrors >= ESRI_ERROR_THRESHOLD) {
+      activateOsmFallback('error de carga en teselas Esri');
+    }
+  });
+
+  baseTileLayer.addTo(targetMap);
+
+  tileFallbackTimer = setTimeout(() => {
+    if (loadedTiles === 0 && mapInstance === targetMap && currentMapMode === 'satelital') {
+      activateOsmFallback('tiempo de espera agotado en Esri World Imagery');
+    }
+  }, ESRI_TIMEOUT_MS);
+}
+
+function setupMapResizeObserver() {
+  if (mapResizeObserver || typeof ResizeObserver === 'undefined') return;
+  const mapEl = document.getElementById('plantMap');
+  if (!mapEl) return;
+
+  mapResizeObserver = new ResizeObserver((entries) => {
+    if (!mapInstance) return;
+    for (const entry of entries) {
+      const { width, height } = entry.contentRect || {};
+      if (width > 0 && height > 0) {
+        try {
+          mapInstance.invalidateSize({ pan: false, debounceMoveend: true });
+        } catch (e) {}
+      }
+    }
+  });
+  mapResizeObserver.observe(mapEl);
+}
+
 function initOrSwitchMap(levelId) {
   const levelInfo = getLevelInfo(levelId);
   const desiredMode = levelInfo.tipo === 'satelital' ? 'satelital' : 'esquematico';
   const mapEl = document.getElementById('plantMap');
   if (!mapEl || typeof L === 'undefined') return;
 
+  ensureMapContainerDimensions(mapEl);
+
   if (mapInstance && currentMapMode !== desiredMode) {
-    mapInstance.remove();
-    mapInstance = null;
-    markersLayer = null;
-    schematicOverlay = null;
-    markersByMh.clear();
+    destroyMapInstanceSafely();
   }
 
   if (!mapInstance) {
+    // Limpieza defensiva si existiera un _leaflet_id previo en el contenedor
+    if (mapEl._leaflet_id) {
+      destroyMapInstanceSafely();
+    }
+
     if (desiredMode === 'satelital') {
       mapEl.classList.remove('is-schematic');
-      mapInstance = L.map('plantMap', {
+      mapInstance = L.map(mapEl, {
         center: PLANT_CENTER,
         zoom: INITIAL_ZOOM,
         maxZoom: MAX_ZOOM,
-        zoomControl: true
+        zoomControl: true,
+        preferCanvas: false
       });
 
-      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
-        maxZoom: MAX_ZOOM,
-        maxNativeZoom: 19
-      }).addTo(mapInstance);
+      mapInstance.setView(PLANT_CENTER, INITIAL_ZOOM, { animate: false });
+      attachSatelliteLayersWithFallback(mapInstance);
     } else {
       mapEl.classList.add('is-schematic');
-      mapInstance = L.map('plantMap', {
+      mapInstance = L.map(mapEl, {
         crs: L.CRS.Simple,
         minZoom: -2,
         maxZoom: 3,
         zoomSnap: 0.25,
         zoomControl: true
       });
-      mapInstance.fitBounds(SCHEMATIC_BOUNDS);
+      mapInstance.fitBounds(SCHEMATIC_BOUNDS, { animate: false });
     }
 
     currentMapMode = desiredMode;
@@ -470,34 +664,37 @@ function initOrSwitchMap(levelId) {
 
     mapInstance.on('mousemove', (ev) => {
       const coordsEl = document.getElementById('mapCursorCoords');
-      if (!coordsEl) return;
+      if (!coordsEl || !ev || !ev.latlng) return;
       if (currentMapMode === 'satelital') {
         coordsEl.textContent = `Lat ${ev.latlng.lat.toFixed(5)} · Lng ${ev.latlng.lng.toFixed(5)}`;
       } else {
-        coordsEl.textContent = `Nivel ${levelInfo.codigo} · X ${Math.round(ev.latlng.lng)} · Y ${Math.round(ev.latlng.lat)}`;
+        const activeInfo = getLevelInfo(activeLevel);
+        coordsEl.textContent = `Nivel ${activeInfo.codigo} · X ${Math.round(ev.latlng.lng)} · Y ${Math.round(ev.latlng.lat)}`;
       }
     });
 
     mapInstance.on('click', handleMapClick);
+    setupMapResizeObserver();
   }
 
   // Actualizar plano de fondo para niveles esquemáticos
   if (desiredMode === 'esquematico') {
     if (schematicOverlay) {
-      mapInstance.removeLayer(schematicOverlay);
+      try { mapInstance.removeLayer(schematicOverlay); } catch (e) {}
       schematicOverlay = null;
     }
     const savedImg = getSavedFloorPlan(levelInfo.id);
     const imgSrc = savedImg || buildSchematicSvgDataUrl(levelInfo);
     schematicOverlay = L.imageOverlay(imgSrc, SCHEMATIC_BOUNDS).addTo(mapInstance);
     schematicOverlay.bringToBack();
-    mapInstance.fitBounds(SCHEMATIC_BOUNDS);
+    mapInstance.fitBounds(SCHEMATIC_BOUNDS, { animate: false });
 
     const btnClear = document.getElementById('btnClearFloorPlan');
     if (btnClear) btnClear.classList.toggle('hidden', !savedImg);
   }
 
   updateMapHeaderControls(levelInfo);
+  scheduleMapInvalidate({ recenterSchematic: desiredMode === 'esquematico' });
 }
 
 function updateMapHeaderControls(levelInfo) {
@@ -509,7 +706,11 @@ function updateMapHeaderControls(levelInfo) {
   if (activeTag) activeTag.textContent = `N${levelInfo.codigo}`;
   if (modeBadge) {
     if (levelInfo.tipo === 'satelital') {
-      modeBadge.innerHTML = `<i class="fa-solid fa-satellite mr-1"></i>${escapeHtml(levelInfo.etiqueta)} · Satelital Esri World Imagery`;
+      const providerLabel = activeBaseProvider === 'osm'
+        ? 'OpenStreetMap (Fallback activo)'
+        : 'Satelital Esri World Imagery';
+      const providerIcon = activeBaseProvider === 'osm' ? 'fa-map' : 'fa-satellite';
+      modeBadge.innerHTML = `<i class="fa-solid ${providerIcon} mr-1"></i>${escapeHtml(levelInfo.etiqueta)} · ${providerLabel}`;
     } else {
       modeBadge.innerHTML = `<i class="fa-solid fa-drafting-compass mr-1"></i>${escapeHtml(levelInfo.etiqueta)} · Plano Esquemático (${escapeHtml(levelInfo.descripcion)})`;
     }
@@ -524,6 +725,7 @@ function updateMapHeaderControls(levelInfo) {
 
 function centerMapView() {
   if (!mapInstance) return;
+  try { mapInstance.invalidateSize({ pan: false }); } catch (e) {}
   if (currentMapMode === 'satelital') {
     mapInstance.setView(PLANT_CENTER, INITIAL_ZOOM, { animate: true });
   } else {
@@ -542,6 +744,7 @@ function setActiveLevel(levelId, { syncPlaceSelect = true } = {}) {
 
   renderVerticalLevelRail();
   renderMarkers();
+  scheduleMapInvalidate({ recenterSchematic: activeLevel !== 0 });
 }
 
 // ============================================================================
@@ -581,9 +784,12 @@ function renderMarkers() {
   const onThisLevel = filtered.filter((a) => a.geolocalizado && a.ubicacion.nivel === activeLevel);
 
   onThisLevel.forEach((asset) => {
+    if (!asset || !asset.ubicacion) return;
     const coords = activeLevel === 0
       ? [asset.ubicacion.lat, asset.ubicacion.lng]
       : [asset.ubicacion.y, asset.ubicacion.x];
+
+    if (!Number.isFinite(coords[0]) || !Number.isFinite(coords[1])) return;
 
     const isSelected = asset.mh === selectedMh;
     const zOffset = asset.criticidad === 'CRITICO' ? 500 : asset.criticidad === 'ALERTA' ? 300 : 100;
@@ -645,6 +851,7 @@ function togglePlaceMode(forceState) {
     const lvlSel = document.getElementById('placeLevelSelect');
     if (lvlSel) lvlSel.value = String(activeLevel);
   }
+  scheduleMapInvalidate();
 }
 
 function populatePlaceMhSelect() {
@@ -776,11 +983,15 @@ function selectMh(mhCode, { panToPin = true } = {}) {
     renderMarkers();
   }
 
-  if (panToPin && asset.geolocalizado && mapInstance) {
-    if (asset.ubicacion.nivel === 0) {
-      mapInstance.setView([asset.ubicacion.lat, asset.ubicacion.lng], Math.max(mapInstance.getZoom(), 18), { animate: true });
-    } else {
-      mapInstance.setView([asset.ubicacion.y, asset.ubicacion.x], Math.max(mapInstance.getZoom(), 0.5), { animate: true });
+  if (panToPin && asset.geolocalizado && asset.ubicacion && mapInstance) {
+    try {
+      if (asset.ubicacion.nivel === 0 && Number.isFinite(asset.ubicacion.lat) && Number.isFinite(asset.ubicacion.lng)) {
+        mapInstance.setView([asset.ubicacion.lat, asset.ubicacion.lng], Math.max(mapInstance.getZoom(), 18), { animate: true });
+      } else if (Number.isFinite(asset.ubicacion.y) && Number.isFinite(asset.ubicacion.x)) {
+        mapInstance.setView([asset.ubicacion.y, asset.ubicacion.x], Math.max(mapInstance.getZoom(), 0.5), { animate: true });
+      }
+    } catch (e) {
+      console.warn('Error al centrar pin en selectMh:', e);
     }
   } else if (panToPin && !asset.geolocalizado) {
     notify(`${mh} aún no tiene coordenadas en el mapa. Usa "Ubicar / Editar Coordenadas" para posicionarlo.`, 'info');
@@ -828,12 +1039,14 @@ function renderDetailPanel() {
   document.getElementById('detailLevel').textContent = `${lvlInfo.etiqueta} (${lvlInfo.tipo === 'satelital' ? 'Satélite' : 'Esquemático'})`;
 
   const coordsEl = document.getElementById('detailCoords');
-  if (asset.geolocalizado) {
-    coordsEl.textContent = asset.ubicacion.nivel === 0
-      ? `Lat ${asset.ubicacion.lat.toFixed(5)} · Lng ${asset.ubicacion.lng.toFixed(5)}`
-      : `X ${asset.ubicacion.x} · Y ${asset.ubicacion.y} (Plano ${lvlInfo.codigo})`;
-  } else {
-    coordsEl.textContent = 'Sin coordenadas asignadas aún';
+  if (coordsEl) {
+    if (asset.geolocalizado && asset.ubicacion) {
+      coordsEl.textContent = (asset.ubicacion.nivel === 0 && Number.isFinite(asset.ubicacion.lat) && Number.isFinite(asset.ubicacion.lng))
+        ? `Lat ${asset.ubicacion.lat.toFixed(5)} · Lng ${asset.ubicacion.lng.toFixed(5)}`
+        : `X ${asset.ubicacion.x ?? '—'} · Y ${asset.ubicacion.y ?? '—'} (Plano ${lvlInfo.codigo})`;
+    } else {
+      coordsEl.textContent = 'Sin coordenadas asignadas aún';
+    }
   }
 
   const omLink = document.getElementById('btnOpenInformeOm');
@@ -1525,12 +1738,17 @@ async function exportCriticidadPdf() {
 // ============================================================================
 
 function refreshAllViews() {
-  rebuildAssetsModel();
-  populateFiltersAndDatalist();
-  renderVerticalLevelRail();
-  renderMarkers();
-  renderDetailPanel();
-  renderKpisAndStats();
+  try {
+    rebuildAssetsModel();
+    populateFiltersAndDatalist();
+    renderVerticalLevelRail();
+    renderMarkers();
+    renderDetailPanel();
+    renderKpisAndStats();
+    scheduleMapInvalidate();
+  } catch (err) {
+    console.error('Error actualizando vistas de mapa-planta:', err);
+  }
 }
 
 function startFirebaseSubscriptions() {
@@ -1722,13 +1940,24 @@ function bindUiEvents() {
     if (ev.target && ev.target.id === 'expedienteModal') closeExpedienteModal();
   });
 
-  // Re-renderizar gráficos y plano esquemático al cambiar tema dual
+  // Re-renderizar gráficos, recalcular tamaño Leaflet y plano esquemático al cambiar tema dual o Modo TV
   document.addEventListener('moncon-theme-change', () => {
     if (currentMapMode === 'esquematico' && !getSavedFloorPlan(activeLevel)) {
       initOrSwitchMap(activeLevel);
       renderMarkers();
+    } else {
+      scheduleMapInvalidate();
     }
     renderKpisAndStats();
+  });
+
+  document.addEventListener('moncon-tv-change', () => {
+    scheduleMapInvalidate({ recenterSchematic: currentMapMode === 'esquematico' });
+    renderKpisAndStats();
+  });
+
+  window.addEventListener('resize', () => {
+    scheduleMapInvalidate();
   });
 }
 
@@ -1737,21 +1966,34 @@ function bindUiEvents() {
 // ============================================================================
 
 function initModule() {
+  if (moduleInitialized) {
+    scheduleMapInvalidate();
+    return;
+  }
+  moduleInitialized = true;
+
   const plantaBadge = document.getElementById('plantaBadge');
   if (plantaBadge && CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) {
     plantaBadge.textContent = CONFIG_PLANTA.identidad.planta;
   }
 
   bindUiEvents();
-  initOrSwitchMap(0);
   renderVerticalLevelRail();
+
+  // Diferir un frame tras quitar html.auth-pending para que #plantMap tenga layout definitivo antes de L.map()
+  requestAnimationFrame(() => {
+    initOrSwitchMap(0);
+    renderMarkers();
+    scheduleMapInvalidate();
+  });
+
   startFirebaseSubscriptions();
 }
 
 document.addEventListener('moncon-auth-ready', () => {
   initModule();
-}, { once: true });
+});
 
-if (window.MonconAuth && window.MonconAuth.ready) {
+if (window.MonconAuth && window.MonconAuth.user) {
   initModule();
 }

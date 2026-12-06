@@ -908,6 +908,30 @@ html[data-theme="dark"] .mp-chip--neutral {
   border-color: rgba(148, 163, 184, 0.36);
 }
 
+/* Garantía global de dimensiones e integridad de tiles para Leaflet.js (evita pantalla negra/colapso frente a Tailwind Preflight) */
+#plantMap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 560px;
+  height: 70vh;
+  max-height: 820px;
+  border-radius: 0.75rem;
+  z-index: 1;
+}
+
+.leaflet-container {
+  font-family: var(--mp-font-sans);
+}
+
+.leaflet-container img,
+.leaflet-container .leaflet-tile,
+.leaflet-container .leaflet-marker-icon,
+.leaflet-container .leaflet-marker-shadow {
+  max-width: none !important;
+  max-height: none !important;
+}
+
 .mh-pin.is-route-pending {
   border-color: #FEF08A !important;
   box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.72), 0 0 22px rgba(56, 189, 248, 0.75), 0 8px 20px rgba(2, 6, 23, 0.85) !important;
