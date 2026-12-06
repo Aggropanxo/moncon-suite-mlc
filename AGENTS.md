@@ -7,6 +7,24 @@
 - `ciclos.html` y `hallazgos.html` son archivos únicos con scripts inline muy grandes (150–330 KB). Usa `grep`/`Select-String` para ubicar código; no los leas completos.
 - Firebase (Auth + Realtime Database) y Tailwind/Chart.js/Lucide se cargan por CDN. Tailwind no está compilado.
 
+## Arquitectura Centralizada Obligatoria
+
+- **Ningún agente debe duplicar** listas de áreas, subáreas, estados de criticidad, estilos ni componentes de navegación. Antes de escribir una lista nueva, revisa si ya vive en uno de los archivos centrales; si existe, impórtala o referénciala.
+- Para llevar la suite a otra planta se edita **solo** `js/config-planta.js`: los módulos no deben repetir el nombre de la faena, áreas, semáforo ni rutas de Firebase escritas a mano.
+
+Responsabilidad de cada archivo central (una sola fuente de verdad):
+
+- `js/config-planta.js`: catálogos y constantes de planta — identidad, áreas/subáreas, técnicas e instrumentos de medición, diccionario de criticidad (`NORMAL`, `ALERTA`, `CRITICO`, `DETENIDO`) y rutas/colecciones de Firebase. Exporta `CONFIG_PLANTA` y lo expone como `window.CONFIG_PLANTA` para scripts inline. No inicializa Firebase ni manipula el DOM.
+- `css/theme.css`: variables de diseño Híbrido Dual (Modo Sala oscuro / Modo Terreno claro) y semáforo visual (`--status-info`, `--status-ok`, `--status-warn`, `--status-crit`). Único lugar para colores, bordes, tipografía y utilidades `mp-*`.
+- `js/ui.js`: navegación común, cabecera, perfil de usuario y selector de tema (`#themeToggleSlot`, `localStorage.moncon_theme`). Único lugar para `MonconUI.toast/confirm` y la API de tema (`getTheme`/`setTheme`/`toggleTheme`).
+- `js/pdf-report.js`: motor único de exportación PDF (`generateCorporatePdf`). Siempre fondo blanco y texto oscuro, aunque la app esté en Modo Sala; no crear generadores PDF por módulo.
+
+Reglas de uso:
+
+- Los catálogos que ya tienen dueño en `js/biblioteca-contenido.js` (`MACHINES`, `KNOWLEDGE`, `ARTICLES`, `GLOSSARY`) se referencian desde `CONFIG_PLANTA.fuentes`; no se copian.
+- Los módulos con scripts inline importan `CONFIG_PLANTA` desde `./js/config-planta.js` (o usan `window.CONFIG_PLANTA`) en lugar de declarar constantes propias.
+- Alta de área, técnica, criticidad o ruta Firebase: primero en `CONFIG_PLANTA` y luego subir la versión del módulo en todas las páginas que lo cargan (ver Cache-busting).
+
 ## Ejecutar y verificar
 
 - Los módulos ES fallan con `file://`; sirve por HTTP:

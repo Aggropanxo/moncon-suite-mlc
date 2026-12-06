@@ -1,0 +1,740 @@
+/* =============================================================================
+   MONCON Suite · Mantenimiento Predictivo 4.0
+   css/theme.css — Arquitectura Híbrida Dual: Terreno / Sala de Control
+
+   Activación (se aplica al elemento <html> y hereda por CSS):
+     <html data-theme="light">  -> Modo Terreno (valor por defecto)
+     <html data-theme="dark">   -> Modo Sala de Control
+
+   Capas:
+     1. TOKENS DE TEMA .... variables en :root / [data-theme], consumibles desde
+        CSS y desde clases arbitrarias de Tailwind, p. ej.:
+        bg-[var(--mp-surface)]  text-[var(--mp-text)]  border-[var(--mp-border)]
+     2. UTILIDADES BASE .... Bento Grid, tarjetas por criticidad, tablas de alta
+        densidad, métricas y sensores con números tabulares.
+
+   Nota: enlazar DESPUÉS de Tailwind y de los <style> inline (como en index.html)
+   para que las variables de tema y el fondo de <body> surtan efecto. El tema se
+   activa con data-theme en <html>; js/ui.js guarda la preferencia en
+   localStorage.moncon_theme y la restaura al abrir cualquier página.
+   ============================================================================= */
+
+
+/* -----------------------------------------------------------------------------
+   1. TOKENS DE TEMA
+   ----------------------------------------------------------------------------- */
+
+/* --- Modo Terreno (claro): valor por defecto ------------------------------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Superficies y tipografía */
+  --mp-bg:            #F3F4F6;
+  --mp-surface:       #FFFFFF;
+  --mp-surface-2:     #F9FAFB;   /* celdas alternas, inset, cabezales */
+  --mp-border:        #D1D5DB;   /* borde definido 1px */
+  --mp-border-soft:   #E5E7EB;   /* separadores internos de tabla */
+  --mp-text:          #111827;
+  --mp-text-muted:    #4B5563;
+
+  /* Semáforo de criticidad industrial */
+  --status-info:  #0284C7;
+  --status-ok:    #059669;
+  --status-warn:  #D97706;
+  --status-crit:  #DC2626;
+
+  /* Derivados del semáforo: fondos y bordes de chips / acentos suaves */
+  --status-info-bg:     rgba(2, 132, 199, 0.10);
+  --status-ok-bg:       rgba(5, 150, 105, 0.10);
+  --status-warn-bg:     rgba(217, 119, 6, 0.10);
+  --status-crit-bg:     rgba(220, 38, 38, 0.10);
+  --status-info-border: rgba(2, 132, 199, 0.35);
+  --status-ok-border:   rgba(5, 150, 105, 0.35);
+  --status-warn-border: rgba(217, 119, 6, 0.35);
+  --status-crit-border: rgba(220, 38, 38, 0.35);
+
+  /* Elevación y forma */
+  --mp-shadow:       0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+  --mp-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.08), 0 18px 36px -18px rgba(15, 23, 42, 0.28);
+  --mp-row-hover:    rgba(2, 132, 199, 0.06);
+
+  --mp-radius:    1rem;    /* tarjetas Bento */
+  --mp-radius-sm: 0.625rem;
+  --mp-gap:       1rem;
+
+  --mp-header-bg:     rgba(11, 37, 69, 0.94);
+  --mp-header-border: rgba(255, 255, 255, 0.10);
+  --mp-hero-bg:       linear-gradient(135deg, #0B2545 0%, #123B6D 100%);
+  --mp-hero-shadow:   0 24px 60px -24px rgba(11, 37, 69, 0.65);
+
+  --mp-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* --- Modo Sala de Control (oscuro) ----------------------------------------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Superficies y tipografía */
+  --mp-bg:            #0B0F19;
+  --mp-surface:       #111827;
+  --mp-surface-2:     #0F1626;   /* celdas alternas, inset, cabezales */
+  --mp-border:        #1F2937;   /* borde sutil 1px */
+  --mp-border-soft:   #1F2937;
+  --mp-text:          #F9FAFB;
+  --mp-text-muted:    #9CA3AF;
+
+  /* Semáforo de criticidad industrial */
+  --status-info:  #38BDF8;
+  --status-ok:    #10B981;
+  --status-warn:  #F59E0B;
+  --status-crit:  #EF4444;
+
+  /* Derivados del semáforo */
+  --status-info-bg:     rgba(56, 189, 248, 0.16);
+  --status-ok-bg:       rgba(16, 185, 129, 0.16);
+  --status-warn-bg:     rgba(245, 158, 11, 0.16);
+  --status-crit-bg:     rgba(239, 68, 68, 0.16);
+  --status-info-border: rgba(56, 189, 248, 0.38);
+  --status-ok-border:   rgba(16, 185, 129, 0.38);
+  --status-warn-border: rgba(245, 158, 11, 0.38);
+  --status-crit-border: rgba(239, 68, 68, 0.38);
+
+  /* Elevación y forma */
+  --mp-shadow:       0 1px 2px rgba(0, 0, 0, 0.40), 0 16px 32px -20px rgba(0, 0, 0, 0.80);
+  --mp-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.50), 0 22px 40px -20px rgba(0, 0, 0, 0.90);
+  --mp-row-hover:    rgba(56, 189, 248, 0.08);
+
+  --mp-header-bg:     rgba(11, 15, 25, 0.96);
+  --mp-header-border: #1F2937;
+  --mp-hero-bg:       linear-gradient(135deg, #0B0F19 0%, #13233A 100%);
+  --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.85);
+}
+
+
+/* -----------------------------------------------------------------------------
+   2. BASE / GLOBAL
+   ----------------------------------------------------------------------------- */
+
+html {
+  background-color: var(--mp-bg);
+}
+
+body {
+  background-color: var(--mp-bg);
+  color: var(--mp-text);
+  font-family: var(--mp-font-sans);
+}
+
+/* Foco visible usando el color de información del tema activo. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--status-info);
+  outline-offset: 2px;
+}
+
+
+/* -----------------------------------------------------------------------------
+   3. BENTO GRID
+   ----------------------------------------------------------------------------- */
+
+.mp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--mp-gap);
+  align-items: stretch;
+}
+
+/* Variante más compacta para paneles de sensores. */
+.mp-grid--dense { gap: 0.75rem; }
+
+/* Tarjeta base: borde superior de 3px (neutro por defecto, teñido por criticidad). */
+.mp-card {
+  position: relative;
+  min-width: 0;
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-border);
+  border-top: 3px solid var(--mp-border);
+  border-radius: var(--mp-radius);
+  padding: 1.125rem 1.25rem;
+  color: var(--mp-text);
+  box-shadow: var(--mp-shadow);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+html .mp-card--interactive:hover,
+html a.mp-card:hover {
+  box-shadow: var(--mp-shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* Encabezado y pie internos de la tarjeta Bento. */
+.mp-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.mp-card__title {
+  margin: 0;
+  color: var(--mp-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mp-card__label {
+  color: var(--mp-text-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.mp-card__foot {
+  margin-top: 0.875rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--mp-border-soft);
+  color: var(--mp-text-muted);
+  font-size: 0.6875rem;
+}
+
+
+/* -----------------------------------------------------------------------------
+   4. SEMÁFORO DE CRITICIDAD (borde superior de 3px)
+   Uso por clase:  .mp-card--info | --ok | --warn | --crit
+   Uso por dato:   data-severity="info|ok|warn|crit"
+                   (alias: normal->ok, advertencia->warn, critica->crit)
+   ----------------------------------------------------------------------------- */
+
+html .mp-card--info,
+html .mp-card[data-severity="info"] {
+  border-top-color: var(--status-info);
+}
+
+html .mp-card--ok,
+html .mp-card[data-severity="ok"],
+html .mp-card[data-severity="normal"] {
+  border-top-color: var(--status-ok);
+}
+
+html .mp-card--warn,
+html .mp-card[data-severity="warn"],
+html .mp-card[data-severity="advertencia"] {
+  border-top-color: var(--status-warn);
+}
+
+html .mp-card--crit,
+html .mp-card[data-severity="crit"],
+html .mp-card[data-severity="critica"],
+html .mp-card[data-severity="critical"] {
+  border-top-color: var(--status-crit);
+}
+
+/* Chips y puntos de estado para reforzar el semáforo dentro de la tarjeta. */
+.mp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.mp-chip--info { color: var(--status-info); background: var(--status-info-bg); border: 1px solid var(--status-info-border); }
+.mp-chip--ok   { color: var(--status-ok);   background: var(--status-ok-bg);   border: 1px solid var(--status-ok-border); }
+.mp-chip--warn { color: var(--status-warn); background: var(--status-warn-bg); border: 1px solid var(--status-warn-border); }
+.mp-chip--crit { color: var(--status-crit); background: var(--status-crit-bg); border: 1px solid var(--status-crit-border); }
+
+.mp-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; flex: 0 0 auto; }
+.mp-dot--info { background: var(--status-info); box-shadow: 0 0 0 3px var(--status-info-bg); }
+.mp-dot--ok   { background: var(--status-ok);   box-shadow: 0 0 0 3px var(--status-ok-bg); }
+.mp-dot--warn { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
+.mp-dot--crit { background: var(--status-crit); box-shadow: 0 0 0 3px var(--status-crit-bg); }
+
+
+/* -----------------------------------------------------------------------------
+   5. TABLAS DE ALTA DENSIDAD
+   ----------------------------------------------------------------------------- */
+
+.mp-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius-sm);
+}
+
+.mp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--mp-text);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  /* Los sensores y lecturas se alinean en columna. */
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.5rem 0.75rem;
+  background: var(--mp-surface-2);
+  border-bottom: 1px solid var(--mp-border);
+  color: var(--mp-text-muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mp-table td {
+  padding: 0.375rem 0.75rem;
+  border-bottom: 1px solid var(--mp-border-soft);
+  white-space: nowrap;
+}
+
+.mp-table tbody tr:nth-child(even) { background: var(--mp-surface-2); }
+.mp-table tbody tr:hover           { background: var(--mp-row-hover); }
+.mp-table tbody tr:last-child td   { border-bottom: 0; }
+
+/* Acento de criticidad en la primera columna de cada fila. */
+.mp-table tr[data-severity="info"] td:first-child { box-shadow: inset 3px 0 0 var(--status-info); }
+.mp-table tr[data-severity="ok"] td:first-child,
+.mp-table tr[data-severity="normal"] td:first-child { box-shadow: inset 3px 0 0 var(--status-ok); }
+.mp-table tr[data-severity="warn"] td:first-child,
+.mp-table tr[data-severity="advertencia"] td:first-child { box-shadow: inset 3px 0 0 var(--status-warn); }
+.mp-table tr[data-severity="crit"] td:first-child,
+.mp-table tr[data-severity="critica"] td:first-child,
+.mp-table tr[data-severity="critical"] td:first-child { box-shadow: inset 3px 0 0 var(--status-crit); }
+
+/* Densidad aún mayor (tablas de tendencias / histórico). */
+.mp-table--compact th { padding: 0.375rem 0.625rem; font-size: 0.5625rem; }
+.mp-table--compact td { padding: 0.25rem 0.625rem;  font-size: 0.6875rem; }
+
+
+/* -----------------------------------------------------------------------------
+   6. MÉTRICAS Y SENSORES (números tabulares)
+   ----------------------------------------------------------------------------- */
+
+.mp-tabular,
+.mp-metric,
+.mp-table .num {
+  font-family: var(--mp-font-mono);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.mp-metric {
+  display: block;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--mp-text);
+}
+
+.mp-metric--info { color: var(--status-info); }
+.mp-metric--ok   { color: var(--status-ok); }
+.mp-metric--warn { color: var(--status-warn); }
+.mp-metric--crit { color: var(--status-crit); }
+
+.mp-metric__unit {
+  margin-left: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mp-text-muted);
+}
+
+
+/* -----------------------------------------------------------------------------
+   7. ADAPTACIÓN DEL PORTAL (index.html)
+   El prefijo html/body eleva la especificidad frente a las utilidades que
+   Tailwind Play inyecta en tiempo de ejecución; no altera la lógica Firebase.
+   ----------------------------------------------------------------------------- */
+
+/* :not(.mp-card) evita que el borde de .glass-card pise el acento de 3px
+   y el color de criticidad que ya aplican las utilidades .mp-card. */
+html .glass-card:not(.mp-card) {
+  background: var(--mp-surface);
+  border: 1px solid var(--mp-border);
+  color: var(--mp-text);
+  box-shadow: var(--mp-shadow);
+}
+
+html .glass-card:not(.mp-card):hover { box-shadow: var(--mp-shadow-hover); }
+
+html .glass-header {
+  background: var(--mp-header-bg);
+  border-bottom: 1px solid var(--mp-header-border);
+}
+
+html .mp-hero {
+  background: var(--mp-hero-bg);
+  box-shadow: var(--mp-hero-shadow);
+}
+
+html .portal-topbar { color: var(--mp-text-muted); }
+
+html .portal-footer {
+  border-color: var(--mp-border);
+  color: var(--mp-text-muted);
+}
+
+/* Los tonos "slate" del portal siguen al tema cuando se activa la Sala de Control. */
+html[data-theme="dark"] body .text-slate-900,
+html[data-theme="dark"] body .text-slate-800,
+html[data-theme="dark"] body .text-slate-700,
+html[data-theme="dark"] body .text-slate-600 { color: var(--mp-text); }
+
+html[data-theme="dark"] body .text-slate-500,
+html[data-theme="dark"] body .text-slate-400 { color: var(--mp-text-muted); }
+
+html[data-theme="dark"] body .border-slate-200,
+html[data-theme="dark"] body .border-slate-300 { border-color: var(--mp-border); }
+
+html[data-theme="dark"] body .bg-slate-50,
+html[data-theme="dark"] body .bg-slate-100 { background-color: var(--mp-surface-2); }
+
+/* Restricción global para logos de cabecera */
+header img,
+.glass-header img,
+.moncon-topnav img,
+img[src*="logo-cpf"] {
+  max-height: 44px !important;
+  width: auto !important;
+  object-fit: contain !important;
+}
+
+/* El botón de tema se monta en #themeToggleSlot desde js/ui.js. */
+html #themeToggleSlot button { cursor: pointer; }
+
+/* Cabecera única inyectada por js/ui.js desde CONFIG_PLANTA. */
+html .moncon-topnav {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 0.5rem 1rem !important;
+  width: 100% !important;
+  order: -1 !important;
+  padding-bottom: 0.6rem !important;
+  margin-bottom: 0.35rem !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+html .moncon-nav-brand {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.6rem !important;
+  min-width: 0 !important;
+  margin-right: auto !important;
+}
+
+html .moncon-nav-brand img {
+  max-height: 28px !important;
+  height: 28px !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  object-fit: contain !important;
+  padding: 0.15rem !important;
+  border-radius: 0.375rem !important;
+  background: #FFFFFF !important;
+}
+
+html .moncon-nav-brand span {
+  color: #F8FAFC !important;
+  font-size: 0.8125rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+  white-space: nowrap !important;
+}
+
+html .moncon-nav-brand small {
+  color: #94A3B8 !important;
+  font-size: 0.6875rem !important;
+  white-space: nowrap !important;
+}
+
+html .moncon-nav-controls {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 0.5rem 0.75rem !important;
+}
+
+html .moncon-nav-links {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+}
+
+/* Enlaces de navegación: texto claro sobre fondo oscuro garantizado (#F8FAFC) */
+html .moncon-nav-link,
+header .moncon-nav-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  padding: 0.3rem 0.65rem !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 0.5rem !important;
+  color: #F8FAFC !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  transition: all 0.15s ease !important;
+}
+
+html .moncon-nav-link i,
+header .moncon-nav-link i {
+  color: #7DD3FC !important;
+  font-size: 0.75rem !important;
+}
+
+html .moncon-nav-link:hover,
+header .moncon-nav-link:hover {
+  color: #FFFFFF !important;
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+
+html .moncon-nav-link.is-active,
+header .moncon-nav-link.is-active {
+  color: #FFFFFF !important;
+  background: #0284C7 !important;
+  border-color: #38BDF8 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.45) !important;
+}
+
+html .moncon-nav-link.is-active i,
+header .moncon-nav-link.is-active i {
+  color: #FFFFFF !important;
+}
+
+html .moncon-nav-actions,
+html #themeToggleSlot {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+}
+
+html #themeToggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  padding: 0.3rem 0.75rem !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #F8FAFC !important;
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  white-space: nowrap !important;
+}
+
+html #themeToggle:hover {
+  background: rgba(255, 255, 255, 0.20) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #FFFFFF !important;
+}
+
+
+/* -----------------------------------------------------------------------------
+   8. MÓDULOS OPERATIVOS (hallazgos / ciclos / ruf-rul)
+   Se activa con la clase .mp-module en <body>. Elige los colores del semáforo
+   de este archivo para estados generados por JS, sin tocar los scripts inline,
+   y fuerza números tabulares en tablas, métricas y entradas numéricas.
+   ----------------------------------------------------------------------------- */
+
+/* Números tabulares en tablas (incluso las filas creadas desde JS), métricas y controles. */
+body.mp-module table,
+body.mp-module .mono,
+body.mp-module .tabular-nums,
+body.mp-module .font-mono,
+body.mp-module input[type="number"],
+body.mp-module input[type="date"] {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Fondo del módulo en Sala de Control: mismos radiales, tonos del tema. */
+html[data-theme="dark"] body.mp-module {
+  background-image:
+    radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.06) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.04) 0px, transparent 50%);
+}
+
+/* Semáforo: rose/orange -> crítico, amber -> advertencia,
+   emerald/green -> OK, sky/blue/purple -> información. */
+body.mp-module .text-rose-700,
+body.mp-module .text-rose-600,
+body.mp-module .text-rose-800,
+body.mp-module .text-orange-700,
+body.mp-module [class*="hover:text-rose-"]:hover { color: var(--status-crit); }
+
+body.mp-module .text-amber-700,
+body.mp-module .text-amber-600,
+body.mp-module .text-amber-800,
+body.mp-module .text-yellow-700,
+body.mp-module [class*="hover:text-amber-"]:hover { color: var(--status-warn); }
+
+body.mp-module .text-emerald-700,
+body.mp-module .text-emerald-600,
+body.mp-module .text-emerald-800,
+body.mp-module .text-green-700,
+body.mp-module .text-green-800,
+body.mp-module [class*="hover:text-emerald-"]:hover { color: var(--status-ok); }
+
+body.mp-module .text-sky-700,
+body.mp-module .text-sky-600,
+body.mp-module .text-blue-700,
+body.mp-module .text-blue-600,
+body.mp-module .text-blue-800,
+body.mp-module .text-purple-700,
+body.mp-module .text-purple-600,
+body.mp-module [class*="hover:text-sky-"]:hover,
+body.mp-module [class*="hover:text-blue-"]:hover { color: var(--status-info); }
+
+body.mp-module .bg-rose-50,
+body.mp-module .bg-rose-100,
+body.mp-module .bg-orange-100,
+body.mp-module [class*="hover:bg-rose-"]:hover { background-color: var(--status-crit-bg); }
+
+body.mp-module .bg-amber-50,
+body.mp-module .bg-amber-100,
+body.mp-module [class*="hover:bg-amber-"]:hover { background-color: var(--status-warn-bg); }
+
+body.mp-module .bg-emerald-50,
+body.mp-module .bg-emerald-100,
+body.mp-module .bg-green-50,
+body.mp-module [class*="hover:bg-emerald-"]:hover { background-color: var(--status-ok-bg); }
+
+body.mp-module .bg-rose-500 { background-color: var(--status-crit); }
+body.mp-module .bg-amber-500 { background-color: var(--status-warn); }
+body.mp-module .bg-emerald-500,
+body.mp-module .bg-green-500 { background-color: var(--status-ok); }
+
+body.mp-module .bg-sky-50,
+body.mp-module .bg-sky-100,
+body.mp-module .bg-blue-50,
+body.mp-module .bg-blue-100,
+body.mp-module .bg-purple-50,
+body.mp-module .bg-purple-100,
+body.mp-module [class*="hover:bg-sky-"]:hover,
+body.mp-module [class*="hover:bg-blue-"]:hover,
+body.mp-module [class*="hover:bg-purple-"]:hover { background-color: var(--status-info-bg); }
+
+body.mp-module .border-rose-200,
+body.mp-module .border-rose-300,
+body.mp-module .border-rose-500,
+body.mp-module .border-rose-400,
+body.mp-module .border-orange-200,
+body.mp-module [class*="hover:border-rose-"]:hover { border-color: var(--status-crit-border); }
+
+body.mp-module .border-amber-200,
+body.mp-module .border-amber-300,
+body.mp-module .border-amber-400,
+body.mp-module .border-amber-500,
+body.mp-module [class*="hover:border-amber-"]:hover { border-color: var(--status-warn-border); }
+
+body.mp-module .border-emerald-200,
+body.mp-module .border-emerald-500,
+body.mp-module .border-green-200,
+body.mp-module [class*="hover:border-emerald-"]:hover { border-color: var(--status-ok-border); }
+
+body.mp-module .border-sky-200,
+body.mp-module .border-sky-300,
+body.mp-module .border-sky-400,
+body.mp-module .border-blue-200,
+body.mp-module .border-purple-200,
+body.mp-module [class*="hover:border-sky-"]:hover,
+body.mp-module [class*="hover:border-blue-"]:hover { border-color: var(--status-info-border); }
+
+/* Acentos laterales de los KPI. */
+body.mp-module .border-l-rose-500 { border-left-color: var(--status-crit); }
+body.mp-module .border-l-amber-500 { border-left-color: var(--status-warn); }
+body.mp-module .border-l-emerald-500 { border-left-color: var(--status-ok); }
+body.mp-module .border-l-sky-500,
+body.mp-module .border-l-blue-600,
+body.mp-module .border-l-purple-500 { border-left-color: var(--status-info); }
+
+/* Bento: acento superior de 3px en los KPI de criticidad, sin tocar su HTML. */
+body.mp-module .glass-card[class*="border-l-rose-500"] { border-top: 3px solid var(--status-crit); }
+body.mp-module .glass-card[class*="border-l-amber-500"] { border-top: 3px solid var(--status-warn); }
+body.mp-module .glass-card[class*="border-l-emerald-500"] { border-top: 3px solid var(--status-ok); }
+body.mp-module .glass-card[class*="border-l-sky-500"],
+body.mp-module .glass-card[class*="border-l-blue-600"],
+body.mp-module .glass-card[class*="border-l-purple-500"] { border-top: 3px solid var(--status-info); }
+
+/* Celdas/leyenda ISO de ruf-rul (colores inline) siguen el semáforo en la Sala. */
+html[data-theme="dark"] body.mp-module [style*="#ECFDF5" i],
+html[data-theme="dark"] body.mp-module [style*="#F0FDF4" i],
+html[data-theme="dark"] body.mp-module [style*="236, 253, 245"],
+html[data-theme="dark"] body.mp-module [style*="240, 253, 244"] {
+  background-color: var(--status-ok-bg) !important;
+  border-color: var(--status-ok-border) !important;
+}
+
+html[data-theme="dark"] body.mp-module [style*="#FFFBEB" i],
+html[data-theme="dark"] body.mp-module [style*="255, 251, 235"] {
+  background-color: var(--status-warn-bg) !important;
+  border-color: var(--status-warn-border) !important;
+}
+
+html[data-theme="dark"] body.mp-module [style*="#FFE4E6" i],
+html[data-theme="dark"] body.mp-module [style*="255, 228, 230"] {
+  background-color: var(--status-crit-bg) !important;
+  border-color: var(--status-crit-border) !important;
+}
+
+/* Superficies claras del contenido (el logo del header se conserva). */
+html[data-theme="dark"] body.mp-module .bg-white:not(header *),
+html[data-theme="dark"] body.mp-module [class*="bg-[#F4F6F8]"] {
+  background-color: var(--mp-surface);
+}
+
+html[data-theme="dark"] body.mp-module thead[class*="bg-white/"] {
+  background-color: var(--mp-surface-2);
+}
+
+html[data-theme="dark"] body.mp-module .glass-input {
+  background-color: var(--mp-surface);
+  border-color: var(--mp-border);
+  color: var(--mp-text);
+}
+
+html[data-theme="dark"] body.mp-module .glass-input:focus {
+  border-color: var(--status-info);
+  box-shadow: 0 0 0 2px var(--status-info-bg);
+}
+
+html[data-theme="dark"] body.mp-module::-webkit-scrollbar-track { background: var(--mp-bg); }
+html[data-theme="dark"] body.mp-module::-webkit-scrollbar-thumb { background: var(--mp-border); }
+
+
+/* -----------------------------------------------------------------------------
+   9. ACCESIBILIDAD / MOVIMIENTO
+   ----------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-card,
+  a.mp-card:hover,
+  .mp-card--interactive:hover {
+    transition: none;
+    transform: none;
+  }
+}

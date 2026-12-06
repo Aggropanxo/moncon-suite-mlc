@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // SISTEMA DE AVISOS MONCON (Corporate Light)
 // ----------------------------------------------------------------------------
 // - window.MonconUI.toast(mensaje, { type, title, duration })
@@ -8,8 +8,12 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06a';
+
 const STYLE_ID = 'moncon-ui-style';
 const TOAST_LIMIT = 4;
+const THEME_KEY = 'moncon_theme';
+const THEME_EVENT = 'moncon-theme-change';
 
 const TONES = {
   success: {
@@ -65,6 +69,24 @@ function injectStyles() {
       .ui-toast-in, .ui-toast-out, .ui-fade-in, .ui-fade-out, .ui-pop-in, .ui-pop-out, .ui-shake { animation-duration: 1ms; }
       .ui-progress { animation: none; }
     }
+
+    /* Restricción infalible para logos de cabecera */
+    header img, .glass-header img, img[src*="logo-cpf"] { max-height: 44px !important; width: auto !important; object-fit: contain !important; }
+    .moncon-topnav { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important; gap: 0.5rem 1rem !important; width: 100% !important; order: -1 !important; padding-bottom: 0.6rem !important; margin-bottom: 0.35rem !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; }
+    .moncon-nav-brand { display: flex !important; align-items: center !important; gap: 0.6rem !important; min-width: 0 !important; margin-right: auto !important; }
+    .moncon-nav-brand img { max-height: 28px !important; height: 28px !important; width: auto !important; flex: 0 0 auto !important; object-fit: contain !important; padding: 0.15rem !important; border-radius: 0.375rem !important; background: #FFFFFF !important; }
+    .moncon-nav-brand span { color: #F8FAFC !important; font-size: 0.8125rem !important; font-weight: 800 !important; letter-spacing: 0.04em !important; white-space: nowrap !important; }
+    .moncon-nav-brand small { color: #94A3B8 !important; font-size: 0.6875rem !important; white-space: nowrap !important; }
+    .moncon-nav-controls { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 0.5rem 0.75rem !important; }
+    .moncon-nav-links { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 0.35rem !important; }
+    .moncon-nav-link { display: inline-flex !important; align-items: center !important; gap: 0.4rem !important; padding: 0.3rem 0.65rem !important; border: 1px solid rgba(255, 255, 255, 0.15) !important; border-radius: 0.5rem !important; color: #F8FAFC !important; background: rgba(255, 255, 255, 0.08) !important; font-size: 0.72rem !important; font-weight: 600 !important; text-decoration: none !important; transition: all 0.15s ease !important; }
+    .moncon-nav-link i { color: #7DD3FC !important; font-size: 0.75rem !important; }
+    .moncon-nav-link:hover { color: #FFFFFF !important; background: rgba(255, 255, 255, 0.18) !important; border-color: rgba(255, 255, 255, 0.35) !important; }
+    .moncon-nav-link.is-active { color: #FFFFFF !important; background: #0284C7 !important; border-color: #38BDF8 !important; font-weight: 700 !important; box-shadow: 0 0 14px rgba(2, 132, 199, 0.45) !important; }
+    .moncon-nav-link.is-active i { color: #FFFFFF !important; }
+    .moncon-nav-actions, #themeToggleSlot { display: flex !important; align-items: center !important; gap: 0.35rem !important; }
+    #themeToggle { display: inline-flex !important; align-items: center !important; gap: 0.4rem !important; padding: 0.3rem 0.75rem !important; border-radius: 9999px !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; background: rgba(255, 255, 255, 0.10) !important; color: #F8FAFC !important; font-size: 0.6875rem !important; font-weight: 600 !important; cursor: pointer !important; transition: all 0.15s ease !important; white-space: nowrap !important; }
+    #themeToggle:hover { background: rgba(255, 255, 255, 0.20) !important; border-color: rgba(255, 255, 255, 0.35) !important; color: #FFFFFF !important; }
   `;
   document.head.appendChild(style);
 }
@@ -237,7 +259,224 @@ function escapeText(value) {
     .replace(/"/g, '&quot;');
 }
 
+// ============================================================================
+// CABECERA Y NAVEGACIÓN ÚNICAS
+// ----------------------------------------------------------------------------
+// - La barra se genera desde CONFIG_PLANTA.navegacion y CONFIG_PLANTA.identidad.
+// - Se inserta DENTRO del <header> ya existente, sin reemplazar los controles
+//   de cada módulo: botones, IDs y data-roles de las páginas se conservan.
+// - js/auth.js sigue aplicando data-roles cuando dispara moncon-auth-ready.
+// ============================================================================
+
+const NAV_ID = 'monconTopNav';
+
+function pageFileName() {
+  const path = (location.pathname || '').trim().replace(/\/+$/, '');
+  const file = path.split('/').filter(Boolean).pop() || 'index.html';
+  return file.toLowerCase();
+}
+
+function linkFileName(href) {
+  try {
+    const url = new URL(href, location.href);
+    const file = url.pathname.split('/').filter(Boolean).pop() || 'index.html';
+    return file.toLowerCase();
+  } catch (e) {
+    const clean = String(href || '').split('?')[0].split('#')[0].replace(/\/+$/, '');
+    const file = clean.split('/').filter(Boolean).pop() || 'index.html';
+    return file.toLowerCase();
+  }
+}
+
+function markActiveNav() {
+  const current = pageFileName();
+  const links = document.querySelectorAll(`#${NAV_ID} [data-nav]`);
+  links.forEach((link) => {
+    const target = linkFileName(link.getAttribute('href'));
+    const active = target === current;
+    link.classList.toggle('is-active', active);
+    if (active) {
+      link.setAttribute('aria-current', 'page');
+    } else {
+      link.removeAttribute('aria-current');
+    }
+  });
+}
+
+function buildNav() {
+  const identidad = CONFIG_PLANTA.identidad;
+  const nav = document.createElement('nav');
+  nav.id = NAV_ID;
+  nav.className = 'moncon-topnav';
+  nav.setAttribute('aria-label', `${identidad.planta} · Navegación`);
+
+  // Identidad corporativa uniforme con tamaño de logo protegido
+  const brand = document.createElement('div');
+  brand.className = 'moncon-nav-brand';
+  const logo = document.createElement('img');
+  logo.src = identidad.logo;
+  logo.alt = identidad.organizacion;
+  logo.style.cssText = 'max-height: 28px !important; height: 28px !important; width: auto !important; object-fit: contain !important; flex-shrink: 0 !important;';
+  const name = document.createElement('span');
+  name.textContent = identidad.planta;
+  const sub = document.createElement('small');
+  sub.textContent = identidad.subtitulo;
+  brand.append(logo, name, sub);
+
+  // Fila de controles alineados: enlaces de navegación + botón de tema juntos
+  const controls = document.createElement('div');
+  controls.className = 'moncon-nav-controls';
+
+  const links = document.createElement('div');
+  links.className = 'moncon-nav-links';
+  CONFIG_PLANTA.navegacion.forEach((item) => {
+    const link = document.createElement('a');
+    link.href = item.href;
+    link.dataset.nav = item.id;
+    link.className = 'moncon-nav-link';
+    link.innerHTML = `<i class="fa-solid ${item.icono}" aria-hidden="true"></i><span>${escapeText(item.etiqueta)}</span>`;
+    if (Array.isArray(item.roles) && item.roles.length) {
+      link.setAttribute('data-roles', item.roles.join(','));
+    }
+    links.appendChild(link);
+  });
+
+  const actions = document.createElement('div');
+  actions.className = 'moncon-nav-actions';
+  const slot = document.createElement('div');
+  slot.id = 'themeToggleSlot';
+  slot.className = 'flex items-center gap-1.5';
+  actions.appendChild(slot);
+
+  controls.append(links, actions);
+  nav.append(brand, controls);
+  return nav;
+}
+
+function renderShell() {
+  if (document.getElementById(NAV_ID)) {
+    markActiveNav();
+    mountThemeToggle();
+    return;
+  }
+
+  let header = document.querySelector('header.glass-header') || document.querySelector('header');
+  if (!header) {
+    header = document.createElement('header');
+    header.className = 'glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2';
+    document.body.insertBefore(header, document.body.firstChild);
+  }
+  header.classList.add('moncon-header-unified');
+
+  const inner = header.querySelector(':scope > div') || header;
+
+  // Limpiar cualquier slot secundario de tema previo para evitar IDs duplicados
+  inner.querySelectorAll('#themeToggleSlot').forEach((el) => el.remove());
+
+  inner.insertBefore(buildNav(), inner.firstChild);
+  mountThemeToggle();
+  markActiveNav();
+
+  // La sesión puede resolverse después: reevalúa permisos y enlace activo.
+  document.addEventListener('moncon-auth-ready', () => {
+    markActiveNav();
+    updateThemeToggle();
+  });
+}
+
+// ============================================================================
+// TEMA DUAL (Terreno / Sala de Control)
+// ----------------------------------------------------------------------------
+// - data-theme se aplica en <html> y la elección se guarda en
+//   localStorage.moncon_theme.
+// - Este módulo se carga en todas las páginas, así que la preferencia se
+//   restaura automáticamente al abrir cualquiera de ellas.
+// - API pública: MonconUI.getTheme() / setTheme(tema) / toggleTheme().
+// ============================================================================
+
+function readTheme() {
+  const attr = document.documentElement.getAttribute('data-theme');
+  if (attr === 'dark' || attr === 'light') return attr;
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+  return saved === 'dark' || saved === 'light' ? saved : 'light';
+}
+
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+
+function updateThemeToggle() {
+  const btns = document.querySelectorAll('#themeToggle, [data-theme-toggle]');
+  if (!btns.length) return;
+  const dark = currentTheme() === 'dark';
+  const label = dark ? 'Modo Terreno' : 'Modo Sala';
+  const title = dark ? 'Alternar a Modo Terreno (Claro)' : 'Alternar a Modo Sala (Oscuro)';
+
+  btns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(dark));
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    btn.innerHTML = dark
+      ? '<i class="fa-solid fa-sun text-amber-300" aria-hidden="true"></i><span>Modo Terreno</span>'
+      : '<i class="fa-solid fa-moon text-sky-200" aria-hidden="true"></i><span>Modo Sala</span>';
+  });
+}
+
+function applyTheme(theme) {
+  const value = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', value);
+  updateThemeToggle();
+  document.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: { theme: value } }));
+}
+
+function setTheme(theme) {
+  const value = theme === 'dark' ? 'dark' : 'light';
+  try { localStorage.setItem(THEME_KEY, value); } catch (e) {}
+  if (currentTheme() !== value) applyTheme(value);
+  else updateThemeToggle();
+  return value;
+}
+
+function toggleTheme() {
+  return setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+}
+
+function mountThemeToggle() {
+  if (document.getElementById('themeToggle')) {
+    updateThemeToggle();
+    return;
+  }
+  const slot = document.getElementById('themeToggleSlot');
+  if (!slot) return;
+
+  const btn = document.createElement('button');
+  btn.id = 'themeToggle';
+  btn.type = 'button';
+  btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-blue-100 transition shadow-sm cursor-pointer select-none';
+  btn.addEventListener('click', () => { toggleTheme(); });
+  slot.appendChild(btn);
+  updateThemeToggle();
+}
+
+// Arranque seguro: aplica tema temprano y monta la cabecera cuando el DOM esté listo
+applyTheme(readTheme());
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    renderShell();
+  });
+} else {
+  renderShell();
+}
+
 window.MonconUI = {
   toast,
-  confirm: confirmDialog
+  confirm: confirmDialog,
+  getTheme: currentTheme,
+  setTheme,
+  toggleTheme,
+  renderShell,
+  markActiveNav,
+  navegacion: CONFIG_PLANTA.navegacion
 };

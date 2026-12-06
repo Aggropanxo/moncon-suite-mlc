@@ -35,15 +35,33 @@ function injectStyles() {
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = `
-    html.tv-mode { font-size: 19px; }
+    html.tv-mode { font-size: 19px; background-color: var(--mp-bg) !important; color: var(--mp-text) !important; }
+    html.tv-mode body { background-color: var(--mp-bg) !important; background-image: none !important; color: var(--mp-text) !important; }
+    html.tv-mode .glass-card,
+    html.tv-mode .mp-card { background-color: var(--mp-surface) !important; color: var(--mp-text) !important; border-color: var(--mp-border) !important; }
+    html.tv-mode .text-slate-500,
+    html.tv-mode .text-slate-400 { color: var(--mp-text-muted) !important; }
+    html.tv-mode [class*="/60"],
+    html.tv-mode [class*="/70"],
+    html.tv-mode [class*="/80"] { color: var(--mp-text) !important; }
+    html.tv-mode header { background-color: var(--mp-header-bg) !important; border-color: var(--mp-header-border) !important; }
+    html.tv-mode .moncon-topnav { border-color: var(--mp-header-border) !important; }
+    html.tv-mode .moncon-nav-link { font-size: 0.8rem !important; opacity: 0.85; }
+    html.tv-mode .moncon-nav-link:hover { opacity: 1; }
+    html.tv-mode .moncon-nav-link.is-active { opacity: 1; font-weight: 800 !important; background: var(--status-info-bg) !important; border-color: rgba(255, 255, 255, 0.4) !important; }
     html.tv-mode .text-\\[8px\\] { font-size: 11px !important; }
     html.tv-mode .text-\\[9px\\] { font-size: 12px !important; }
     html.tv-mode .text-\\[10px\\] { font-size: 13px !important; }
     html.tv-mode .text-\\[11px\\] { font-size: 14px !important; }
     html.tv-mode .text-\\[12px\\] { font-size: 15px !important; }
     html.tv-mode .chart-box { height: min(72vh, 820px) !important; }
-    html.tv-mode .doc-table th { font-size: 0.7rem; }
-    html.tv-mode .doc-table td { font-size: 0.9rem; }
+    html.tv-mode table { font-size: 0.95rem; }
+    html.tv-mode .doc-table th, html.tv-mode table th { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; background: var(--mp-surface-2) !important; }
+    html.tv-mode .doc-table td, html.tv-mode table td { font-size: 0.95rem; font-weight: 500; }
+    html.tv-mode .mp-chip--crit, html.tv-mode .status-crit { font-weight: 800 !important; }
+    html.tv-mode .mp-chip--warn, html.tv-mode .status-warn { font-weight: 800 !important; }
+    html.tv-mode .mp-chip--ok, html.tv-mode .status-ok { font-weight: 800 !important; }
+    html.tv-mode input, html.tv-mode select { font-size: 14px !important; }
     html.tv-mode #tvToggle { opacity: 0.45; }
     html.tv-mode #tvToggle:hover { opacity: 1; }
     html.tv-mode #tvFullscreen { opacity: 0.85; }
@@ -52,12 +70,50 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
+function chartTextColor() {
+  const ui = window.MonconUI;
+  const dark = !!(ui && typeof ui.getTheme === 'function' && ui.getTheme() === 'dark');
+  return dark ? '#F9FAFB' : '#0F172A';
+}
+
 function applyChartDefaults() {
   if (!window.Chart) return;
   // Densidad mínima de 2x: los gráficos no se ven pixelados en TV ni en pantallas 1x.
   window.Chart.defaults.devicePixelRatio = Math.max(2, window.devicePixelRatio || 1);
   window.Chart.defaults.font.size = tvOn ? 14 : 12;
+  // Alto contraste en ejes y leyendas, coherente con el tema activo.
+  window.Chart.defaults.color = chartTextColor();
+  if (window.Chart.defaults.plugins && window.Chart.defaults.plugins.legend) {
+    window.Chart.defaults.plugins.legend.labels.color = window.Chart.defaults.color;
+  }
 }
+
+function onThemeChange() {
+  applyChartDefaults();
+  if (window.Chart) {
+    const textColor = chartTextColor();
+    const instances = (window.Chart.instances ? Object.values(window.Chart.instances) : []);
+    instances.forEach((inst) => {
+      try {
+        if (inst && inst.options) {
+          inst.options.color = textColor;
+          if (inst.options.scales) {
+            Object.values(inst.options.scales).forEach((scale) => {
+              if (scale.ticks) scale.ticks.color = textColor;
+              if (scale.title) scale.title.color = textColor;
+            });
+          }
+          if (inst.options.plugins && inst.options.plugins.legend && inst.options.plugins.legend.labels) {
+            inst.options.plugins.legend.labels.color = textColor;
+          }
+          inst.update('none');
+        }
+      } catch (e) {}
+    });
+  }
+}
+
+document.addEventListener('moncon-theme-change', onThemeChange);
 
 function isFullscreen() {
   return Boolean(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);

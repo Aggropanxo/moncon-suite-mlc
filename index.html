@@ -6,6 +6,7 @@
   <title>Suite Operativa MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
@@ -33,6 +34,7 @@
       box-shadow: 0 24px 60px -24px rgba(11, 37, 69, 0.65);
     }
   </style>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -44,12 +46,12 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <div class="max-w-[1500px] mx-auto px-4 lg:px-8 pt-3 flex items-center justify-between gap-3 w-full">
+  <div class="portal-topbar max-w-[1500px] mx-auto px-4 lg:px-8 pt-3 flex items-center justify-between gap-3 w-full">
     <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
       <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
       Portal operativo · CPF Ingeniería
@@ -61,7 +63,7 @@
     <div class="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
         <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
         </div>
         <div>
           <div class="flex items-center gap-2.5 flex-wrap">
@@ -81,6 +83,7 @@
         <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] font-semibold text-blue-100/70">
           <i class="fa-solid fa-database text-sky-300"></i> v3
         </span>
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
       </div>
     </div>
   </header>
@@ -88,7 +91,7 @@
   <main class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 py-6 space-y-6 flex-1">
 
     <!-- HERO / RESUMEN -->
-    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 hero-shadow">
+    <section class="mp-hero relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 hero-shadow">
       <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
       <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
 
@@ -177,7 +180,7 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <a href="./ciclos.html" class="glass-card rounded-2xl p-5 hover:border-blue-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+        <a href="./ciclos.html" class="glass-card mp-card mp-card--interactive mp-card--info rounded-2xl p-5 hover:border-blue-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 text-lg group-hover:bg-blue-600 group-hover:text-white transition">
@@ -198,7 +201,7 @@
           </div>
         </a>
 
-        <a href="./hallazgos.html" class="glass-card rounded-2xl p-5 hover:border-sky-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+        <a href="./hallazgos.html" class="glass-card mp-card mp-card--interactive mp-card--warn rounded-2xl p-5 hover:border-sky-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 text-lg group-hover:bg-sky-500 group-hover:text-white transition">
@@ -219,7 +222,7 @@
           </div>
         </a>
 
-        <a href="./ruf-rul.html" class="glass-card rounded-2xl p-5 hover:border-cyan-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+        <a href="./ruf-rul.html" class="glass-card mp-card mp-card--interactive mp-card--crit rounded-2xl p-5 hover:border-cyan-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div class="w-11 h-11 rounded-xl bg-cyan-50 border border-cyan-200 flex items-center justify-center text-cyan-700 text-lg group-hover:bg-cyan-600 group-hover:text-white transition">
@@ -240,7 +243,7 @@
           </div>
         </a>
 
-        <a href="./usuarios.html" data-roles="administrador" class="glass-card rounded-2xl p-5 hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+        <a href="./usuarios.html" data-roles="administrador" class="glass-card mp-card mp-card--interactive rounded-2xl p-5 hover:border-slate-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div class="w-11 h-11 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 text-lg group-hover:bg-slate-800 group-hover:text-white transition">
@@ -263,7 +266,7 @@
 
       </div>
 
-      <a href="./biblioteca.html" class="mt-4 glass-card rounded-2xl p-5 hover:border-indigo-300 hover:-translate-y-1 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-5 group">
+      <a href="./biblioteca.html" class="mt-4 glass-card mp-card mp-card--interactive mp-card--ok rounded-2xl p-5 hover:border-indigo-300 hover:-translate-y-1 transition-all duration-200 flex flex-col lg:flex-row lg:items-center justify-between gap-5 group">
         <div class="flex items-start gap-4">
           <div class="w-12 h-12 shrink-0 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-700 text-xl group-hover:bg-indigo-600 group-hover:text-white transition">
             <i class="fa-solid fa-book-open-reader"></i>
@@ -294,7 +297,7 @@
 
     <!-- ESTADO + FLUJO + ACCESOS -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="glass-card rounded-2xl p-5">
+      <div class="glass-card mp-card rounded-2xl p-5">
         <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200">
           <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900">Estado del sistema</h3>
           <span id="systemStatus" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700">
@@ -321,7 +324,7 @@
         </div>
       </div>
 
-      <div class="glass-card rounded-2xl p-5">
+      <div class="glass-card mp-card rounded-2xl p-5">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Flujo de trabajo</h3>
         <ol class="mt-3 space-y-3 text-[11px]">
           <li class="flex gap-2.5">
@@ -339,7 +342,7 @@
         </ol>
       </div>
 
-      <div class="glass-card rounded-2xl p-5">
+      <div class="glass-card mp-card rounded-2xl p-5">
         <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 pb-3 border-b border-slate-200">Accesos rápidos</h3>
         <div class="mt-3 grid grid-cols-2 gap-2">
           <a href="./ciclos.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition">
@@ -365,7 +368,7 @@
   </main>
 
   <footer class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 pb-5">
-    <div class="border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+    <div class="portal-footer border-t border-slate-200 pt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
       <span>Equipo de Monitoreo de Condiciones Planta · CPF Ingeniería Ltda</span>
       <span>Desarrollado por <strong class="font-semibold text-slate-600">Francisco Leiva</strong> · Mina Los Colorados · Suite predictiva CMP</span>
     </div>

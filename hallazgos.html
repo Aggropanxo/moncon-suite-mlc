@@ -6,7 +6,9 @@
   <title>Bitácora de Hallazgos y Seguimiento MONCON | Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script>
@@ -51,6 +53,7 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js" integrity="sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ" crossorigin="anonymous"></script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -63,11 +66,11 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="mp-module min-h-screen flex flex-col">
 
   <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
     <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
@@ -80,7 +83,7 @@
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
         <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
         </div>
         <div>
           <div class="flex items-center gap-2.5 flex-wrap">
@@ -119,9 +122,13 @@
           <span class="hidden md:inline">Reporte WhatsApp</span>
         </button>
 
+        <button onclick="exportPdfReport()" class="bg-white/5 hover:bg-white/15 text-blue-100 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Generar PDF corporativo del histórico de hallazgos">
+          <i class="fa-regular fa-file-pdf"></i> PDF
+        </button>
         <button onclick="exportBackupJSON()" data-roles="administrador,analista" class="bg-white/5 hover:bg-white/15 text-blue-100 text-xs px-2.5 py-2 rounded-lg transition border border-white/10" title="Exportar respaldo completo con fotos (.json)">
           <i class="fa-solid fa-floppy-disk"></i>
         </button>
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
       </div>
     </div>
   </header>
@@ -135,7 +142,7 @@
           <span>CONDICIONES ACTIVAS</span>
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
-        <div id="kpiActivos" class="text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
+        <div id="kpiActivos" class="mp-tabular text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Pendientes de solución</div>
       </div>
 
@@ -144,7 +151,7 @@
           <span>SEVERIDAD ALTA / CRÍTICA</span>
           <i class="fa-solid fa-fire"></i>
         </div>
-        <div id="kpiCriticos" class="text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
+        <div id="kpiCriticos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Prioridad de intervención</div>
       </div>
 
@@ -153,7 +160,7 @@
           <span>SEGUIMIENTO VENCIDO / HOY</span>
           <i class="fa-solid fa-clock"></i>
         </div>
-        <div id="kpiSegVencido" class="text-2xl font-extrabold text-purple-700 mt-1.5 mono">0</div>
+        <div id="kpiSegVencido" class="mp-tabular text-2xl font-extrabold text-purple-700 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Toca revisar en terreno</div>
       </div>
 
@@ -162,7 +169,7 @@
           <span>PROBLEMAS RESUELTOS</span>
           <i class="fa-solid fa-circle-check"></i>
         </div>
-        <div id="kpiResueltos" class="text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
+        <div id="kpiResueltos" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Cerrados y archivados</div>
       </div>
 
@@ -171,7 +178,7 @@
           <span>ACTIVOS CON HISTORIAL</span>
           <i class="fa-solid fa-ranking-star"></i>
         </div>
-        <div id="kpiEquiposHist" class="text-2xl font-extrabold text-sky-700 mt-1.5 mono">0</div>
+        <div id="kpiEquiposHist" class="mp-tabular text-2xl font-extrabold text-sky-700 mt-1.5 mono">0</div>
         <div class="text-[11px] text-slate-500 mt-1">Ver ranking de fallas</div>
       </div>
     </section>
@@ -768,6 +775,7 @@
     window.MonconUI.toast(text, { type });
   }
 import { db, ref, onValue, set, update, get } from './js/firebase-config.js';
+import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06m';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -2653,6 +2661,47 @@ function fmtDateVal(val) {
   }
   return '';
 }
+
+async function exportPdfReport() {
+  const body = document.getElementById('historicoTableBody');
+  const table = body.closest('table');
+  const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent.replace(/\s+/g, ' ').trim());
+  const keep = headers.map((h, i) => (/acci/i.test(h) ? -1 : i)).filter((i) => i >= 0);
+  const rows = Array.from(body.querySelectorAll('tr'))
+    .map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent.replace(/\s+/g, ' ').trim()))
+    .filter((cells) => cells.length === headers.length)
+    .map((cells) => keep.map((i) => cells[i] || '—'));
+
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const stamp = `${dd}-${mm}-${yy}`;
+  const kpi = (id) => (document.getElementById(id) ? document.getElementById(id).textContent.trim() : '—');
+  const critical = Number(kpi('kpiCriticos')) || 0;
+
+  await generateCorporatePdf({
+    title: 'Registro de Hallazgos',
+    subtitle: 'Histórico de condiciones y seguimiento',
+    reference: `HAL-${dd}${mm}${yy}`,
+    status: { text: critical > 0 ? `${critical} CRÍTICO(S) ACTIVO(S)` : 'SIN CRÍTICOS', tone: critical > 0 ? 'critical' : 'normal' },
+    meta: [
+      { label: 'Fecha de emisión', value: stamp },
+      { label: 'Registros en tabla', value: String(rows.length) }
+    ],
+    kpis: [
+      { label: 'Activos', value: kpi('kpiActivos'), tone: 'navy' },
+      { label: 'Críticos', value: kpi('kpiCriticos'), tone: 'critical' },
+      { label: 'Seguimiento vencido', value: kpi('kpiSegVencido'), tone: 'warning' },
+      { label: 'Resueltos', value: kpi('kpiResueltos'), tone: 'normal' }
+    ],
+    sections: [
+      { heading: 'Histórico de hallazgos', table: { headers: keep.map((i) => headers[i]), rows } }
+    ],
+    fileName: `Hallazgos_${stamp}.pdf`
+  });
+}
+window.exportPdfReport = exportPdfReport;
 
 function exportHistoryExcel() {
   const filtered = analysisFindings();

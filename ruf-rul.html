@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+    <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
 
@@ -93,6 +94,7 @@
             animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
     </style>
+    <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
 
     <style>
         html.auth-pending body > *:not(#authGate) { visibility: hidden; }
@@ -103,10 +105,10 @@
     })();
     </script>
     <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06j"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-07e"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
-<body class="min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900 pb-12">
+<body class="mp-module min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900 pb-12">
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -120,7 +122,7 @@
         <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3.5">
                 <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-                    <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" />
+                    <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
                 </div>
                 <div>
                     <div class="flex items-center gap-2.5 flex-wrap">
@@ -149,6 +151,7 @@
                     <i class="fa-regular fa-clipboard"></i>
                     <span>Copiar Reporte</span>
                 </button>
+                <div id="themeToggleSlot" class="flex items-center gap-2"></div>
             </div>
         </div>
     </header>
@@ -263,45 +266,45 @@
                     </select>
                 </div>
 
-                <div class="lg:col-span-4">
-                    <label class="block text-xs font-semibold text-purple-700 mb-1.5 flex items-center gap-1">
+                <div class="lg:col-span-12 lg:order-last mt-2 pt-4 border-t border-slate-200">
+                    <label class="block text-xs font-semibold text-purple-700 mb-2 flex items-center gap-1.5">
                         <i data-lucide="flask-conical" class="w-3.5 h-3.5 text-purple-500"></i>
                         <span>Elementos de Aceite (ppm) · umbral de alarma</span>
                     </label>
-                    <div class="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-1.5">
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                    <div class="grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-3">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="fe_ppm" checked onchange="onOilElementsChange()"> Fe</label>
                             <input type="number" id="thr-fe_ppm" step="1" min="1" value="120" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="al_ppm" checked onchange="onOilElementsChange()"> Al</label>
                             <input type="number" id="thr-al_ppm" step="1" min="1" value="25" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="si_ppm" checked onchange="onOilElementsChange()"> Si</label>
                             <input type="number" id="thr-si_ppm" step="1" min="1" value="25" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="cu_ppm" onchange="onOilElementsChange()"> Cu</label>
                             <input type="number" id="thr-cu_ppm" step="1" min="1" value="50" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="cr_ppm" onchange="onOilElementsChange()"> Cr</label>
                             <input type="number" id="thr-cr_ppm" step="1" min="1" value="20" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="pb_ppm" onchange="onOilElementsChange()"> Pb</label>
                             <input type="number" id="thr-pb_ppm" step="1" min="1" value="40" oninput="recalculateAll()" title="Umbral de alarma (ppm)" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="iso6_code" onchange="onOilElementsChange()"> ISO6</label>
                             <input type="number" id="thr-iso6_code" step="1" min="1" value="19" oninput="recalculateAll()" title="Código ISO 4406 >6µm de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="iso14_code" onchange="onOilElementsChange()"> ISO14</label>
                             <input type="number" id="thr-iso14_code" step="1" min="1" value="16" oninput="recalculateAll()" title="Código ISO 4406 >14µm de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
-                        <div class="rounded-lg border border-purple-200 bg-white p-1.5 text-center">
+                        <div class="rounded-lg border border-purple-200 bg-white p-3 text-center">
                             <label class="flex items-center justify-center gap-1 text-[11px] font-mono font-bold text-purple-800 cursor-pointer"><input type="checkbox" class="oil-el rounded border-purple-300 text-purple-600" value="pq_index" onchange="onOilElementsChange()"> PQ</label>
                             <input type="number" id="thr-pq_index" step="1" min="1" value="85" oninput="recalculateAll()" title="Índice PQ de alarma" class="glass-input w-full rounded px-1 py-0.5 text-[11px] font-mono text-center mt-1" />
                         </div>
@@ -309,7 +312,7 @@
                     <p class="text-[10px] text-slate-500 mt-1">Marca los elementos a graficar y en la tabla. El diagnóstico usa todos los que tengan datos. ISO y PQ se grafican aparte.</p>
                 </div>
 
-                <div class="lg:col-span-3 grid grid-cols-4 gap-2">
+                <div class="lg:col-span-7 grid grid-cols-4 gap-2">
                     <div class="rounded-lg p-2 bg-emerald-50 border border-emerald-200 text-center">
                         <div class="text-[10px] font-mono uppercase text-emerald-700 font-semibold">Zona A</div>
                         <div id="limit-a" class="text-xs font-mono font-bold text-emerald-800 mt-0.5 tabular-nums">≤ 2.3 mm/s</div>
@@ -330,10 +333,8 @@
             </div>
         </section>
 
-        <!-- SECCIÓN 2 -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-            <section class="lg:col-span-5 glass-card rounded-xl p-5 flex flex-col justify-between">
+        <!-- SECCIÓN 2: HISTÓRICO (bloque propio) -->
+        <section class="glass-card rounded-xl p-5">
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
                         <div class="flex items-center gap-2">
@@ -354,7 +355,7 @@
 
                     <div id="csv-import-box" class="hidden mb-3 p-3 rounded-lg bg-slate-50 border border-purple-200 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono text-purple-700 font-semibold">Pegar columnas (Horas, Vel_RMS, Fe, Temp, Al, Si, Cu, Cr, Pb, ISO6, ISO14, PQ):</span>
+                            <span class="text-[11px] font-mono text-purple-700 font-semibold">Pegar columnas (Fecha opcional dd-mm-aa, Horas, Vel_RMS, Fe, Temp, Al, Si, Cu, Cr, Pb, ISO6, ISO14, PQ):</span>
                             <button type="button" onclick="toggleCsvImportModal()" class="text-slate-400 hover:text-slate-700" title="Cerrar importador"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
                         </div>
                         <textarea id="csv-raw-input" rows="4" class="glass-input w-full rounded-lg p-2 text-xs font-mono" placeholder="0, 3.8, 22, 52&#10;48, 5.1, 45, 56&#10;96, 8.2, 88, 61&#10;144, 13.5, 135, 69&#10;192, 19.1, 185, 78"></textarea>
@@ -364,9 +365,16 @@
                         </div>
                     </div>
 
-                    <p class="text-xs text-slate-500 mb-3">Registra la evolución desde el inicio de la anomalía para correlacionar el desgaste metálico en aceite con la severidad vibratoria.</p>
+                    <p class="text-xs text-slate-500 mb-2">Registra la evolución desde el inicio de la anomalía para correlacionar el desgaste metálico en aceite con la severidad vibratoria.</p>
+                    <div class="flex flex-wrap items-center gap-3 text-[10px] font-mono text-slate-600 mb-3">
+                        <span class="font-semibold text-slate-500">Color de celda:</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded border" style="background:#ECFDF5;border-color:#6EE7B7"></span>Zona A / normal</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded border" style="background:#F0FDF4;border-color:#86EFAC"></span>Zona B</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded border" style="background:#FFFBEB;border-color:#FCD34D"></span>Zona C / alerta</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded border" style="background:#FFE4E6;border-color:#FDA4AF"></span>Zona D / alarma</span>
+                    </div>
 
-                    <div class="overflow-x-auto max-h-[340px] rounded-lg border border-slate-200">
+                    <div class="overflow-x-auto rounded-lg border border-slate-200">
                         <table class="w-full text-left border-collapse">
                             <thead class="sticky top-0 bg-white/95 z-10">
                                 <tr id="measurements-head" class="text-[10px] font-mono uppercase text-slate-500 border-b border-slate-200"></tr>
@@ -391,16 +399,17 @@
                         <span id="r2-display" class="font-mono text-slate-800 font-semibold tabular-nums">R² = 0.985 / 0.972</span>
                     </div>
                 </div>
-            </section>
+        </section>
 
-            <section class="lg:col-span-7 glass-card rounded-xl p-5 flex flex-col justify-between">
+        <!-- SECCIÓN 2B: GRÁFICO (se construye a medida que se ingresan datos) -->
+        <section class="glass-card rounded-xl p-5 flex flex-col justify-between">
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                     <div class="rounded-lg p-3 bg-white border border-slate-200">
                         <div class="text-[11px] text-slate-500 flex items-center justify-between">
                             <span>Vibración RMS</span>
                             <i data-lucide="activity" class="w-3.5 h-3.5 text-blue-600"></i>
                         </div>
-                        <div id="kpi-current-vel" class="text-base sm:text-lg font-mono font-bold text-rose-600 mt-1 tabular-nums">19.10 mm/s</div>
+                        <div id="kpi-current-vel" class="mp-tabular text-base sm:text-lg font-mono font-bold text-rose-600 mt-1 tabular-nums">19.10 mm/s</div>
                         <div id="kpi-zone-sub" class="text-[10px] font-mono text-slate-500 mt-0.5">269% límite Zona D</div>
                     </div>
 
@@ -409,7 +418,7 @@
                             <span>Particulado Aceite</span>
                             <i data-lucide="droplets" class="w-3.5 h-3.5 text-purple-500"></i>
                         </div>
-                        <div id="kpi-current-oil" class="text-base sm:text-lg font-mono font-bold text-purple-700 mt-1 tabular-nums">185 ppm</div>
+                        <div id="kpi-current-oil" class="mp-tabular text-base sm:text-lg font-mono font-bold text-purple-700 mt-1 tabular-nums">185 ppm</div>
                         <div id="kpi-oil-rate" class="text-[10px] font-mono text-purple-600/90 mt-0.5">+22.5 ppm/día</div>
                     </div>
 
@@ -419,8 +428,8 @@
                             <i data-lucide="timer-reset" class="w-3.5 h-3.5 text-rose-500"></i>
                         </div>
                         <div class="flex items-baseline gap-1.5 mt-1">
-                            <span id="kpi-rul-hours" class="text-base sm:text-lg font-mono font-bold text-slate-900 tabular-nums">38.2 hrs</span>
-                            <span id="kpi-rul-days" class="text-[10px] font-mono font-semibold text-rose-600 tabular-nums">(1.6d)</span>
+                            <span id="kpi-rul-hours" class="mp-tabular text-base sm:text-lg font-mono font-bold text-slate-900 tabular-nums">38.2 hrs</span>
+                            <span id="kpi-rul-days" class="mp-tabular text-[10px] font-mono font-semibold text-rose-600 tabular-nums">(1.6d)</span>
                         </div>
                         <div id="kpi-rul-linear-comp" class="text-[10px] font-mono text-slate-500 mt-0.5 truncate">Lin: 52.0 hrs</div>
                     </div>
@@ -431,8 +440,8 @@
                             <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-purple-500"></i>
                         </div>
                         <div class="flex items-baseline gap-1.5 mt-1">
-                            <span id="kpi-oil-rul-hours" class="text-base sm:text-lg font-mono font-bold text-slate-900 tabular-nums">SUPERADO</span>
-                            <span id="kpi-oil-rul-days" class="text-[10px] font-mono font-semibold text-purple-600 tabular-nums"></span>
+                            <span id="kpi-oil-rul-hours" class="mp-tabular text-base sm:text-lg font-mono font-bold text-slate-900 tabular-nums">SUPERADO</span>
+                            <span id="kpi-oil-rul-days" class="mp-tabular text-[10px] font-mono font-semibold text-purple-600 tabular-nums"></span>
                         </div>
                         <div id="kpi-correlation-badge" class="text-[10px] font-mono font-bold text-amber-700 mt-0.5 truncate">CORRELACIÓN SEVERA</div>
                     </div>
@@ -454,8 +463,7 @@
                     <span class="font-mono text-[10px] text-slate-400">Clic en la leyenda para ocultar o mostrar series · Correlación multivariable</span>
                 </div>
                 <div id="oil-pattern-box" class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"></div>
-            </section>
-        </div>
+        </section>
 
         <!-- SECCIÓN 3 -->
         <section class="glass-card rounded-xl p-5">
@@ -556,7 +564,7 @@
 
     <script type="module">
         import { db, ref, onValue, set, remove } from './js/firebase-config.js';
-        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-08a';
+        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06m';
 
         (function () {
             try {
@@ -600,11 +608,11 @@
         const NODE_RUL_FALLBACK = 'moncon_ciclos_config_v3/_ruf_rul';
 
         const DEMO_ROWS = [
-            { hours: 0,   vel: 3.8,  fe_ppm: 24,  al_ppm: 3,  si_ppm: 4,  cu_ppm: 12, cr_ppm: 3, pb_ppm: 8,  iso6_code: 17, iso14_code: 14, pq_index: 8,  temp: 52 },
-            { hours: 48,  vel: 5.1,  fe_ppm: 48,  al_ppm: 5,  si_ppm: 7,  cu_ppm: 13, cr_ppm: 4, pb_ppm: 9,  iso6_code: 18, iso14_code: 15, pq_index: 14, temp: 56 },
-            { hours: 96,  vel: 8.2,  fe_ppm: 86,  al_ppm: 9,  si_ppm: 13, cu_ppm: 15, cr_ppm: 5, pb_ppm: 11, iso6_code: 19, iso14_code: 16, pq_index: 35, temp: 61 },
-            { hours: 144, vel: 13.4, fe_ppm: 138, al_ppm: 14, si_ppm: 19, cu_ppm: 16, cr_ppm: 6, pb_ppm: 12, iso6_code: 20, iso14_code: 17, pq_index: 62, temp: 69 },
-            { hours: 192, vel: 19.1, fe_ppm: 185, al_ppm: 21, si_ppm: 27, cu_ppm: 18, cr_ppm: 7, pb_ppm: 13, iso6_code: 21, iso14_code: 18, pq_index: 95, temp: 78 }
+            { date: '2026-10-20', hours: 0,   vel: 3.8,  fe_ppm: 24,  al_ppm: 3,  si_ppm: 4,  cu_ppm: 12, cr_ppm: 3, pb_ppm: 8,  iso6_code: 17, iso14_code: 14, pq_index: 8,  temp: 52 },
+            { date: '2026-10-22', hours: 48,  vel: 5.1,  fe_ppm: 48,  al_ppm: 5,  si_ppm: 7,  cu_ppm: 13, cr_ppm: 4, pb_ppm: 9,  iso6_code: 18, iso14_code: 15, pq_index: 14, temp: 56 },
+            { date: '2026-10-24', hours: 96,  vel: 8.2,  fe_ppm: 86,  al_ppm: 9,  si_ppm: 13, cu_ppm: 15, cr_ppm: 5, pb_ppm: 11, iso6_code: 19, iso14_code: 16, pq_index: 35, temp: 61 },
+            { date: '2026-10-26', hours: 144, vel: 13.4, fe_ppm: 138, al_ppm: 14, si_ppm: 19, cu_ppm: 16, cr_ppm: 6, pb_ppm: 12, iso6_code: 20, iso14_code: 17, pq_index: 62, temp: 69 },
+            { date: '2026-10-28', hours: 192, vel: 19.1, fe_ppm: 185, al_ppm: 21, si_ppm: 27, cu_ppm: 18, cr_ppm: 7, pb_ppm: 13, iso6_code: 21, iso14_code: 18, pq_index: 95, temp: 78 }
         ];
 
         let measurements = DEMO_ROWS.map(r => ({ ...r }));
@@ -617,6 +625,38 @@
         let currentAnalysisId = null;
         let activeCloudNode = null;
         let cloudUnsub = null;
+
+        function pad2(n) {
+            return String(n).padStart(2, '0');
+        }
+
+        function isoDate(d) {
+            return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        }
+
+        function addDaysIso(iso, days) {
+            const d = new Date(`${iso}T00:00:00`);
+            d.setDate(d.getDate() + days);
+            return isoDate(d);
+        }
+
+        function fmtDate(iso) {
+            if (!iso) return '—';
+            const [y, m, d] = iso.split('-');
+            return `${d}-${m}-${y.slice(-2)}`;
+        }
+
+        function parseDateToken(token) {
+            const t = String(token || '').trim();
+            let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+            if (m) return `${m[1]}-${pad2(m[2])}-${pad2(m[3])}`;
+            m = t.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{2}|\d{4})$/);
+            if (m) {
+                const year = m[3].length === 2 ? `20${m[3]}` : m[3];
+                return `${year}-${pad2(m[2])}-${pad2(m[1])}`;
+            }
+            return null;
+        }
 
         function escapeHtml(value) {
             return String(value == null ? '' : value)
@@ -780,7 +820,7 @@
         }
 
         function normalizeMeasurement(m) {
-            const row = { hours: Number(m.hours) || 0, vel: Number(m.vel) || 0.01, temp: Number(m.temp) || 60 };
+            const row = { date: m.date || null, hours: Number(m.hours) || 0, vel: Number(m.vel) || 0.01, temp: Number(m.temp) || 60 };
             Object.keys(OIL_METRICS).forEach(key => {
                 if (m[key] !== undefined && m[key] !== null && m[key] !== '') row[key] = Number(m[key]);
             });
@@ -828,6 +868,11 @@
                     ? cleanLine.split(/[\t;]+/)
                     : cleanLine.split(',');
 
+                let rowDate = null;
+                if (parseDateToken(tokens[0])) {
+                    rowDate = parseDateToken(tokens.shift());
+                }
+
                 const parts = tokens.map(token => {
                     let value = token.trim();
                     if (usesDecimalComma) value = value.replace(',', '.');
@@ -837,6 +882,7 @@
                 if (parts.length >= 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
                     const optional = (i) => (!isNaN(parts[i]) ? Math.max(0.01, parts[i]) : undefined);
                     parsed.push({
+                        date: rowDate,
                         hours: Math.max(0, parts[0]),
                         vel: Math.max(0.01, parts[1]),
                         fe_ppm: Math.max(0.01, parts[2]),
@@ -880,6 +926,56 @@
             }
         }
 
+        const CELL_TONES = {
+            A: ['#ECFDF5', '#6EE7B7'],
+            B: ['#F0FDF4', '#86EFAC'],
+            C: ['#FFFBEB', '#FCD34D'],
+            D: ['#FFE4E6', '#FDA4AF']
+        };
+
+        function currentIsoLimits() {
+            return ISO_LIMITS[document.getElementById('iso-group').value][document.getElementById('iso-support').value];
+        }
+
+        function cellZone(field, value) {
+            if (value === undefined || value === null || value === '' || isNaN(Number(value))) return null;
+            const v = Number(value);
+            if (field === 'vel') {
+                const l = currentIsoLimits();
+                if (v > l.cd) return 'D';
+                if (v > l.bc) return 'C';
+                if (v > l.ab) return 'B';
+                return 'A';
+            }
+            if (OIL_KEYS.includes(field)) {
+                const limit = getOilLimit(field);
+                const warnAt = OIL_METRICS[field].unit === 'código' ? limit - 2 : limit * 0.7;
+                if (v >= limit) return 'D';
+                if (v >= warnAt) return 'C';
+                return 'A';
+            }
+            return null;
+        }
+
+        function paintCell(el, zone) {
+            if (!el) return;
+            if (!zone) {
+                el.style.backgroundColor = '';
+                el.style.borderColor = '';
+                return;
+            }
+            el.style.backgroundColor = CELL_TONES[zone][0];
+            el.style.borderColor = CELL_TONES[zone][1];
+        }
+
+        function paintAllCells() {
+            document.querySelectorAll('#measurements-body input[data-row][data-field]').forEach(el => {
+                const row = measurements[Number(el.dataset.row)];
+                if (!row) return;
+                paintCell(el, cellZone(el.dataset.field, row[el.dataset.field]));
+            });
+        }
+
         function renderMeasurementsTable() {
             const tbody = document.getElementById('measurements-body');
             tbody.innerHTML = '';
@@ -887,25 +983,29 @@
             measurements.sort((a, b) => a.hours - b.hours);
             const oilKeys = selectedOilKeys();
 
-            document.getElementById('measurements-head').innerHTML = `<th class="py-2.5 px-2">t (Hrs)</th><th class="py-2.5 px-2 text-blue-700">Vel (mm/s)</th>${oilKeys.map(k => `<th class="py-2.5 px-2 text-purple-700">${OIL_METRICS[k].label} (${OIL_METRICS[k].unit})</th>`).join('')}<th class="py-2.5 px-2">Temp (°C)</th><th class="py-2.5 px-1.5 text-center">Acción</th>`;
+            document.getElementById('measurements-head').innerHTML = `<th class="py-2.5 px-2">Fecha</th><th class="py-2.5 px-2">t (Hrs)</th><th class="py-2.5 px-2 text-blue-700">Vel (mm/s)</th>${oilKeys.map(k => `<th class="py-2.5 px-2 text-purple-700">${OIL_METRICS[k].label} (${OIL_METRICS[k].unit})</th>`).join('')}<th class="py-2.5 px-2">Temp (°C)</th><th class="py-2.5 px-1.5 text-center">Acción</th>`;
 
             measurements.forEach((row, index) => {
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50 transition-colors';
                 tr.innerHTML = `
                     <td class="py-1.5 px-1.5">
-                        <input type="number" step="1" min="0" value="${row.hours}"
+                        <input type="date" value="${row.date || ''}" onchange="updateRowDate(${index}, this.value)"
+                            class="glass-input w-32 rounded-lg px-1.5 py-1 text-[11px] font-mono">
+                    </td>
+                    <td class="py-1.5 px-1.5">
+                        <input type="number" step="1" min="0" value="${row.hours}" data-row="${index}" data-field="hours"
                             oninput="liveRowValue(${index}, 'hours', this.value)" onchange="updateRowValue(${index}, 'hours', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono">
                     </td>
                     <td class="py-1.5 px-1.5">
-                        <input type="number" step="0.1" min="0.01" value="${row.vel}"
+                        <input type="number" step="0.1" min="0.01" value="${row.vel}" data-row="${index}" data-field="vel"
                             oninput="liveRowValue(${index}, 'vel', this.value)" onchange="updateRowValue(${index}, 'vel', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono font-bold text-blue-700">
                     </td>
                     ${oilKeys.map(k => `
                     <td class="py-1.5 px-1.5">
-                        <input type="number" step="1" min="0.01" value="${row[k] ?? ''}"
+                        <input type="number" step="1" min="0.01" value="${row[k] ?? ''}" data-row="${index}" data-field="${k}"
                             oninput="liveRowValue(${index}, '${k}', this.value)" onchange="updateRowValue(${index}, '${k}', this.value)"
                             class="glass-input w-full rounded-lg px-2 py-1 text-xs font-mono font-bold text-purple-700">
                     </td>`).join('')}
@@ -923,6 +1023,7 @@
                 tbody.appendChild(tr);
             });
             if (window.lucide) lucide.createIcons();
+            paintAllCells();
         }
 
         function liveRowValue(index, field, val) {
@@ -931,6 +1032,11 @@
             if ((field === 'vel' || OIL_KEYS.includes(field)) && num <= 0) return;
             measurements[index][field] = num;
             recalculateAll();
+        }
+
+        function updateRowDate(index, val) {
+            measurements[index].date = val || null;
+            schedulePersist();
         }
 
         function updateRowValue(index, field, val) {
@@ -948,6 +1054,7 @@
         function addMeasurementRow() {
             const last = measurements.length > 0 ? measurements[measurements.length - 1] : { hours: 0, vel: 2.0, temp: 45 };
             const row = {
+                date: last.date ? addDaysIso(last.date, 2) : null,
                 hours: last.hours + 24,
                 vel: parseFloat((last.vel * 1.18).toFixed(2)),
                 temp: last.temp + 3
@@ -1272,6 +1379,7 @@
             updateChart(sorted, regVel, limits, velThreshold, tFailVel);
             updatePartChart(sorted, selectedOilKeys().filter(k => OIL_METRICS[k].sec && hasOilData(k)));
             renderOilDiagnosis(diag);
+            paintAllCells();
             evaluateRufDiagnosis();
             schedulePersist();
         }
@@ -1439,6 +1547,10 @@
                             titleFont: { family: 'JetBrains Mono', size: 11 },
                             bodyFont: { family: 'JetBrains Mono', size: 11.5 },
                             callbacks: {
+                                title: function(items) {
+                                    const p = data.find(d => d.hours === items[0].parsed.x);
+                                    return p && p.date ? `${fmtDate(p.date)} · ${p.hours} h` : `${items[0].parsed.x} h`;
+                                },
                                 label: function(context) {
                                     const unit = context.dataset.yAxisID === 'y1' ? oilCfg.unit : 'mm/s';
                                     return ` ${context.dataset.label}: ${context.parsed.y} ${unit} @ ${context.parsed.x} hrs`;
@@ -2049,6 +2161,17 @@ ${oilReportLines}
             }
         }
 
+        function chartImageForPdf(chart, heightPx) {
+            const wrap = chart.canvas.parentElement;
+            const prev = wrap.style.height;
+            wrap.style.height = `${heightPx}px`;
+            chart.resize();
+            const image = { dataUrl: chart.toBase64Image('image/png', 1), width: chart.canvas.width, height: chart.canvas.height };
+            wrap.style.height = prev;
+            chart.resize();
+            return image;
+        }
+
         async function exportCorporatePdf() {
             if (!currentAnalysis.lastPoint) {
                 showToast('Primero completa al menos una lectura para generar el PDF.', 'warning');
@@ -2069,6 +2192,7 @@ ${oilReportLines}
             const oilKeys = selectedOilKeys();
             const sorted = [...measurements].sort((a, b) => a.hours - b.hours);
             const rows = sorted.map(r => [
+                fmtDate(r.date),
                 String(r.hours),
                 String(r.vel),
                 ...oilKeys.map(k => (r[k] !== undefined && r[k] !== null ? String(r[k]) : '—')),
@@ -2076,19 +2200,24 @@ ${oilReportLines}
             ]);
 
             const sections = [
-                { heading: 'Vibración y prognóstico RUL', image: { dataUrl: chartInstance.toBase64Image('image/png', 1), width: chartInstance.canvas.width, height: chartInstance.canvas.height } },
+                { heading: 'Vibración y prognóstico RUL', image: chartImageForPdf(chartInstance, 560) },
                 { heading: 'Medición histórica', table: { headers: headers.slice(0, -1), rows } }
             ];
 
             if (partChartInstance && !document.getElementById('part-chart-wrap').classList.contains('hidden')) {
-                sections.push({ heading: 'Partículas ISO 4406 y PQ', image: { dataUrl: partChartInstance.toBase64Image('image/png', 1), width: partChartInstance.canvas.width, height: partChartInstance.canvas.height } });
+                sections.push({ heading: 'Partículas ISO 4406 y PQ', image: chartImageForPdf(partChartInstance, 300) });
             }
 
             const oilDiag = currentAnalysis.oilDiagnosis;
-            const oilParagraphs = [oilDiag.title];
-            oilDiag.rules.forEach(r => {
-                oilParagraphs.push(`${r.title}. Acción: ${r.actions.join(' ')}`);
-            });
+            const oilParagraphs = [];
+            if (oilDiag.rules.length) {
+                oilDiag.rules.forEach(r => {
+                    oilParagraphs.push({ text: r.title, bold: true });
+                    oilParagraphs.push(`Acción: ${r.actions.join(' ')}`);
+                });
+            } else {
+                oilParagraphs.push(oilDiag.title);
+            }
             sections.push({ heading: 'Diagnóstico por aceite', paragraphs: oilParagraphs, tone: oilDiag.level });
 
             sections.push({
@@ -2101,17 +2230,20 @@ ${oilReportLines}
                 tone: oilDiag.level === 'normal' ? 'normal' : oilDiag.level
             });
 
-            await generateCorporatePdf({
-                title: 'Reporte RUF & RUL Predictivo',
-                subtitle: 'ISO 20816-3 · Análisis de vibración y aceite · CPF Ingeniería Ltda',
+            const saved = await generateCorporatePdf({
+                title: 'RUF & RUL Predictivo',
+                subtitle: `${tag} · ${desc} · ISO 20816-3`,
+                reference: `RUF-${safeTag}-${stamp.replace(/-/g, '')}`,
+                status: {
+                    text: `ZONA ${currentAnalysis.isoZone} · ${oilDiag.level === 'critical' ? 'CRÍTICO' : oilDiag.level === 'warning' ? 'ALERTA' : 'NORMAL'}`,
+                    tone: currentAnalysis.isoZone === 'D' || oilDiag.level === 'critical' ? 'critical' : currentAnalysis.isoZone === 'C' || oilDiag.level === 'warning' ? 'warning' : 'normal'
+                },
                 fileName: `RUF-RUL_${safeTag}_${stamp}.pdf`,
                 meta: [
                     { label: 'TAG del equipo', value: tag },
-                    { label: 'Descripción', value: desc },
                     { label: 'Aviso SAP / prioridad', value: `${sap} (${priority})` },
                     { label: 'Fecha de emisión', value: stamp },
-                    { label: 'Grupo ISO 20816-3', value: groupText },
-                    { label: 'Tipo de fundación', value: supportText }
+                    { label: 'Descripción', value: desc, wide: true }
                 ],
                 kpis: [
                     { label: 'Vibración RMS', value: `${currentAnalysis.lastPoint.vel.toFixed(2)} mm/s`, tone: currentAnalysis.isoZone === 'D' ? 'critical' : 'navy' },
@@ -2120,9 +2252,9 @@ ${oilReportLines}
                     { label: 'RUL tribología', value: document.getElementById('kpi-oil-rul-hours').textContent, tone: oilDiag.level === 'critical' ? 'critical' : 'navy' }
                 ],
                 sections,
-                signatures: ['Elaborado por', 'Revisado por', 'Aprobado por']
+                background: true
             });
-            showToast('PDF generado correctamente.', 'success');
+            if (saved) showToast('PDF descargado correctamente.', 'success');
         }
 
         function init() {
@@ -2162,6 +2294,7 @@ ${oilReportLines}
             parseAndLoadCsv,
             updateRowValue,
             liveRowValue,
+            updateRowDate,
             exportCorporatePdf,
             addMeasurementRow,
             removeMeasurementRow,
