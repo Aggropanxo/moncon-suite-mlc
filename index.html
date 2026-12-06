@@ -33,8 +33,54 @@
     .hero-shadow {
       box-shadow: 0 24px 60px -24px rgba(11, 37, 69, 0.65);
     }
+    .kpi-exec-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 0.875rem;
+      padding: 0.9rem 1rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      text-decoration: none;
+    }
+    .kpi-exec-card:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(125, 211, 252, 0.45);
+      box-shadow: 0 14px 28px -14px rgba(2, 6, 23, 0.55);
+    }
+    .kpi-exec-card--crit {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(251, 113, 133, 0.38);
+      border-left: 3px solid var(--status-crit, #EF4444);
+    }
+    .kpi-exec-card--crit:hover {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.65);
+    }
+    html[data-theme="dark"] .kpi-exec-card {
+      background: rgba(17, 24, 39, 0.68);
+      border-color: rgba(148, 163, 184, 0.18);
+    }
+    html[data-theme="dark"] .kpi-exec-card:hover {
+      background: rgba(30, 41, 59, 0.85);
+      border-color: var(--status-info-border, rgba(56, 189, 248, 0.45));
+    }
+    html[data-theme="dark"] .kpi-exec-card--crit {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.42);
+      border-left: 3px solid var(--status-crit, #EF4444);
+    }
+    html[data-theme="dark"] .kpi-exec-card--crit:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(248, 113, 113, 0.68);
+    }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -45,9 +91,9 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
-  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-06l"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -61,18 +107,13 @@
 
   <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
     <div class="max-w-[1500px] mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON · CENTRO DE OPERACIONES</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
         </div>
-        <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MONCON · CENTRO DE OPERACIONES</h1>
-            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">CMP</span>
-          </div>
-          <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Monitoreo de condiciones y confiabilidad de activos</p>
-        </div>
+        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Monitoreo de condiciones y confiabilidad de activos</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -90,77 +131,171 @@
 
   <main class="max-w-[1500px] w-full mx-auto px-4 lg:px-8 py-6 space-y-6 flex-1">
 
-    <!-- HERO / RESUMEN -->
+    <!-- HERO / PANEL DE CONTROL EJECUTIVO -->
     <section class="mp-hero relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B2545] via-[#0B2545] to-[#123B6D] text-white p-6 lg:p-8 hero-shadow">
       <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-sky-400/10 blur-3xl"></div>
       <div class="absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl"></div>
 
-      <div class="relative grid lg:grid-cols-12 gap-6 items-center">
-        <div class="lg:col-span-7">
-          <div class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">
-            <span class="h-px w-8 bg-sky-400/70"></span>
-            Panel de control
+      <div class="relative space-y-6">
+        <!-- Encabezado y Saludo Ejecutivo -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pb-5 border-b border-white/10">
+          <div class="max-w-3xl">
+            <div class="flex items-center gap-2.5 text-[10px] font-bold uppercase tracking-[0.22em] text-sky-300">
+              <span class="h-px w-8 bg-sky-400/70"></span>
+              Panel de control ejecutivo
+            </div>
+
+            <h2 class="mt-2.5 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
+              <span id="welcomeGreeting">Bienvenido,</span>
+              <span id="welcomeName" class="text-sky-200">equipo</span>
+            </h2>
+
+            <p class="mt-2.5 text-sm leading-relaxed text-blue-100/85">
+              Supervisa en tiempo real el cumplimiento de ciclos, hallazgos de terreno, análisis predictivo RUF/RUL,
+              telemetría Dynamox, adherencia de gestión SAP, emisión de informes técnicos OM y el mapa interactivo multi-nivel de planta.
+            </p>
           </div>
 
-          <h2 class="mt-3 text-2xl sm:text-3xl xl:text-4xl font-extrabold tracking-tight leading-tight">
-            <span id="welcomeGreeting">Bienvenido,</span>
-            <span id="welcomeName" class="text-sky-200">equipo</span>
-          </h2>
-
-          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-blue-100/80">
-            Controla el cumplimiento de ciclos, registra hallazgos de terreno, anticipa fallas con
-            análisis RUF/RUL y consulta la biblioteca técnica. Una vista única para priorizar el trabajo
-            del equipo de confiabilidad.
-          </p>
-
-          <div class="mt-5 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold shrink-0">
             <span id="welcomeRole" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-400/15 text-sky-200 border border-sky-400/30">
               <i class="fa-solid fa-user-shield text-[10px]"></i> Rol
             </span>
-            <span id="welcomeDate" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+            <span id="welcomeWeekBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-400/15 text-indigo-200 border border-indigo-400/30 mono tabular-nums">
+              <i class="fa-solid fa-calendar-week text-[10px]"></i> PMS—
+            </span>
+            <span id="welcomeDate" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums">
               <i class="fa-regular fa-calendar text-[10px]"></i> —
             </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/75 border border-white/10">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10">
               <i class="fa-solid fa-lock text-[10px]"></i> Sesión Firebase
             </span>
           </div>
         </div>
 
-        <div class="lg:col-span-5 grid grid-cols-2 gap-3">
-          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
-              <span>Hallazgos activos</span>
-              <i class="fa-solid fa-triangle-exclamation text-amber-300"></i>
+        <!-- GRILLA DE 8 TARJETAS KPI EJECUTIVAS (2 FILAS x 4 COLUMNAS) -->
+        <div class="space-y-4">
+          <!-- Fila 1 — Salud y Condición de Planta -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
+              <span><i class="fa-solid fa-heart-pulse text-rose-300 mr-1.5"></i>Salud y Condición de Planta</span>
+              <span class="hidden sm:inline text-blue-100/60 font-semibold normal-case tracking-normal">Haz clic en cualquier indicador para abrir su módulo</span>
             </div>
-            <div id="statHallazgosActivos" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
-            <div class="text-[10px] text-blue-100/60 mt-0.5">Pendientes de cierre</div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <!-- 1. Críticos Activos -->
+              <a href="./mapa-planta.html" class="kpi-exec-card kpi-exec-card--crit group" title="Abrir Mapa Interactivo Multi-Nivel de Planta">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-rose-200">
+                  <span>Críticos Activos</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-fire text-rose-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiCriticosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiCriticosActivosSub" class="text-[11px] text-rose-100/80 mt-1 truncate">Cargando activos_criticos…</div>
+              </a>
+
+              <!-- 2. Hallazgos Activos -->
+              <a href="./hallazgos.html" class="kpi-exec-card group" title="Abrir Hallazgos y Seguimiento en Terreno">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Hallazgos Activos</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiHallazgosActivos" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiHallazgosActivosSub" class="text-[11px] text-blue-100/70 mt-1 truncate">Pendientes de cierre en terreno</div>
+              </a>
+
+              <!-- 3. Equipos MH / Avance Ciclo -->
+              <a href="./ciclos.html" class="kpi-exec-card group" title="Abrir Control de Ciclos y Proyección PMS">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Equipos MH / Avance Ciclo</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-gauge-high text-sky-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiEquiposCiclo" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiEquiposCicloSub" class="text-[11px] text-sky-200/90 font-semibold mt-1 truncate tabular-nums">Calculando % cumplimiento ciclo…</div>
+              </a>
+
+              <!-- 4. Dynamox Sin Gateway / Atrasados -->
+              <a href="./sensores-dynamox.html" class="kpi-exec-card group" title="Abrir Control de Sensores Dynamox">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Dynamox Sin GW / &gt;15d</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-tower-broadcast text-cyan-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiDynamoxAlerta" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiDynamoxAlertaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Sin gateway o &gt; 15 días sin descarga</div>
+              </a>
+            </div>
           </div>
 
-          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
-              <span>Críticos</span>
-              <i class="fa-solid fa-fire text-rose-300"></i>
+          <!-- Fila 2 — Gestión SAP y Respaldos OM -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-200/80">
+              <span><i class="fa-solid fa-clipboard-list text-emerald-300 mr-1.5"></i>Gestión SAP y Respaldos OM</span>
+              <span id="sapKpiPeriodLabel" class="text-blue-100/65 font-semibold normal-case tracking-normal mono tabular-nums">Semana SAP activa</span>
             </div>
-            <div id="statHallazgosCrit" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
-            <div class="text-[10px] text-blue-100/60 mt-0.5">Prioridad de intervención</div>
-          </div>
 
-          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
-              <span>Planes activos</span>
-              <i class="fa-solid fa-diagram-project text-sky-300"></i>
-            </div>
-            <div id="statCiclosTotal" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
-            <div class="text-[10px] text-blue-100/60 mt-0.5">Equipos MH en faena</div>
-          </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <!-- 5. Adherencia PMS Semanal -->
+              <a href="./control-sap.html" class="kpi-exec-card group" title="Abrir Control Gestión SAP (PMS & KPI)">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Adherencia PMS Semanal</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i id="kpiSapAdherenciaIcon" class="fa-solid fa-bullseye text-emerald-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiSapAdherencia" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiSapAdherenciaSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Programa semanal vs. Meta 90%</div>
+              </a>
 
-          <div class="rounded-xl border border-white/10 bg-white/10 p-4 backdrop-blur-sm">
-            <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-blue-100/70">
-              <span>En seguimiento</span>
-              <i class="fa-solid fa-crosshairs text-purple-300"></i>
+              <!-- 6. Notificados SIN Adjunto -->
+              <a href="./informes-om.html" class="kpi-exec-card group" title="Abrir Informes Técnicos OM / Respaldo SAP">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Notificados SIN Adjunto</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-circle-exclamation text-amber-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiSapSinAdjunto" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiSapSinAdjuntoSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">OM en estado NOTI pendientes de informe</div>
+              </a>
+
+              <!-- 7. Para Reprogramar (REPROG) -->
+              <a href="./control-sap.html" class="kpi-exec-card group" title="Ver Bandeja de Reprogramación en Control SAP">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Para Reprogramar (REPROG)</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-xmark text-rose-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiSapReprog" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiSapReprogSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">PMS pendientes / bandeja REPROG</div>
+              </a>
+
+              <!-- 8. Emergentes Semana -->
+              <a href="./control-sap.html" class="kpi-exec-card group" title="Ver Órdenes Emergentes en Control SAP">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-blue-100/75">
+                  <span>Emergentes Semana</span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-bolt text-amber-300"></i>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition"></i>
+                  </span>
+                </div>
+                <div id="kpiSapEmergentes" class="mt-2 text-2xl sm:text-[1.7rem] font-extrabold text-white mono tabular-nums mp-tabular">—</div>
+                <div id="kpiSapEmergentesSub" class="text-[11px] text-blue-100/70 mt-1 truncate tabular-nums">Órdenes emergentes atendidas</div>
+              </a>
             </div>
-            <div id="statCiclosSeg" class="mt-2 text-2xl font-extrabold text-white mono">—</div>
-            <div class="text-[10px] text-blue-100/60 mt-0.5">Ciclo distinto a 30D</div>
           </div>
         </div>
       </div>
@@ -171,10 +306,10 @@
       <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">Módulos de trabajo</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Herramientas integradas para el ciclo completo de confiabilidad.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Suite integral para el ciclo operativo de monitoreo de condición, telemetría y respaldos SAP.</p>
         </div>
         <span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-500">
-          <i class="fa-solid fa-layer-group text-blue-600 mr-1"></i> <span id="moduleCountBadge">5 módulos</span>
+          <i class="fa-solid fa-layer-group text-blue-600 mr-1"></i> <span id="moduleCountBadge">9 módulos</span>
         </span>
       </div>
 
@@ -192,7 +327,7 @@
             </div>
             <div>
               <h3 class="text-base font-extrabold text-slate-900">Control de Ciclos</h3>
-              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Consolidado SAP, proyección PMS y seguimiento de vencimientos por equipo.</p>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Consolidado SAP, avance por área real, proyección PMS y vencimientos por equipo.</p>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
@@ -233,13 +368,97 @@
               </span>
             </div>
             <div>
-              <h3 class="text-base font-extrabold text-slate-900">RUF & RUL Predictivo</h3>
+              <h3 class="text-base font-extrabold text-slate-900">RUF &amp; RUL Predictivo</h3>
               <p class="text-xs text-slate-500 mt-1 leading-relaxed">Severidad ISO 20816-3, tendencia de aceite y prognosis para decidir a tiempo.</p>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
             <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">ISO 20816-3</span>
             <span class="rounded-lg bg-purple-50 border border-purple-200 px-2 py-1.5 font-semibold text-purple-700">RUL dual</span>
+          </div>
+        </a>
+
+        <a href="./sensores-dynamox.html" class="glass-card mp-card mp-card--interactive mp-card--info rounded-2xl p-5 hover:border-sky-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 text-lg group-hover:bg-sky-600 group-hover:text-white transition">
+                <i class="fa-solid fa-tower-broadcast"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-sky-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Sensores Dynamox</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Telemetría DynaLogger, estado de Gateways, alertas de batería y rutas de descarga.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">Gateway / App</span>
+            <span class="rounded-lg bg-amber-50 border border-amber-200 px-2 py-1.5 font-semibold text-amber-700">Ruta PDF</span>
+          </div>
+        </a>
+
+        <a href="./control-sap.html" class="glass-card mp-card mp-card--interactive mp-card--ok rounded-2xl p-5 hover:border-emerald-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 text-lg group-hover:bg-emerald-600 group-hover:text-white transition">
+                <i class="fa-solid fa-clipboard-list"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-emerald-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Control Gestión SAP</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Adherencia PMS semanal, control de adjuntos KPI, cierres CTEC, emergentes y REPROG.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">IW38 / IW39</span>
+            <span class="rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1.5 font-semibold text-emerald-700">Adherencia KPI</span>
+          </div>
+        </a>
+
+        <a href="./informes-om.html" class="glass-card mp-card mp-card--interactive mp-card--info rounded-2xl p-5 hover:border-blue-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 text-lg group-hover:bg-blue-600 group-hover:text-white transition">
+                <i class="fa-solid fa-file-shield"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-blue-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Informes Técnicos OM</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Emisión de respaldos PDF por equipo MH, línea base de componentes y enlace automático SAP.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">Respaldo OM</span>
+            <span class="rounded-lg bg-blue-50 border border-blue-200 px-2 py-1.5 font-semibold text-blue-700">PDF Oficial</span>
+          </div>
+        </a>
+
+        <a href="./mapa-planta.html" class="glass-card mp-card mp-card--interactive mp-card--crit rounded-2xl p-5 hover:border-rose-300 hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700 text-lg group-hover:bg-rose-600 group-hover:text-white transition">
+                <i class="fa-solid fa-map-location-dot"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-rose-700 flex items-center gap-1">
+                Abrir <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
+              </span>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Mapa Multi-Nivel</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">Vista satelital y esquemática por niveles (-2 a +3) con concentración de criticidad por área.</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
+            <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">6 Niveles</span>
+            <span class="rounded-lg bg-rose-50 border border-rose-200 px-2 py-1.5 font-semibold text-rose-700">Geolocalizado</span>
           </div>
         </a>
 
@@ -260,7 +479,7 @@
           </div>
           <div class="grid grid-cols-2 gap-2 mt-5 pt-3 border-t border-slate-200 text-[10px]">
             <span class="rounded-lg bg-slate-50 border border-slate-200 px-2 py-1.5 font-semibold text-slate-500">3 perfiles</span>
-            <span class="rounded-lg bg-blue-50 border border-blue-200 px-2 py-1.5 font-semibold text-blue-700"><span id="statUsuariosTotal" class="mono">—</span> <span id="statUsuariosLabel">registrados</span></span>
+            <span class="rounded-lg bg-blue-50 border border-blue-200 px-2 py-1.5 font-semibold text-blue-700"><span id="statUsuariosTotal" class="mono tabular-nums">—</span> <span id="statUsuariosLabel">registrados</span></span>
           </div>
         </a>
 
@@ -354,6 +573,18 @@
           <a href="./ruf-rul.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-cyan-50 border border-slate-200 hover:border-cyan-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-cyan-700 transition">
             <i class="fa-solid fa-chart-line text-cyan-600"></i> RUF/RUL
           </a>
+          <a href="./sensores-dynamox.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-sky-700 transition">
+            <i class="fa-solid fa-tower-broadcast text-sky-600"></i> Dynamox
+          </a>
+          <a href="./control-sap.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-emerald-700 transition">
+            <i class="fa-solid fa-clipboard-list text-emerald-600"></i> Control SAP
+          </a>
+          <a href="./informes-om.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition">
+            <i class="fa-solid fa-file-shield text-blue-600"></i> Informes OM
+          </a>
+          <a href="./mapa-planta.html" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-rose-700 transition">
+            <i class="fa-solid fa-map-location-dot text-rose-600"></i> Mapa Planta
+          </a>
           <a href="./usuarios.html" data-roles="administrador" class="flex items-center gap-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
             <i class="fa-solid fa-users-gear text-slate-600"></i> Usuarios
           </a>
@@ -376,13 +607,44 @@
 
   <script type="module">
     import { db, ref, onValue } from './js/firebase-config.js';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-06g';
+    import {
+      construirIndiceCiclosPorEquipo,
+      obtenerInfoSemanaPms,
+      esCodigoMhValido
+    } from './js/ciclos-sync.js?v=2026-12-06g';
+
+    const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
+    const ALIAS_CRIT = CONFIG_PLANTA.aliasCriticidad || {};
+    const EQUIPOS_BASE_FAENA = 246;
+    const META_SAP_STORAGE_KEY = 'moncon_sap_meta_kpi_v1';
 
     const dot = document.getElementById('syncDot');
     const txt = document.getElementById('syncText');
     const errors = new Set();
 
-    function isValidMhCode(code) {
-      return /^MH\d{3,6}[A-Z]?$/.test(String(code || '').trim().toUpperCase());
+    // Estado vivo compartido entre listeners de Firebase
+    const state = {
+      activosRaw: {},
+      historialRaw: {},
+      hallazgosRaw: {},
+      ciclosRecordsRaw: [],
+      ciclosConfigRaw: {},
+      dynamoxRaw: {},
+      sapRaw: {}
+    };
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    }
+
+    function loadMetaSapKpi() {
+      try {
+        const val = Number(localStorage.getItem(META_SAP_STORAGE_KEY));
+        if (Number.isFinite(val) && val >= 50 && val <= 100) return Math.round(val);
+      } catch (e) {}
+      return 90;
     }
 
     function formatNow() {
@@ -403,10 +665,11 @@
       return `${dd}-${mm}-${yyyy}`;
     }
 
-    function markOk() {
+    function markOk(node) {
+      if (node) errors.delete(node);
       if (errors.size > 0) return;
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      txt.textContent = 'Sincronizado en vivo · Firebase v3';
+      txt.textContent = 'Sincronizado en vivo · Firebase RTDB';
       txt.className = 'text-blue-100/80';
       const upd = document.getElementById('systemUpdated');
       if (upd) upd.textContent = formatNow();
@@ -434,6 +697,399 @@
       }
     }
 
+    // -------------------------------------------------------------------------
+    // Normalizadores idénticos a mapa-planta.js, dynamox.js y control-sap.js
+    // -------------------------------------------------------------------------
+
+    function normalizeCriticidadToken(raw) {
+      if (raw === null || raw === undefined) return null;
+      const clean = String(raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase()
+        .replace(/[\s/-]+/g, '_');
+
+      if (!clean) return null;
+      if (clean === 'CRITICO' || clean === 'CRITICA' || clean === 'ROJO' || clean === 'ALARMA' || clean === 'EMERGENCIA' || clean === 'D' || clean === 'ZONA_D') return 'CRITICO';
+      if (clean === 'ALERTA' || clean === 'AMBAR' || clean === 'AMARILLO' || clean === 'ADVERTENCIA' || clean === 'ALTA' || clean === 'MEDIA' || clean === 'C' || clean === 'ZONA_C') return 'ALERTA';
+      if (clean === 'NORMAL' || clean === 'VERDE' || clean === 'OK' || clean === 'BUENO' || clean === 'OPTIMO' || clean === 'A' || clean === 'B') return 'NORMAL';
+      if (clean === 'DETENIDO' || clean === 'SIN_DATOS' || clean === 'SIN_DATO' || clean === 'NO_MEDIDO' || clean === 'FUERA_DE_SERVICIO' || clean === 'FUERA_DE_LINEA' || clean === 'STAND_BY' || clean === 'GRIS') return 'DETENIDO';
+
+      const alias = ALIAS_CRIT[clean];
+      return alias || null;
+    }
+
+    const CRIT_ORDER = { CRITICO: 0, ALERTA: 1, NORMAL: 2, DETENIDO: 3 };
+
+    function resolveAssetCriticality(mh, raw) {
+      const directCandidates = [
+        raw && raw.criticidad,
+        raw && raw.criticidadActual,
+        raw && raw.criticidadGlobal,
+        raw && raw.estado,
+        raw && raw.status,
+        raw && raw.nivelCriticidad
+      ];
+      for (const cand of directCandidates) {
+        const norm = normalizeCriticidadToken(cand);
+        if (norm) return norm;
+      }
+
+      const compsRaw = raw && raw.componentes
+        ? (Array.isArray(raw.componentes) ? raw.componentes : Object.values(raw.componentes))
+        : [];
+      let worstComp = null;
+      compsRaw.filter(Boolean).forEach((c) => {
+        const norm = normalizeCriticidadToken(c.criticidad || c.estado);
+        if (norm && (!worstComp || CRIT_ORDER[norm] < CRIT_ORDER[worstComp])) {
+          worstComp = norm;
+        }
+      });
+      if (worstComp) return worstComp;
+
+      const reports = Object.values(state.historialRaw || {})
+        .filter((r) => r && String(r.mh || '').trim().toUpperCase() === mh)
+        .sort((a, b) => {
+          const fa = String(a.fechaInspeccion || '');
+          const fb = String(b.fechaInspeccion || '');
+          if (fa !== fb) return fb.localeCompare(fa);
+          return Number(b.timestamp || 0) - Number(a.timestamp || 0);
+        });
+      if (reports.length) {
+        const fromHist = normalizeCriticidadToken(reports[0].criticidadGlobal);
+        if (fromHist) return fromHist;
+      }
+
+      const activeFindings = Object.values(state.hallazgosRaw || {}).filter((h) => {
+        if (!h) return false;
+        const eq = String(h.equipo || '').trim().toUpperCase();
+        if (eq !== mh) return false;
+        const st = String(h.estado || '').trim().toUpperCase();
+        return st !== 'RESUELTO' && st !== 'CERRADO';
+      });
+      if (activeFindings.length) {
+        let worstFinding = null;
+        activeFindings.forEach((f) => {
+          const norm = normalizeCriticidadToken(f.severidad || f.criticidad);
+          if (norm && (!worstFinding || CRIT_ORDER[norm] < CRIT_ORDER[worstFinding])) {
+            worstFinding = norm;
+          }
+        });
+        if (worstFinding) return worstFinding;
+      }
+
+      return 'DETENIDO';
+    }
+
+    function parseFlexibleIsoDate(raw) {
+      if (raw === null || raw === undefined) return '';
+      if (typeof raw === 'number' && Number.isFinite(raw) && raw > 30000 && raw < 70000) {
+        const epoch = new Date(1899, 11, 30);
+        epoch.setDate(epoch.getDate() + Math.floor(raw));
+        return `${epoch.getFullYear()}-${String(epoch.getMonth() + 1).padStart(2, '0')}-${String(epoch.getDate()).padStart(2, '0')}`;
+      }
+      const s = String(raw).trim();
+      if (!s) return '';
+      let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (m) {
+        return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+      }
+      m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+      if (m) {
+        let first = Number(m[1]);
+        let second = Number(m[2]);
+        let y = Number(m[3]);
+        if (y < 100) y += 2000;
+        let d = first;
+        let mo = second;
+        if (second > 12 && first <= 12) { mo = first; d = second; }
+        return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function calcDaysElapsed(isoStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr || ''))) return null;
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const target = new Date(y, m - 1, d);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diff = Math.round((today.getTime() - target.getTime()) / 86400000);
+      return diff < 0 ? 0 : diff;
+    }
+
+    function normalizeDynamoxConexion(raw) {
+      const s = String(raw == null ? '' : raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
+      if (!s) return 'SIN_GATEWAY';
+      if (s === 'FUERA_DE_SERVICIO' || /FUERA\s*DE\s*SERVICIO|F\/S|^FS$|OUT\s*OF\s*SERVICE|DECOMMISSIONED|INACTIVO|DESINSTALADO|DETENIDO/.test(s)) {
+        return 'FUERA_DE_SERVICIO';
+      }
+      if (s === 'EN_LINEA' || /EN\s*LINEA|ONLINE|CON\s*GATEWAY|CONECTADO|ACTIVO/.test(s) || (s.includes('GATEWAY') && !s.includes('SIN'))) {
+        return 'EN_LINEA';
+      }
+      return 'SIN_GATEWAY';
+    }
+
+    function normalizeSapWeek(raw) {
+      const s = String(raw == null ? '' : raw).trim().toUpperCase();
+      if (!s) return obtenerInfoSemanaPms(new Date()).code;
+      let m = s.match(/PMS\s*(\d{1,2})\s*[-/]\s*(\d{4})/);
+      if (m) return `PMS${String(Number(m[1])).padStart(2, '0')}-${m[2]}`;
+      m = s.match(/^(\d{4})\s*[-/]?\s*[SW](\d{1,2})$/);
+      if (m) return `PMS${String(Number(m[2])).padStart(2, '0')}-${m[1]}`;
+      m = s.match(/^(?:PMS|SEM(?:ANA)?|S|W)?\s*(\d{1,2})$/);
+      if (m && Number(m[1]) >= 1 && Number(m[1]) <= 53) {
+        return `PMS${String(Number(m[1])).padStart(2, '0')}-${new Date().getFullYear()}`;
+      }
+      const iso = parseFlexibleIsoDate(raw);
+      return iso ? obtenerInfoSemanaPms(iso).code : s;
+    }
+
+    function weekSortValue(pmsCode) {
+      const m = String(pmsCode || '').match(/PMS(\d{2})-(\d{4})/);
+      return m ? Number(m[2]) * 100 + Number(m[1]) : 0;
+    }
+
+    function normalizeSapTipo(raw) {
+      const s = String(raw == null ? '' : raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
+      if (!s) return 'PMS_PROGRAMADO';
+      if (s === 'EMERGENTE' || /EMERG|URG|PM03|ZEM|IMPREV|NO\s*PROG/.test(s)) return 'EMERGENTE';
+      if (s === 'CORRECTIVO' || /CORR|PM04|ZCO|FALLA/.test(s)) return 'CORRECTIVO';
+      return 'PMS_PROGRAMADO';
+    }
+
+    function normalizeSapEstado(raw) {
+      const s = String(raw == null ? '' : raw)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toUpperCase();
+      if (!s) return 'PENDIENTE';
+      if (/\bCTEC\b|\bTECO\b|\bCLSD\b|CERR/.test(s)) return 'CTEC';
+      if (/\bNOTI\b|\bCNF\b|\bPCNF\b|NOTIF|EJEC|REALIZ/.test(s)) return 'NOTI';
+      return 'PENDIENTE';
+    }
+
+    // -------------------------------------------------------------------------
+    // Renderizado reactivo de las 8 tarjetas KPI Ejecutivas
+    // -------------------------------------------------------------------------
+
+    function renderPlantHealthKpis() {
+      // 1. Críticos Activos (activos_criticos cruzado con componentes, historial_informes y hallazgos)
+      const activosEntries = Object.entries(state.activosRaw || {})
+        .filter(([k, v]) => v && typeof v === 'object' && esCodigoMhValido(k));
+
+      let criticosCount = 0;
+      let alertaCount = 0;
+      activosEntries.forEach(([rawKey, val]) => {
+        const mh = String(rawKey).trim().toUpperCase();
+        const crit = resolveAssetCriticality(mh, val);
+        if (crit === 'CRITICO') criticosCount += 1;
+        else if (crit === 'ALERTA') alertaCount += 1;
+      });
+
+      // Respaldo si activos_criticos aún está vacío: equipos MH únicos con hallazgo crítico activo
+      const hallazgosList = state.hallazgosRaw
+        ? (Array.isArray(state.hallazgosRaw) ? state.hallazgosRaw : Object.values(state.hallazgosRaw))
+        : [];
+      const hallazgosMh = hallazgosList.filter((x) => x && esCodigoMhValido(x.equipo));
+      const hallazgosActivos = hallazgosMh.filter((x) => String(x.estado || '').toUpperCase() === 'ACTIVO');
+      const hallazgosCrit = hallazgosActivos.filter((x) => String(x.severidad || '').toUpperCase() === 'CRITICA');
+
+      if (activosEntries.length === 0 && hallazgosCrit.length > 0) {
+        criticosCount = new Set(hallazgosCrit.map((h) => String(h.equipo).trim().toUpperCase())).size;
+      }
+
+      setText('kpiCriticosActivos', criticosCount.toLocaleString('es-CL'));
+      setText(
+        'kpiCriticosActivosSub',
+        activosEntries.length > 0
+          ? `${alertaCount} en alerta · ${activosEntries.length} en activos_criticos`
+          : (hallazgosCrit.length > 0 ? `${hallazgosCrit.length} hallazgo(s) crítico(s) en terreno` : 'Sin equipos en estado crítico')
+      );
+
+      // 2. Hallazgos Activos (hallazgos.html)
+      setText('kpiHallazgosActivos', hallazgosActivos.length.toLocaleString('es-CL'));
+      setText(
+        'kpiHallazgosActivosSub',
+        hallazgosCrit.length > 0
+          ? `${hallazgosCrit.length} severidad crítica · Pendientes cierre`
+          : 'Pendientes de cierre en terreno'
+      );
+
+      // 3. Equipos MH / Avance Ciclo (ciclos.html)
+      const extraDynamoxTags = Object.values(state.dynamoxRaw || {})
+        .filter((s) => s && typeof s === 'object' && esCodigoMhValido(s.tagEquipo))
+        .map((s) => ({ tagEquipo: String(s.tagEquipo).trim().toUpperCase(), area: s.area || '' }));
+
+      const cicloIndex = construirIndiceCiclosPorEquipo({
+        recordsRaw: state.ciclosRecordsRaw,
+        configRaw: state.ciclosConfigRaw,
+        activosRaw: state.activosRaw,
+        extraEquipments: extraDynamoxTags
+      });
+
+      const totalConsolidado = cicloIndex.list.length;
+      const totalEquiposDisplay = totalConsolidado > 0 ? totalConsolidado : EQUIPOS_BASE_FAENA;
+      const medidosCiclo = cicloIndex.list.filter((x) => x.estadoCicloActual === 'MEDIDO_EN_CICLO').length;
+      const pendientesCiclo = cicloIndex.list.filter((x) => x.estadoCicloActual === 'PENDIENTE_EN_CICLO').length;
+      const pctCiclo = totalConsolidado > 0 ? Math.round((medidosCiclo / totalConsolidado) * 100) : 0;
+
+      setText('kpiEquiposCiclo', totalEquiposDisplay.toLocaleString('es-CL'));
+      setText(
+        'kpiEquiposCicloSub',
+        totalConsolidado > 0
+          ? `${pctCiclo}% cumplimiento ciclo (${medidosCiclo}/${totalConsolidado} · ${pendientesCiclo} pend.)`
+          : `${EQUIPOS_BASE_FAENA} equipos base · Sin registros en ciclo`
+      );
+    }
+
+    function renderDynamoxKpi() {
+      const raw = state.dynamoxRaw || {};
+      const sensors = Object.values(raw).filter((s) => s && typeof s === 'object');
+
+      let sinGwOrLate = 0;
+      let sinGw = 0;
+      let atrasados15d = 0;
+
+      sensors.forEach((s) => {
+        const conn = normalizeDynamoxConexion(s.estadoConexion);
+        if (conn === 'FUERA_DE_SERVICIO') return;
+        const iso = parseFlexibleIsoDate(s.fechaUltimaDescarga);
+        const days = calcDaysElapsed(iso);
+        const isSinGw = conn === 'SIN_GATEWAY';
+        const isLate = days === null || days > 15;
+        if (isSinGw) sinGw += 1;
+        if (isLate) atrasados15d += 1;
+        if (isSinGw || isLate) sinGwOrLate += 1;
+      });
+
+      setText('kpiDynamoxAlerta', sensors.length > 0 ? sinGwOrLate.toLocaleString('es-CL') : '0');
+      setText(
+        'kpiDynamoxAlertaSub',
+        sensors.length > 0
+          ? `${sinGw} sin gateway · ${atrasados15d} con > 15d (${sensors.length} total)`
+          : 'Sin sensores cargados en Dynamox'
+      );
+    }
+
+    function renderSapAndOmKpis() {
+      const raw = state.sapRaw || {};
+      const orders = Object.entries(raw)
+        .filter(([, v]) => v && typeof v === 'object')
+        .map(([k, v]) => ({
+          numeroOrden: String(v.numeroOrden || k).trim().toUpperCase(),
+          semanaPlanificada: normalizeSapWeek(v.semanaPlanificada || v.fechaProgramada),
+          tipoOrden: normalizeSapTipo(v.tipoOrden),
+          estadoSAP: normalizeSapEstado(v.estadoSAP),
+          tieneAdjunto: Boolean(v.tieneAdjunto),
+          reprogramado: Boolean(v.reprogramado)
+        }));
+
+      const currentPms = obtenerInfoSemanaPms(new Date()).code;
+      const metaKpi = loadMetaSapKpi();
+
+      // Determinar semana activa: si existe la semana calendario actual en RTDB se usa;
+      // de lo contrario se usa la semana cargada más reciente (mismo criterio de control-sap.js).
+      const availableWeeks = Array.from(new Set(orders.map((o) => o.semanaPlanificada).filter(Boolean)))
+        .sort((a, b) => weekSortValue(b) - weekSortValue(a) || b.localeCompare(a));
+
+      const targetWeek = availableWeeks.includes(currentPms)
+        ? currentPms
+        : (availableWeeks[0] || currentPms);
+
+      const weekOrders = orders.filter((o) => o.semanaPlanificada === targetWeek);
+
+      setText(
+        'sapKpiPeriodLabel',
+        orders.length > 0
+          ? `Semana activa: ${targetWeek}${targetWeek === currentPms ? ' (en curso)' : ''}`
+          : `Semana en curso: ${currentPms}`
+      );
+
+      // 5. Adherencia PMS Semanal
+      const pmsAll = weekOrders.filter((o) => o.tipoOrden === 'PMS_PROGRAMADO');
+      const pmsExec = pmsAll.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+      const adherenciaPct = pmsAll.length > 0 ? Math.round((pmsExec.length / pmsAll.length) * 1000) / 10 : null;
+
+      const adhEl = document.getElementById('kpiSapAdherencia');
+      const adhIcon = document.getElementById('kpiSapAdherenciaIcon');
+      if (adhEl) {
+        adhEl.textContent = adherenciaPct !== null ? `${adherenciaPct.toFixed(1)}%` : '0%';
+        adhEl.className = 'mt-2 text-2xl sm:text-[1.7rem] font-extrabold mono tabular-nums mp-tabular ' + (
+          adherenciaPct === null
+            ? 'text-white'
+            : adherenciaPct >= metaKpi
+              ? 'text-emerald-300'
+              : adherenciaPct >= metaKpi - 10
+                ? 'text-amber-300'
+                : 'text-rose-300'
+        );
+      }
+      if (adhIcon) {
+        adhIcon.className = 'fa-solid fa-bullseye ' + (
+          adherenciaPct === null || adherenciaPct >= metaKpi
+            ? 'text-emerald-300'
+            : adherenciaPct >= metaKpi - 10
+              ? 'text-amber-300'
+              : 'text-rose-300'
+        );
+      }
+      setText(
+        'kpiSapAdherenciaSub',
+        pmsAll.length > 0
+          ? `${pmsExec.length}/${pmsAll.length} PMS ejecutados · Meta ${metaKpi}%`
+          : `0/0 PMS en ${targetWeek} · Meta ${metaKpi}%`
+      );
+
+      // 6. Notificados SIN Adjunto (cruzando semana activa y respaldo global NOTI sin informe)
+      const notiSinAdjWeek = weekOrders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
+      const notiSinAdjGlobal = orders.filter((o) => o.estadoSAP === 'NOTI' && !o.tieneAdjunto).length;
+      const informesCount = Object.keys(state.historialRaw || {}).length;
+      const sinAdjDisplay = notiSinAdjWeek > 0 ? notiSinAdjWeek : notiSinAdjGlobal;
+
+      setText('kpiSapSinAdjunto', sinAdjDisplay.toLocaleString('es-CL'));
+      setText(
+        'kpiSapSinAdjuntoSub',
+        notiSinAdjWeek !== notiSinAdjGlobal
+          ? `${notiSinAdjWeek} en ${targetWeek} · ${notiSinAdjGlobal} global (${informesCount} inf. OM)`
+          : `${informesCount} informe(s) emitidos en historial OM`
+      );
+
+      // 7. Para Reprogramar (REPROG) en la semana activa
+      const reprogList = weekOrders.filter((o) => o.reprogramado || (o.tipoOrden === 'PMS_PROGRAMADO' && o.estadoSAP === 'PENDIENTE'));
+      const markedReprog = weekOrders.filter((o) => o.reprogramado).length;
+
+      setText('kpiSapReprog', reprogList.length.toLocaleString('es-CL'));
+      setText(
+        'kpiSapReprogSub',
+        reprogList.length > 0
+          ? `${markedReprog} marcadas REPROG · ${Math.max(0, reprogList.length - markedReprog)} PMS pend.`
+          : `Sin órdenes pendientes en ${targetWeek}`
+      );
+
+      // 8. Emergentes Semana (órdenes emergentes atendidas en la semana actual)
+      const emergAll = weekOrders.filter((o) => o.tipoOrden === 'EMERGENTE');
+      const emergAtendidas = emergAll.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+
+      setText('kpiSapEmergentes', emergAtendidas.length.toLocaleString('es-CL'));
+      setText(
+        'kpiSapEmergentesSub',
+        emergAll.length > 0
+          ? `${emergAtendidas.length} atendidas de ${emergAll.length} emergentes (${targetWeek})`
+          : `Sin emergentes registradas en ${targetWeek}`
+      );
+    }
+
     function renderWelcome(detail) {
       const profile = (detail && detail.profile) || (window.MonconAuth && window.MonconAuth.profile) || {};
       const role = (detail && detail.role) || (window.MonconAuth && window.MonconAuth.role) || '';
@@ -444,12 +1100,18 @@
 
       const hour = new Date().getHours();
       const greeting = hour < 12 ? 'Buenos días,' : (hour < 20 ? 'Buenas tardes,' : 'Buenas noches,');
+      const pmsNow = obtenerInfoSemanaPms(new Date()).code;
 
-      document.getElementById('welcomeGreeting').textContent = greeting;
-      document.getElementById('welcomeName').textContent = name;
-      document.getElementById('welcomeDate').textContent = formatDateLong();
-      document.getElementById('systemRole').textContent = labels[role] || '—';
-      document.getElementById('moduleCountBadge').textContent = role === 'administrador' ? '5 módulos' : '4 módulos';
+      setText('welcomeGreeting', greeting);
+      setText('welcomeName', name);
+      setText('welcomeDate', formatDateLong());
+      setText('systemRole', labels[role] || '—');
+      setText('moduleCountBadge', role === 'administrador' ? '9 módulos' : '8 módulos');
+
+      const weekBadge = document.getElementById('welcomeWeekBadge');
+      if (weekBadge) {
+        weekBadge.innerHTML = `<i class="fa-solid fa-calendar-week text-[10px]"></i> ${pmsNow}`;
+      }
 
       const roleChip = document.getElementById('welcomeRole');
       if (roleChip) {
@@ -464,59 +1126,84 @@
     }
 
     function startSync() {
-      onValue(ref(db, 'moncon_hallazgos_v4'), (snap) => {
-        markOk();
+      const nodeActivos = COL.activosCriticos || 'activos_criticos';
+      const nodeHistorial = COL.historialInformes || 'historial_informes';
+      const nodeHallazgos = COL.hallazgos || 'moncon_hallazgos_v4';
+      const nodeCiclosRec = COL.ciclosRecords || 'moncon_ciclos_records_v3';
+      const nodeCiclosCfg = COL.ciclosConfig || 'moncon_ciclos_config_v3';
+      const nodeDynamox = COL.sensoresDynamox || 'moncon_sensores_dynamox_v1';
+      const nodeControlSap = COL.controlSap || 'moncon_control_sap_v1';
+      const nodeUsuarios = COL.usuarios || 'usuarios';
+
+      onValue(ref(db, nodeActivos), (snap) => {
+        markOk(nodeActivos);
+        state.activosRaw = snap.val() || {};
+        renderPlantHealthKpis();
+      }, (err) => markError(nodeActivos, err));
+
+      onValue(ref(db, nodeHistorial), (snap) => {
+        markOk(nodeHistorial);
+        state.historialRaw = snap.val() || {};
+        renderPlantHealthKpis();
+        renderSapAndOmKpis();
+      }, (err) => markError(nodeHistorial, err));
+
+      onValue(ref(db, nodeHallazgos), (snap) => {
+        markOk(nodeHallazgos);
+        state.hallazgosRaw = snap.val() || {};
+        renderPlantHealthKpis();
+      }, (err) => markError(nodeHallazgos, err));
+
+      onValue(ref(db, nodeCiclosRec), (snap) => {
+        markOk(nodeCiclosRec);
         const val = snap.val();
-        const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-        const mh = list.filter(x => x && isValidMhCode(x.equipo));
-        const activos = mh.filter(x => x.estado === 'ACTIVO');
-        const criticos = activos.filter(x => x.severidad === 'CRITICA');
+        state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
+        renderPlantHealthKpis();
+      }, (err) => markError(nodeCiclosRec, err));
 
-        document.getElementById('statHallazgosActivos').textContent = activos.length;
-        document.getElementById('statHallazgosCrit').textContent = criticos.length;
-      }, (err) => markError('moncon_hallazgos_v4', err));
+      onValue(ref(db, nodeCiclosCfg), (snap) => {
+        markOk(nodeCiclosCfg);
+        state.ciclosConfigRaw = snap.val() || {};
+        renderPlantHealthKpis();
+      }, (err) => markError(nodeCiclosCfg, err));
 
-      onValue(ref(db, 'moncon_ciclos_records_v3'), (snap) => {
-        markOk();
-        const val = snap.val();
-        const list = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-        const equipos = new Set(list
-          .filter(x => x && isValidMhCode(x.e))
-          .map(x => String(x.e).trim().toUpperCase()));
-        document.getElementById('statCiclosTotal').textContent = equipos.size.toLocaleString('es-CL');
-      }, (err) => markError('moncon_ciclos_records_v3', err));
+      onValue(ref(db, nodeDynamox), (snap) => {
+        markOk(nodeDynamox);
+        state.dynamoxRaw = snap.val() || {};
+        renderDynamoxKpi();
+        renderPlantHealthKpis();
+      }, (err) => markError(nodeDynamox, err));
 
-      onValue(ref(db, 'moncon_ciclos_config_v3'), (snap) => {
-        markOk();
-        const cfg = snap.val() || {};
-        const enSeg = Object.keys(cfg)
-          .filter(eq => isValidMhCode(eq))
-          .map(eq => cfg[eq])
-          .filter(c => c && Number(c.cycleDays) && Number(c.cycleDays) !== 30).length;
-        document.getElementById('statCiclosSeg').textContent = enSeg;
-      }, (err) => markError('moncon_ciclos_config_v3', err));
+      onValue(ref(db, nodeControlSap), (snap) => {
+        markOk(nodeControlSap);
+        state.sapRaw = snap.val() || {};
+        renderSapAndOmKpis();
+      }, (err) => markError(nodeControlSap, err));
 
       if (window.MonconAuth && window.MonconAuth.role === 'administrador') {
-        onValue(ref(db, 'usuarios'), (snap) => {
+        onValue(ref(db, nodeUsuarios), (snap) => {
           const list = snap.val() || {};
           const count = Object.keys(list).length;
-          document.getElementById('statUsuariosTotal').textContent = count;
-          document.getElementById('statUsuariosLabel').textContent = count === 1 ? 'registrado' : 'registrados';
-        }, (err) => markError('usuarios', err));
+          setText('statUsuariosTotal', count);
+          setText('statUsuariosLabel', count === 1 ? 'registrado' : 'registrados');
+        }, (err) => markError(nodeUsuarios, err));
       }
     }
 
-    function boot() {
-      renderWelcome();
-      startSync();
+    let syncStarted = false;
+    function boot(detail) {
+      renderWelcome(detail);
+      if (!syncStarted) {
+        syncStarted = true;
+        startSync();
+      }
     }
 
     if (window.MonconAuth && window.MonconAuth.user) {
       boot();
     } else {
       document.addEventListener('moncon-auth-ready', (event) => {
-        renderWelcome(event.detail);
-        startSync();
+        boot(event.detail);
       }, { once: true });
     }
   </script>

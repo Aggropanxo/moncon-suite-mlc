@@ -17,7 +17,7 @@
 // ============================================================================
 
 export const CONFIG_PLANTA = {
-  version: '2026-12-06a',
+  version: '2026-12-06g',
 
   // ---------------------------------------------------------------------------
   // Identidad del sitio
@@ -45,88 +45,457 @@ export const CONFIG_PLANTA = {
     { id: 'ciclos', href: './ciclos.html', etiqueta: 'Ciclos', icono: 'fa-gauge-dial', roles: [] },
     { id: 'hallazgos', href: './hallazgos.html', etiqueta: 'Hallazgos', icono: 'fa-clipboard-check', roles: [] },
     { id: 'ruf-rul', href: './ruf-rul.html', etiqueta: 'RUF / RUL', icono: 'fa-chart-line', roles: [] },
+    { id: 'dynamox', href: './sensores-dynamox.html', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast', roles: [] },
+    { id: 'control-sap', href: './control-sap.html', etiqueta: 'Control SAP', icono: 'fa-clipboard-list', roles: [] },
+    { id: 'informes-om', href: './informes-om.html', etiqueta: 'Informes OM', icono: 'fa-file-shield', roles: [] },
+    { id: 'mapa-planta', href: './mapa-planta.html', etiqueta: 'Mapa de Planta', icono: 'fa-map-location-dot', roles: [] },
     { id: 'biblioteca', href: './biblioteca.html', etiqueta: 'Biblioteca', icono: 'fa-book-open-reader', roles: [] },
     { id: 'usuarios', href: './usuarios.html', etiqueta: 'Usuarios', icono: 'fa-users-gear', roles: ['administrador'] }
   ],
 
   // ---------------------------------------------------------------------------
-  // Áreas y subáreas operativas
-  // Códigos observados en EQ_AREA_MAP (hallazgos) y en los registros de ciclos.
-  // Las variantes de texto se conservan como alias para no perder datos.
+  // Catálogo Real de Áreas Operativas (sincronizado con activos_criticos y ciclos)
+  // Nomenclatura canónica unificada: "AREA XX" para áreas de proceso planta y
+  // códigos técnicos para sistemas eléctricos. Los alias históricos ("AR51",
+  // "AR 51", "ÁREA 51", "Linea Electrica", etc.) se normalizan automáticamente
+  // a su código real para garantizar cruce exacto en toda la suite.
   // ---------------------------------------------------------------------------
   areas: [
-    { codigo: 'AR49', etiqueta: 'AR49', alias: [], subareas: [] },
-    { codigo: 'AR50', etiqueta: 'AR50', alias: [], subareas: [] },
-    { codigo: 'AR51', etiqueta: 'AR51', alias: [], subareas: [] },
-    { codigo: 'AR52', etiqueta: 'AR52', alias: [], subareas: [] },
-    { codigo: 'AR53', etiqueta: 'AR53', alias: [], subareas: [] },
-    { codigo: 'AR54', etiqueta: 'AR54', alias: [], subareas: [] },
-    { codigo: 'AR55', etiqueta: 'AR55', alias: [], subareas: [] },
-    { codigo: 'AR61', etiqueta: 'AR61', alias: [], subareas: [] },
-    { codigo: 'AR82', etiqueta: 'AR82', alias: [], subareas: [] },
-    { codigo: 'AR84', etiqueta: 'AR84', alias: [], subareas: [] },
-    { codigo: 'LINEA ELECTRICA', etiqueta: 'Línea Eléctrica', alias: ['Linea Electrica'], subareas: [] },
-    { codigo: 'LITR', etiqueta: 'Línea de Transmisión', alias: [], subareas: [] },
-    { codigo: 'SSEE', etiqueta: 'Subestación Eléctrica', alias: [], subareas: [] },
-    { codigo: 'LIDB', etiqueta: 'LIDB', alias: [], subareas: [] },
-    { codigo: 'SEPT', etiqueta: 'SEPT', alias: [], subareas: [] }
+    { codigo: 'AREA 49', etiqueta: 'AREA 49', proceso: 'Transporte de Mineral y Correas 49', alias: ['AR49', 'AR 49', 'AR-49', 'AREA49', 'ÁREA 49', 'ÁREA49', '49', 'OM AR49'], subareas: [] },
+    { codigo: 'AREA 50', etiqueta: 'AREA 50', proceso: 'Acopio, Alimentadores y Colectores de Polvo', alias: ['AR50', 'AR 50', 'AR-50', 'AREA50', 'ÁREA 50', 'ÁREA50', '50', 'OM AR50'], subareas: [] },
+    { codigo: 'AREA 51', etiqueta: 'AREA 51', proceso: 'Chancado Primario y Transporte Primario', alias: ['AR51', 'AR 51', 'AR-51', 'AREA51', 'ÁREA 51', 'ÁREA51', '51', 'OM AR51'], subareas: [] },
+    { codigo: 'AREA 52', etiqueta: 'AREA 52', proceso: 'Chancado Terciario (HPGR), Alimentadores y Correas', alias: ['AR52', 'AR 52', 'AR-52', 'AREA52', 'ÁREA 52', 'ÁREA52', '52', 'OM AR52'], subareas: [] },
+    { codigo: 'AREA 53', etiqueta: 'AREA 53', proceso: 'Separación Magnética Primaria y Transporte', alias: ['AR53', 'AR 53', 'AR-53', 'AREA53', 'ÁREA 53', 'ÁREA53', '53', 'OM AR53'], subareas: [] },
+    { codigo: 'AREA 54', etiqueta: 'AREA 54', proceso: 'Harneros de Clasificación y Correas', alias: ['AR54', 'AR 54', 'AR-54', 'AREA54', 'ÁREA 54', 'ÁREA54', '54', 'OM AR54'], subareas: [] },
+    { codigo: 'AREA 55', etiqueta: 'AREA 55', proceso: 'Apilamiento, Rechazo y Correas de Descarga', alias: ['AR55', 'AR 55', 'AR-55', 'AREA55', 'ÁREA 55', 'ÁREA55', '55', 'OM AR55'], subareas: [] },
+    { codigo: 'AREA 61', etiqueta: 'AREA 61', proceso: 'Planta de Beneficio, Tambores Magnéticos y Correas', alias: ['AR61', 'AR 61', 'AR-61', 'AREA61', 'ÁREA 61', 'ÁREA61', '61', 'OM AR61'], subareas: [] },
+    { codigo: 'AREA 82', etiqueta: 'AREA 82', proceso: 'Chancado Secundario, Harneros Excitatrices y Tambores', alias: ['AR82', 'AR 82', 'AR-82', 'AREA82', 'ÁREA 82', 'ÁREA82', '82', 'OM AR82'], subareas: [] },
+    { codigo: 'AREA 84', etiqueta: 'AREA 84', proceso: 'Carguío, Despacho de Concentrado y Correas', alias: ['AR84', 'AR 84', 'AR-84', 'AREA84', 'ÁREA 84', 'ÁREA84', '84', 'OM AR84'], subareas: [] },
+    { codigo: 'LINEA ELECTRICA', etiqueta: 'LINEA ELECTRICA', proceso: 'Líneas Eléctricas de Media/Alta Tensión', alias: ['Linea Electrica', 'Línea Eléctrica', 'LINEA_ELECTRICA', 'LINEAELECTRICA'], subareas: [] },
+    { codigo: 'LITR', etiqueta: 'LITR', proceso: 'Línea de Transmisión Eléctrica', alias: ['LINEA TRANSMISION', 'LÍNEA DE TRANSMISIÓN', 'LINEA DE TRANSMISION'], subareas: [] },
+    { codigo: 'SSEE', etiqueta: 'SSEE', proceso: 'Subestaciones Eléctricas de Potencia', alias: ['SUBESTACION', 'SUBESTACIÓN', 'SUBESTACION ELECTRICA', 'SUBESTACIÓN ELÉCTRICA', 'S/E'], subareas: [] },
+    { codigo: 'LIDB', etiqueta: 'LIDB', proceso: 'Línea de Distribución Eléctrica', alias: ['LINEA DISTRIBUCION', 'LÍNEA DE DISTRIBUCIÓN', 'LINEA DE DISTRIBUCION'], subareas: [] },
+    { codigo: 'SEPT', etiqueta: 'SEPT', proceso: 'Subestación / Tap-Off Eléctrico', alias: ['SEP', 'SEP TAP-OFF', 'TAP-OFF'], subareas: [] }
   ],
   areaPorDefecto: 'PLANTA',
-  // Mapa equipo -> área, tomado de hallazgos.html (EQ_AREA_MAP). Se conserva
-  // íntegro para no cambiar el autocompletado actual del formulario.
+
+  // ---------------------------------------------------------------------------
+  // Reglas operativas dinámicas por Área Real
+  // Define qué técnicas, módulos, tipos de componentes, parámetros/umbrales y
+  // plantillas base aplican cuando un activo MH pertenece a un área específica.
+  // ---------------------------------------------------------------------------
+  reglaAreaPorDefecto: {
+    proceso: 'Operación General de Planta',
+    cicloObjetivoDias: 30,
+    requiereDynamox: true,
+    modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+    tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+    tiposComponentePermitidos: ['vibracion', 'termografia', 'ultrasonido', 'aceite', 'inspeccion'],
+    tipoComponentePorDefecto: 'vibracion',
+    actividadCicloDefault: 'MONCON VIB Y TERMOGRAFÍA',
+    parametrosUmbral: {
+      vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
+      termografia: { unidad: '°C', alerta: 70, critico: 85 },
+      ultrasonido: { unidad: 'dB', alerta: 35, critico: 50 },
+      aceite: { unidad: 'ppm', alerta: 80, critico: 120 },
+      inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+    },
+    componentesSugeridos: [
+      { nombre: 'Motor Principal Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+      { nombre: 'Reductor / Descanso Motriz', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+      { nombre: 'Descanso / Caja Eléctrica (Térmico)', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+    ]
+  },
+  reglasPorArea: {
+    'AREA 49': {
+      proceso: 'Transporte de Mineral y Correas 49',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.MON.CORREA EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
+        termografia: { unidad: '°C', alerta: 70, critico: 85 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor Motriz Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Reductor Eje Entrada / Salida', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Descanso Polea Motriz / Cola', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+      ]
+    },
+    'AREA 50': {
+      proceso: 'Acopio, Alimentadores Vibratorios y Colectores de Polvo',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.MON.CORREA Y ALIM. EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.5 },
+        termografia: { unidad: '°C', alerta: 70, critico: 85 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor / Ventilador Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Reductor / Polea de Cola', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Termografía Motor Alimentador', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+      ]
+    },
+    'AREA 51': {
+      proceso: 'Chancado Primario y Transporte Primario',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'ultrasonido', 'aceite', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'MON.ANALIS.VIB/TERMOGR.CHANC.1° Y CORREA EF_30D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 5.0, critico: 8.5 },
+        termografia: { unidad: '°C', alerta: 75, critico: 90 },
+        ultrasonido: { unidad: 'dB', alerta: 35, critico: 50 },
+        aceite: { unidad: 'ppm', alerta: 90, critico: 120 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor Principal Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 5.0, umbralCritico: 8.5 },
+        { nombre: 'Eje Piñón / Excéntrica Chancador', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 5.0, umbralCritico: 8.5 },
+        { nombre: 'Sistema Lubricación / Descanso (T°)', tipo: 'termografia', unidad: '°C', umbralAlerta: 75, umbralCritico: 90 },
+        { nombre: 'Unidad Hidráulica / Lubricación (Fe)', tipo: 'aceite', unidad: 'ppm', umbralAlerta: 90, umbralCritico: 120 }
+      ]
+    },
+    'AREA 52': {
+      proceso: 'Chancado Terciario (HPGR), Alimentadores y Correas',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'aceite', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'MON.ANALIS.VIBR/TERMOGRAF.HPGR Y CORREAS EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.5 },
+        termografia: { unidad: '°C', alerta: 75, critico: 90 },
+        aceite: { unidad: 'ppm', alerta: 80, critico: 120 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Descanso Rodillo Fijo / Móvil HPGR', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Reductor Planetario Eje Alta', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.5 },
+        { nombre: 'Temperatura Descansos / Reductor', tipo: 'termografia', unidad: '°C', umbralAlerta: 75, umbralCritico: 90 },
+        { nombre: 'Aceite Reductor (Fe ppm)', tipo: 'aceite', unidad: 'ppm', umbralAlerta: 80, umbralCritico: 120 }
+      ]
+    },
+    'AREA 53': {
+      proceso: 'Separación Magnética Primaria y Transporte',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'MONCON VIB Y TERMG TAMBOR MAG EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.0, critico: 6.8 },
+        termografia: { unidad: '°C', alerta: 68, critico: 82 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motorreductor Tambor Magnético', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.0, umbralCritico: 6.8 },
+        { nombre: 'Descanso Lado Motriz / Libre Tambor', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.0, umbralCritico: 6.8 },
+        { nombre: 'Termografía Descansos y Motor', tipo: 'termografia', unidad: '°C', umbralAlerta: 68, umbralCritico: 82 }
+      ]
+    },
+    'AREA 54': {
+      proceso: 'Harneros de Clasificación y Correas',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.HARNEROS Y CORREAS EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 6.5, critico: 10.5 },
+        termografia: { unidad: '°C', alerta: 75, critico: 90 },
+        ultrasonido: { unidad: 'dB', alerta: 35, critico: 50 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Excitatriz / Eje Vibratorio Lado Motriz', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 6.5, umbralCritico: 10.5 },
+        { nombre: 'Motor Accionamiento / Polea Motriz', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Termografía Rodamientos Excitatriz', tipo: 'termografia', unidad: '°C', umbralAlerta: 75, umbralCritico: 90 }
+      ]
+    },
+    'AREA 55': {
+      proceso: 'Apilamiento, Rechazo y Correas de Descarga',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.MON.CORREA EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
+        termografia: { unidad: '°C', alerta: 70, critico: 85 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor Principal Correa Lado Acople', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Reductor Eje Alta / Baja', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Descansos Polea Motriz / Cola', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+      ]
+    },
+    'AREA 61': {
+      proceso: 'Planta de Beneficio, Tambores Magnéticos y Correas',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.PLANTA BENEFICIO EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
+        termografia: { unidad: '°C', alerta: 70, critico: 85 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor / Reductor Accionamiento', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Descanso Tambor / Polea Motriz', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Termografía Descansos y Caja Bornera', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+      ]
+    },
+    'AREA 82': {
+      proceso: 'Chancado Secundario, Harneros Excitatrices y Tambores Magnéticos',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Ultrasonido / END', 'Lubricación / Fugas', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'ultrasonido', 'aceite', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'MONCON VIB, TERMG Y END CHANC.2° / HARNEROS EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 5.5, critico: 9.0 },
+        termografia: { unidad: '°C', alerta: 75, critico: 90 },
+        ultrasonido: { unidad: 'dB', alerta: 32, critico: 48 },
+        aceite: { unidad: 'ppm', alerta: 85, critico: 120 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor / Eje Contraeje Chancador 2°', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 5.5, umbralCritico: 9.0 },
+        { nombre: 'Base Lado Motriz Excitatriz (END / Ultrasonido)', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 32, umbralCritico: 48 },
+        { nombre: 'Termografía Descansos y Lubricación', tipo: 'termografia', unidad: '°C', umbralAlerta: 75, umbralCritico: 90 }
+      ]
+    },
+    'AREA 84': {
+      proceso: 'Carguío, Despacho de Concentrado y Correas',
+      cicloObjetivoDias: 30,
+      requiereDynamox: true,
+      modulosAplicables: ['ciclos', 'informes-om', 'dynamox', 'hallazgos', 'ruf-rul', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Vibraciones', 'Termografía', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['vibracion', 'termografia', 'inspeccion'],
+      tipoComponentePorDefecto: 'vibracion',
+      actividadCicloDefault: 'ANALIS.VIBR/TERMOGR.DESPACHO EF_28D',
+      parametrosUmbral: {
+        vibracion: { unidad: 'mm/s', alerta: 4.5, critico: 7.1 },
+        termografia: { unidad: '°C', alerta: 70, critico: 85 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Motor Principal Correa Despacho', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Reductor / Polea Motriz', tipo: 'vibracion', unidad: 'mm/s', umbralAlerta: 4.5, umbralCritico: 7.1 },
+        { nombre: 'Termografía Descansos', tipo: 'termografia', unidad: '°C', umbralAlerta: 70, umbralCritico: 85 }
+      ]
+    },
+    SSEE: {
+      proceso: 'Subestaciones Eléctricas de Potencia',
+      cicloObjetivoDias: 30,
+      requiereDynamox: false,
+      modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'termografia',
+      actividadCicloDefault: 'TERMOGRAFÍA Y ULTRASONIDO PATIO SSEE EF_30D',
+      parametrosUmbral: {
+        termografia: { unidad: '°C', alerta: 60, critico: 80 },
+        ultrasonido: { unidad: 'dB', alerta: 25, critico: 40 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Transformador / Bushings AT-MT', tipo: 'termografia', unidad: '°C', umbralAlerta: 60, umbralCritico: 80 },
+        { nombre: 'Celdas y Seccionadores (Efecto Corona)', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 25, umbralCritico: 40 },
+        { nombre: 'Inspección Aisladores y Puesta a Tierra', tipo: 'inspeccion', unidad: 'nivel', umbralAlerta: 2, umbralCritico: 3 }
+      ]
+    },
+    'LINEA ELECTRICA': {
+      proceso: 'Líneas Eléctricas de Media y Alta Tensión',
+      cicloObjetivoDias: 90,
+      requiereDynamox: false,
+      modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'termografia',
+      actividadCicloDefault: 'TERMOGRAFÍA LÍNEA ELÉCTRICA EF_3M',
+      parametrosUmbral: {
+        termografia: { unidad: '°C', alerta: 55, critico: 75 },
+        ultrasonido: { unidad: 'dB', alerta: 25, critico: 40 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Grapas y Empalmes de Línea', tipo: 'termografia', unidad: '°C', umbralAlerta: 55, umbralCritico: 75 },
+        { nombre: 'Cadenas de Aisladores (Descarga Parcial)', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 25, umbralCritico: 40 }
+      ]
+    },
+    LITR: {
+      proceso: 'Línea de Transmisión Eléctrica',
+      cicloObjetivoDias: 90,
+      requiereDynamox: false,
+      modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'termografia',
+      actividadCicloDefault: 'TERMOGRAFÍA LÍNEA TRANSMISIÓN EF_3M',
+      parametrosUmbral: {
+        termografia: { unidad: '°C', alerta: 55, critico: 75 },
+        ultrasonido: { unidad: 'dB', alerta: 25, critico: 40 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Conectores y Puentes de Transmisión', tipo: 'termografia', unidad: '°C', umbralAlerta: 55, umbralCritico: 75 },
+        { nombre: 'Aislación de Estructuras (Ultrasonido)', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 25, umbralCritico: 40 }
+      ]
+    },
+    LIDB: {
+      proceso: 'Línea de Distribución Eléctrica',
+      cicloObjetivoDias: 90,
+      requiereDynamox: false,
+      modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'termografia',
+      actividadCicloDefault: 'TERMOGRAFÍA LÍNEA DISTRIBUCIÓN EF_3M',
+      parametrosUmbral: {
+        termografia: { unidad: '°C', alerta: 55, critico: 75 },
+        ultrasonido: { unidad: 'dB', alerta: 25, critico: 40 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Crucetas y Reconectadores (Termografía)', tipo: 'termografia', unidad: '°C', umbralAlerta: 55, umbralCritico: 75 },
+        { nombre: 'Aisladores de Media Tensión', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 25, umbralCritico: 40 }
+      ]
+    },
+    SEPT: {
+      proceso: 'Subestación / Tap-Off Eléctrico',
+      cicloObjetivoDias: 90,
+      requiereDynamox: false,
+      modulosAplicables: ['ciclos', 'informes-om', 'hallazgos', 'control-sap', 'mapa-planta'],
+      tecnicasAplicables: ['Termografía', 'Ultrasonido / END', 'Inspección Visual / Mecánica'],
+      tiposComponentePermitidos: ['termografia', 'ultrasonido', 'inspeccion'],
+      tipoComponentePorDefecto: 'termografia',
+      actividadCicloDefault: 'TERMOGRAFÍA SEP TAP-OFF EF_3M',
+      parametrosUmbral: {
+        termografia: { unidad: '°C', alerta: 60, critico: 80 },
+        ultrasonido: { unidad: 'dB', alerta: 25, critico: 40 },
+        inspeccion: { unidad: 'nivel', alerta: 2, critico: 3 }
+      },
+      componentesSugeridos: [
+        { nombre: 'Seccionador y Conexionado Tap-Off', tipo: 'termografia', unidad: '°C', umbralAlerta: 60, umbralCritico: 80 },
+        { nombre: 'Aisladores y Pararrayos', tipo: 'ultrasonido', unidad: 'dB', umbralAlerta: 25, umbralCritico: 40 }
+      ]
+    }
+  },
+
+  // Estados unificados del cruce con el Ciclo Actual (usados en Mapa, Dynamox, Informes OM y Ciclos)
+  estadosCicloActual: {
+    PENDIENTE_EN_CICLO: {
+      clave: 'PENDIENTE_EN_CICLO',
+      etiqueta: 'Pendiente en Ciclo',
+      corta: 'Pendiente',
+      css: 'mp-chip mp-chip--warn',
+      icono: 'fa-clock',
+      orden: 0
+    },
+    NO_MEDIDO: {
+      clave: 'NO_MEDIDO',
+      etiqueta: 'No Medido',
+      corta: 'No Medido',
+      css: 'mp-chip mp-chip--neutral',
+      icono: 'fa-ban',
+      orden: 1
+    },
+    MEDIDO_EN_CICLO: {
+      clave: 'MEDIDO_EN_CICLO',
+      etiqueta: 'Medido en Ciclo',
+      corta: 'Medido',
+      css: 'mp-chip mp-chip--ok',
+      icono: 'fa-circle-check',
+      orden: 2
+    }
+  },
+
+  // Mapa equipo -> área real canónica. Si activos_criticos/{MH}.area existe en
+  // Firebase, siempre prevalece sobre este respaldo estático.
   areaPorEquipo: {
-    MH3121: 'AR61', MH3471: 'AR82', MH3479: 'AR82', MH2716: 'AR53', MH2717: 'AR53',
-    MH27100A: 'AR61', MH27100B: 'AR61', MH3410: 'AR53', MH3403: 'AR53', MH2793: 'AR61',
-    MH2709: 'AR52', MH3411: 'AR53', MH3412: 'AR53', MH3421: 'AR53', MH3422: 'AR53',
-    MH3423: 'AR53', MH3020: 'AR84', MH3321: 'AR82', MH3322: 'AR82', MH3323: 'AR82',
-    MH3324: 'AR82', MH3003: 'AR54', MH2713: 'AR52', MH2728: 'AR54', MH3280: 'AR61',
-    MH2726: 'AR54', MH2724: 'AR54', MH27155: 'AR54', MH2421: 'AR82', MH27203: 'AR82',
-    MH27206: 'AR82', MH27207: 'AR82', MH27210: 'AR82', MH27153: 'AR54', MH3443: 'AR61',
-    MH3442: 'AR61', MH3444: 'AR61', MH3445: 'AR61', MH3446: 'AR61', MH3447: 'AR61',
-    MH27306: 'AR84', MH3448: 'AR61', MH3449: 'AR61', MH3450: 'AR61', MH3451: 'AR61',
-    MH27138: 'AR54', MH27136: 'AR54', MH27144: 'AR54', MH27143: 'AR54', MH2702: 'AR50',
-    MH3472: 'AR82', MH3473: 'AR82', MH3474: 'AR82', MH3475: 'AR82', MH3476: 'AR82',
-    MH3477: 'AR82', MH3478: 'AR82', MH3480: 'AR82', MH27100: 'AR61', MH27101: 'AR61',
-    MH3120: 'AR61', MH3481: 'AR82', MH3482: 'AR82', MH3483: 'AR82', MH3484: 'AR82',
-    MH3485: 'AR82', MH3486: 'AR82', MH27501: 'AR84', MH27502: 'AR84', MH27504: 'AR84',
-    MH27505: 'AR84', MH3103: 'AR52', MH2401: 'AR51', MH2701: 'AR51', MH2730: 'AR54',
-    MH2727: 'AR54', MH2501: 'AR52', MH2708: 'AR52', MH2710: 'AR52', MH2712: 'AR52',
-    MH2714: 'AR52', MH27141: 'AR54', MH2729: 'AR54', MH2798: 'AR61', AR52: 'AR52',
-    AR82: 'AR82', MH2720: 'AR52', MH2721: 'AR52', MH27401: 'AR55', MH27402: 'AR55',
-    MH27403: 'AR55', MH27404: 'AR55', MH27405: 'AR55', MH27406: 'AR55', MH27407: 'AR55',
-    MH27408: 'AR55', MH3141: 'AR55', MH3142: 'AR55', MH2741: 'AR55', MH3401: 'AR53',
-    MH3402: 'AR53', MH3404: 'AR53', MH3405: 'AR53', MH3406: 'AR53', MH3407: 'AR53',
-    MH3408: 'AR53', MH3409: 'AR53', MH3424: 'AR53', MH27133: 'AR54', MH27134: 'AR54',
-    MH27135: 'AR54', MH2718A: 'AR49', MH2718: 'AR49', MH2718B: 'AR49', MH2703: 'AR52',
-    MH2704: 'AR52', MH2705: 'AR52', MH2706: 'AR52', MH2711: 'AR52', MH27204: 'AR52',
-    MH27205: 'AR52', MH3102: 'AR52', MH27208: 'AR82', MH27211: 'AR82', MH27213: 'AR82',
-    MH27214: 'AR82', MH27215: 'AR82', MH27216: 'AR82', MH27219: 'AR82', MH27220: 'AR82',
-    MH3105: 'AR82', MH27302: 'AR84', MH27303: 'AR84', MH27304: 'AR84', MH27305: 'AR84',
-    MH2790: 'AR61', MH2791: 'AR61', MH27310: 'AR84', MH3130: 'AR84', MH27150: 'AR61',
-    MH27151: 'AR61', MH2780: 'AR61', MH2781: 'AR61', MH2782: 'AR61', MH2783: 'AR61',
-    MH2785: 'AR61', MH2786: 'AR61', MH2787: 'AR61', MH2788: 'AR61', MH2715: 'AR52',
-    MH3104: 'AR82', MH4044: 'AR82', MH4045: 'AR82', MH2784: 'AR61', MH2792: 'AR61',
-    MH2794: 'AR61', MH2795: 'AR61', MH2796: 'AR61', MH2797: 'AR61', MH2799: 'AR61',
-    MH3101: 'AR51', MH3413: 'AR53', MH3414: 'AR53', MH3415: 'AR53', MH3416: 'AR53',
-    MH3417: 'AR53', MH3418: 'AR53', MH3419: 'AR53', MH3420: 'AR53', MH3002: 'AR54',
-    MH27209: 'AR82', MH27212: 'AR82', MH2402: 'AR52', MH2502: 'AR82', MH8005C: 'SSEE',
-    MH8005D: 'SSEE', MH8100: 'SSEE', MH27503: 'AR54', MH81100: 'SSEE',
-    MH8005B: 'LINEA ELECTRICA', MH4004: 'AR50', MH4043: 'AR82', MH8001: 'SSEE',
-    MH8004B: 'LITR', MH2723: 'AR54', MH8005A: 'LINEA ELECTRICA', MH4041: 'AR82',
-    MH3256: 'AR61', MH3257: 'AR61', MH3258: 'AR61', MH3259: 'AR61', MH3260: 'AR61',
-    MH3261: 'AR61', MH3262: 'AR61', MH3263: 'AR61', MH3264: 'AR61', MH3265: 'AR61',
-    MH3266: 'AR61', MH3267: 'AR61', MH3268: 'AR61', MH3269: 'AR61', MH3270: 'AR61',
-    MH3271: 'AR61', MH3001: 'AR54', MH27137: 'AR54', MH27120: 'AR61', MH27148: 'AR61',
-    MH27149: 'AR61', MH3212: 'AR53', MH3213: 'AR53', MH3216: 'AR53', MH3217: 'AR53',
-    MH3218: 'AR53', MH3219: 'AR53', MH3220: 'AR53', MH3221: 'AR53', MH3222: 'AR53',
-    MH3223: 'AR53', MH3252: 'AR61', MH3253: 'AR61', MH3254: 'AR61', MH3255: 'AR61',
-    MH4042: 'AR82', MH3201: 'AR50', MH3202: 'AR50', MH3203: 'AR50', MH3204: 'AR50',
-    MH3205: 'AR50', MH4001: 'AR51', MH4005: 'AR52', MH27142: 'AR54', MH4069: 'AR49',
-    M22402: 'AR52', MH3287: 'AR82', MH3288: 'AR82', AR55: 'AR55', AR84: 'AR84',
-    AR49: 'AR49', AR53: 'AR53', MH3290: 'AR82', MH3293: 'AR82', MH3294: 'AR82',
-    MH3295: 'AR82', MH3296: 'AR82', MH3297: 'AR82', MH3291: 'AR82', MH3292: 'AR82',
-    MH3207: 'AR52', MH3208: 'AR52', MH3209: 'AR52', MH3210: 'AR52', MH3289: 'AR82',
-    MH27147: 'AR61'
+    MH3121: 'AREA 61', MH3471: 'AREA 82', MH3479: 'AREA 82', MH2716: 'AREA 53', MH2717: 'AREA 53',
+    MH27100A: 'AREA 61', MH27100B: 'AREA 61', MH3410: 'AREA 53', MH3403: 'AREA 53', MH2793: 'AREA 61',
+    MH2709: 'AREA 52', MH3411: 'AREA 53', MH3412: 'AREA 53', MH3421: 'AREA 53', MH3422: 'AREA 53',
+    MH3423: 'AREA 53', MH3020: 'AREA 84', MH3321: 'AREA 82', MH3322: 'AREA 82', MH3323: 'AREA 82',
+    MH3324: 'AREA 82', MH3003: 'AREA 54', MH2713: 'AREA 52', MH2728: 'AREA 54', MH3280: 'AREA 61',
+    MH2726: 'AREA 54', MH2724: 'AREA 54', MH27155: 'AREA 54', MH2421: 'AREA 82', MH27203: 'AREA 82',
+    MH27206: 'AREA 82', MH27207: 'AREA 82', MH27210: 'AREA 82', MH27153: 'AREA 54', MH3443: 'AREA 61',
+    MH3442: 'AREA 61', MH3444: 'AREA 61', MH3445: 'AREA 61', MH3446: 'AREA 61', MH3447: 'AREA 61',
+    MH27306: 'AREA 84', MH3448: 'AREA 61', MH3449: 'AREA 61', MH3450: 'AREA 61', MH3451: 'AREA 61',
+    MH27138: 'AREA 54', MH27136: 'AREA 54', MH27144: 'AREA 54', MH27143: 'AREA 54', MH2702: 'AREA 50',
+    MH3472: 'AREA 82', MH3473: 'AREA 82', MH3474: 'AREA 82', MH3475: 'AREA 82', MH3476: 'AREA 82',
+    MH3477: 'AREA 82', MH3478: 'AREA 82', MH3480: 'AREA 82', MH27100: 'AREA 61', MH27101: 'AREA 61',
+    MH3120: 'AREA 61', MH3481: 'AREA 82', MH3482: 'AREA 82', MH3483: 'AREA 82', MH3484: 'AREA 82',
+    MH3485: 'AREA 82', MH3486: 'AREA 82', MH27501: 'AREA 84', MH27502: 'AREA 84', MH27504: 'AREA 84',
+    MH27505: 'AREA 84', MH3103: 'AREA 52', MH2401: 'AREA 51', MH2701: 'AREA 51', MH2730: 'AREA 54',
+    MH2727: 'AREA 54', MH2501: 'AREA 52', MH2708: 'AREA 52', MH2710: 'AREA 52', MH2712: 'AREA 52',
+    MH2714: 'AREA 52', MH27141: 'AREA 54', MH2729: 'AREA 54', MH2798: 'AREA 61', AR52: 'AREA 52',
+    AR82: 'AREA 82', MH2720: 'AREA 52', MH2721: 'AREA 52', MH27401: 'AREA 55', MH27402: 'AREA 55',
+    MH27403: 'AREA 55', MH27404: 'AREA 55', MH27405: 'AREA 55', MH27406: 'AREA 55', MH27407: 'AREA 55',
+    MH27408: 'AREA 55', MH3141: 'AREA 55', MH3142: 'AREA 55', MH2741: 'AREA 55', MH3401: 'AREA 53',
+    MH3402: 'AREA 53', MH3404: 'AREA 53', MH3405: 'AREA 53', MH3406: 'AREA 53', MH3407: 'AREA 53',
+    MH3408: 'AREA 53', MH3409: 'AREA 53', MH3424: 'AREA 53', MH27133: 'AREA 54', MH27134: 'AREA 54',
+    MH27135: 'AREA 54', MH2718A: 'AREA 49', MH2718: 'AREA 49', MH2718B: 'AREA 49', MH2703: 'AREA 52',
+    MH2704: 'AREA 52', MH2705: 'AREA 52', MH2706: 'AREA 52', MH2711: 'AREA 52', MH27204: 'AREA 52',
+    MH27205: 'AREA 52', MH3102: 'AREA 52', MH27208: 'AREA 82', MH27211: 'AREA 82', MH27213: 'AREA 82',
+    MH27214: 'AREA 82', MH27215: 'AREA 82', MH27216: 'AREA 82', MH27219: 'AREA 82', MH27220: 'AREA 82',
+    MH3105: 'AREA 82', MH27302: 'AREA 84', MH27303: 'AREA 84', MH27304: 'AREA 84', MH27305: 'AREA 84',
+    MH2790: 'AREA 61', MH2791: 'AREA 61', MH27310: 'AREA 84', MH3130: 'AREA 84', MH27150: 'AREA 61',
+    MH27151: 'AREA 61', MH2780: 'AREA 61', MH2781: 'AREA 61', MH2782: 'AREA 61', MH2783: 'AREA 61',
+    MH2785: 'AREA 61', MH2786: 'AREA 61', MH2787: 'AREA 61', MH2788: 'AREA 61', MH2715: 'AREA 52',
+    MH3104: 'AREA 82', MH4044: 'AREA 82', MH4045: 'AREA 82', MH2784: 'AREA 61', MH2792: 'AREA 61',
+    MH2794: 'AREA 61', MH2795: 'AREA 61', MH2796: 'AREA 61', MH2797: 'AREA 61', MH2799: 'AREA 61',
+    MH3101: 'AREA 51', MH3413: 'AREA 53', MH3414: 'AREA 53', MH3415: 'AREA 53', MH3416: 'AREA 53',
+    MH3417: 'AREA 53', MH3418: 'AREA 53', MH3419: 'AREA 53', MH3420: 'AREA 53', MH3002: 'AREA 54',
+    MH27209: 'AREA 82', MH27212: 'AREA 82', MH2402: 'AREA 52', MH2502: 'AREA 82', MH8005C: 'SSEE',
+    MH8005D: 'SSEE', MH8100: 'SSEE', MH27503: 'AREA 54', MH81100: 'SSEE',
+    MH8005B: 'LINEA ELECTRICA', MH4004: 'AREA 50', MH4043: 'AREA 82', MH8001: 'SSEE',
+    MH8004B: 'LITR', MH2723: 'AREA 54', MH8005A: 'LINEA ELECTRICA', MH4041: 'AREA 82',
+    MH3256: 'AREA 61', MH3257: 'AREA 61', MH3258: 'AREA 61', MH3259: 'AREA 61', MH3260: 'AREA 61',
+    MH3261: 'AREA 61', MH3262: 'AREA 61', MH3263: 'AREA 61', MH3264: 'AREA 61', MH3265: 'AREA 61',
+    MH3266: 'AREA 61', MH3267: 'AREA 61', MH3268: 'AREA 61', MH3269: 'AREA 61', MH3270: 'AREA 61',
+    MH3271: 'AREA 61', MH3001: 'AREA 54', MH27137: 'AREA 54', MH27120: 'AREA 61', MH27148: 'AREA 61',
+    MH27149: 'AREA 61', MH3212: 'AREA 53', MH3213: 'AREA 53', MH3216: 'AREA 53', MH3217: 'AREA 53',
+    MH3218: 'AREA 53', MH3219: 'AREA 53', MH3220: 'AREA 53', MH3221: 'AREA 53', MH3222: 'AREA 53',
+    MH3223: 'AREA 53', MH3252: 'AREA 61', MH3253: 'AREA 61', MH3254: 'AREA 61', MH3255: 'AREA 61',
+    MH4042: 'AREA 82', MH3201: 'AREA 50', MH3202: 'AREA 50', MH3203: 'AREA 50', MH3204: 'AREA 50',
+    MH3205: 'AREA 50', MH4001: 'AREA 51', MH4005: 'AREA 52', MH27142: 'AREA 54', MH4069: 'AREA 49',
+    M22402: 'AREA 52', MH3287: 'AREA 82', MH3288: 'AREA 82', AR55: 'AREA 55', AR84: 'AREA 84',
+    AR49: 'AREA 49', AR53: 'AREA 53', MH3290: 'AREA 82', MH3293: 'AREA 82', MH3294: 'AREA 82',
+    MH3295: 'AREA 82', MH3296: 'AREA 82', MH3297: 'AREA 82', MH3291: 'AREA 82', MH3292: 'AREA 82',
+    MH3207: 'AREA 52', MH3208: 'AREA 52', MH3209: 'AREA 52', MH3210: 'AREA 52', MH3289: 'AREA 82',
+    MH27147: 'AREA 61'
   },
 
   // ---------------------------------------------------------------------------
@@ -270,6 +639,11 @@ export const CONFIG_PLANTA = {
       ciclosRecords: 'moncon_ciclos_records_v3',
       ciclosConfig: 'moncon_ciclos_config_v3',
       rufRul: 'moncon_ruf_rul_v1',
+      sensoresDynamox: 'moncon_sensores_dynamox_v1',
+      controlSap: 'moncon_control_sap_v1',
+      activosCriticos: 'activos_criticos',
+      historialInformes: 'historial_informes',
+      presencia: 'moncon_presencia_v1',
       auditoria: 'moncon_auditoria_v1',
       usuarios: 'usuarios',
       roles: 'roles',
@@ -305,7 +679,21 @@ export const CONFIG_PLANTA = {
     frecuenciasHallazgoDias: { CRITICA: 3, ALTA: 7, MEDIA: 15 },
     origenHallazgo: ['TERRENO', 'PLATAFORMA', 'SAP', 'EXTERNO'],
     periodosAnalisis: ['ALL', '12', '6', '3'],
-    prefijos: { hallazgo: 'H-', avisoSap: 'A1 ', pms: 'PMS', cicloReporte: 'CIC-', rul: 'RUL-' },
+    prefijos: { hallazgo: 'H-', avisoSap: 'A1 ', pms: 'PMS', cicloReporte: 'CIC-', rul: 'RUL-', dynamox: 'DYN-', sap: 'SAP-', informeOm: 'INF-OM-', mapaPlanta: 'MAPA-' },
+    mapaPlanta: {
+      centro: [-28.29083, -70.81222],
+      zoomInicial: 17,
+      zoomMax: 20,
+      niveles: [
+        { id: 3, codigo: '+3', etiqueta: 'Nivel +3', descripcion: 'Altura superior / Torres', tipo: 'esquematico', grupo: 'altura' },
+        { id: 2, codigo: '+2', etiqueta: 'Nivel +2', descripcion: 'Plataformas superiores', tipo: 'esquematico', grupo: 'altura' },
+        { id: 1, codigo: '+1', etiqueta: 'Nivel +1', descripcion: 'Primer nivel elevado', tipo: 'esquematico', grupo: 'altura' },
+        { id: 0, codigo: '0', etiqueta: '0 Suelo', descripcion: 'Nivel Suelo / Exterior (Satélite)', tipo: 'satelital', grupo: 'suelo' },
+        { id: -1, codigo: '-1', etiqueta: 'Nivel -1', descripcion: 'Subterráneo / Túneles N1', tipo: 'esquematico', grupo: 'subterraneo' },
+        { id: -2, codigo: '-2', etiqueta: 'Nivel -2', descripcion: 'Subterráneo profundo / Fosos', tipo: 'esquematico', grupo: 'subterraneo' }
+      ],
+      esquematicoBounds: [[0, 0], [1000, 1400]]
+    },
     formatoFechaNegocio: 'dd-mm-aa',
     horasPorAnio: 8760,
     umbralColapsoVelocidad: 25.0,
@@ -333,9 +721,230 @@ export const CONFIG_PLANTA = {
     conocimiento: { archivo: 'js/biblioteca-contenido.js', export: 'KNOWLEDGE' },
     tema: { archivo: 'css/theme.css', selector: ':root / [data-theme]' },
     pdf: { archivo: 'js/pdf-report.js', export: 'generateCorporatePdf' },
-    navegacion: { archivo: 'js/ui.js', api: 'window.MonconUI' }
+    navegacion: { archivo: 'js/ui.js', api: 'window.MonconUI' },
+    cruceAreasCiclos: { archivo: 'js/ciclos-sync.js', export: 'evaluarCicloPorArea' }
   }
 };
+
+// ============================================================================
+// UTILIDADES CENTRALIZADAS DE ÁREAS REALES Y REGLAS POR ÁREA (PURAS, SIN DOM)
+// ============================================================================
+
+function limpiarClaveArea(texto) {
+  return String(texto == null ? '' : texto)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, ' ');
+}
+
+const MAPA_ALIAS_AREAS = (() => {
+  const m = new Map();
+  (CONFIG_PLANTA.areas || []).forEach((item) => {
+    const cod = limpiarClaveArea(item.codigo);
+    if (!cod) return;
+    m.set(cod, item.codigo);
+    m.set(cod.replace(/[^A-Z0-9]/g, ''), item.codigo);
+    if (item.etiqueta) {
+      const et = limpiarClaveArea(item.etiqueta);
+      m.set(et, item.codigo);
+      m.set(et.replace(/[^A-Z0-9]/g, ''), item.codigo);
+    }
+    (item.alias || []).forEach((al) => {
+      const cleanAl = limpiarClaveArea(al);
+      if (!cleanAl) return;
+      m.set(cleanAl, item.codigo);
+      m.set(cleanAl.replace(/[^A-Z0-9]/g, ''), item.codigo);
+    });
+  });
+  return m;
+})();
+
+const VALORES_SIN_AREA = new Set(['', 'S/A', 'SA', 'SIN AREA', 'SIN_AREA', 'N/A', 'NA', 'NULL', 'UNDEFINED', '-']);
+
+/**
+ * Normaliza cualquier variante histórica o de terreno ("AR51", "AR 51",
+ * "ÁREA 51", "AREA51", "Linea Electrica", etc.) al nombre real unificado
+ * ("AREA 51", "LINEA ELECTRICA", etc.). Si recibe un área nueva registrada en
+ * activos_criticos (ej. "AREA 70" o "PLANTA FILTRADO"), la conserva limpia.
+ */
+export function normalizarAreaPlanta(rawArea, mhCode = '') {
+  const clean = limpiarClaveArea(rawArea);
+  if (clean && !VALORES_SIN_AREA.has(clean)) {
+    if (MAPA_ALIAS_AREAS.has(clean)) return MAPA_ALIAS_AREAS.get(clean);
+    const compact = clean.replace(/[^A-Z0-9]/g, '');
+    if (MAPA_ALIAS_AREAS.has(compact)) return MAPA_ALIAS_AREAS.get(compact);
+
+    // Cualquier variante numérica ARxx / AREA xx / ÁREA-xx -> "AREA XX"
+    const numMatch = clean.match(/^(?:OM\s+)?(?:AR|AREA)[\s\-_]*0*(\d{2,3}[A-Z]?)$/);
+    if (numMatch) {
+      const candidate = `AREA ${numMatch[1]}`;
+      return MAPA_ALIAS_AREAS.get(candidate) || candidate;
+    }
+
+    // Si el texto contiene embebido un código ARxx o AREA xx (ej. "GRUPO AR51")
+    const embMatch = clean.match(/\b(?:AR|AREA)[\s\-_]*0*(\d{2,3}[A-Z]?)\b/);
+    if (embMatch) {
+      const candidate = `AREA ${embMatch[1]}`;
+      return MAPA_ALIAS_AREAS.get(candidate) || candidate;
+    }
+
+    return clean;
+  }
+
+  const mh = String(mhCode || '').trim().toUpperCase();
+  if (mh && CONFIG_PLANTA.areaPorEquipo[mh]) {
+    return normalizarAreaPlanta(CONFIG_PLANTA.areaPorEquipo[mh]);
+  }
+  return '';
+}
+
+/**
+ * Resuelve el área real maestra de un equipo MH:
+ *   1. activos_criticos/{MH}.area (fuente maestra de terreno si existe)
+ *   2. fallbackArea proporcionada por el registro/formulario (si es específica)
+ *   3. CONFIG_PLANTA.areaPorEquipo[MH]
+ *   4. CONFIG_PLANTA.areaPorDefecto ('PLANTA')
+ */
+export function resolverAreaRealEquipo(mhCode, fallbackArea = '', activosCriticosMap = null) {
+  const mh = String(mhCode || '').trim().toUpperCase();
+  if (mh && activosCriticosMap && typeof activosCriticosMap === 'object') {
+    const asset = activosCriticosMap[mh];
+    const assetAreaRaw = asset && typeof asset === 'object' ? asset.area : '';
+    const normAsset = normalizarAreaPlanta(assetAreaRaw);
+    if (normAsset && normAsset !== CONFIG_PLANTA.areaPorDefecto) {
+      return normAsset;
+    }
+  }
+
+  const normFallback = normalizarAreaPlanta(fallbackArea);
+  if (normFallback && normFallback !== CONFIG_PLANTA.areaPorDefecto) {
+    return normFallback;
+  }
+
+  if (mh && CONFIG_PLANTA.areaPorEquipo[mh]) {
+    return normalizarAreaPlanta(CONFIG_PLANTA.areaPorEquipo[mh]);
+  }
+
+  return normFallback || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+}
+
+/**
+ * Devuelve las reglas operativas dinámicas aplicables a un área real
+ * (fusionadas con reglaAreaPorDefecto para cubrir cualquier área nueva).
+ */
+export function obtenerReglasArea(rawArea) {
+  const area = normalizarAreaPlanta(rawArea) || CONFIG_PLANTA.areaPorDefecto;
+  const base = CONFIG_PLANTA.reglaAreaPorDefecto;
+  const especifica = (CONFIG_PLANTA.reglasPorArea && CONFIG_PLANTA.reglasPorArea[area]) || null;
+  if (!especifica) {
+    return {
+      area,
+      esCatalogoBase: false,
+      ...base,
+      parametrosUmbral: { ...base.parametrosUmbral },
+      componentesSugeridos: base.componentesSugeridos.map((c) => ({ ...c }))
+    };
+  }
+  return {
+    area,
+    esCatalogoBase: true,
+    ...base,
+    ...especifica,
+    parametrosUmbral: {
+      ...base.parametrosUmbral,
+      ...(especifica.parametrosUmbral || {})
+    },
+    componentesSugeridos: Array.isArray(especifica.componentesSugeridos)
+      ? especifica.componentesSugeridos.map((c) => ({ ...c }))
+      : base.componentesSugeridos.map((c) => ({ ...c }))
+  };
+}
+
+function compararCodigosArea(a, b) {
+  const ma = String(a).match(/^AREA\s+(\d+)/);
+  const mb = String(b).match(/^AREA\s+(\d+)/);
+  if (ma && mb) {
+    const diff = Number(ma[1]) - Number(mb[1]);
+    if (diff !== 0) return diff;
+  } else if (ma) {
+    return -1;
+  } else if (mb) {
+    return 1;
+  }
+  return String(a).localeCompare(String(b), 'es');
+}
+
+/**
+ * Construye el catálogo sincronizado y validado de áreas reales combinando
+ * CONFIG_PLANTA.areas con todas las áreas reales presentes en activos_criticos
+ * y en registros operativos adicionales.
+ */
+export function obtenerCatalogoAreas(activosCriticosMap = null, areasAdicionales = []) {
+  const map = new Map();
+
+  (CONFIG_PLANTA.areas || []).forEach((item) => {
+    const codigo = normalizarAreaPlanta(item.codigo);
+    if (!codigo) return;
+    map.set(codigo, {
+      codigo,
+      etiqueta: item.etiqueta || codigo,
+      proceso: item.proceso || obtenerReglasArea(codigo).proceso,
+      enCatalogoPlanta: true,
+      totalActivosCriticos: 0,
+      reglas: obtenerReglasArea(codigo)
+    });
+  });
+
+  if (activosCriticosMap && typeof activosCriticosMap === 'object') {
+    const mhRegex = CONFIG_PLANTA.firebase.reglaMh.expresion;
+    Object.entries(activosCriticosMap).forEach(([mhKey, val]) => {
+      const mh = String(mhKey || '').trim().toUpperCase();
+      if (!mhRegex.test(mh) || !val || typeof val !== 'object') return;
+      const codigo = resolverAreaRealEquipo(mh, val.area, activosCriticosMap);
+      if (!codigo) return;
+      if (!map.has(codigo)) {
+        const reglas = obtenerReglasArea(codigo);
+        map.set(codigo, {
+          codigo,
+          etiqueta: codigo,
+          proceso: reglas.proceso,
+          enCatalogoPlanta: false,
+          totalActivosCriticos: 0,
+          reglas
+        });
+      }
+      map.get(codigo).totalActivosCriticos += 1;
+    });
+  }
+
+  (Array.isArray(areasAdicionales) ? areasAdicionales : []).forEach((raw) => {
+    const codigo = normalizarAreaPlanta(raw);
+    if (!codigo || codigo === 'ALL') return;
+    if (!map.has(codigo)) {
+      const reglas = obtenerReglasArea(codigo);
+      map.set(codigo, {
+        codigo,
+        etiqueta: codigo,
+        proceso: reglas.proceso,
+        enCatalogoPlanta: false,
+        totalActivosCriticos: 0,
+        reglas
+      });
+    }
+  });
+
+  return Array.from(map.values()).sort((x, y) => compararCodigosArea(x.codigo, y.codigo));
+}
+
+// Exponer utilidades también dentro de CONFIG_PLANTA para acceso unificado
+Object.assign(CONFIG_PLANTA, {
+  normalizarAreaPlanta,
+  resolverAreaRealEquipo,
+  obtenerReglasArea,
+  obtenerCatalogoAreas
+});
 
 if (typeof window !== 'undefined') {
   window.CONFIG_PLANTA = CONFIG_PLANTA;

@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control de Sensores Dynamox | Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#151e32', 900: '#0f172a', 950: '#090d16' },
+            amber: { 450: '#f59e0b' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #1F2937;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: #FFFFFF;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+    .quick-pill {
+      transition: all 0.15s ease;
+    }
+    .quick-pill.is-active {
+      background-color: #0284C7 !important;
+      border-color: #0284C7 !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 6px 16px -8px rgba(2, 132, 199, 0.75);
+    }
+    .quick-pill.is-active i {
+      color: #FFFFFF !important;
+    }
+    .dropzone-dynamox {
+      transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+    }
+    .dropzone-dynamox.is-dragover {
+      border-color: var(--status-info, #0284C7) !important;
+      background-color: var(--status-info-bg, rgba(2, 132, 199, 0.10)) !important;
+      transform: scale(1.005);
+    }
+  </style>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
+
+  <!-- Guard de sesión: oculta el contenido hasta validar el login -->
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">CONTROL DE SENSORES DYNAMOX</h1>
+          <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">DynaLogger · Gateway + Terreno</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Carga directa de reporte Dynamox, control de Gateways y descargas manuales en terreno</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir reporte exportado directamente desde Dynamox (.xlsx, .xls, .csv)">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>Cargar Excel Dynamox</span>
+          <input type="file" id="dynamoxFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+
+        <button id="btnNuevoSensor" type="button" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden sm:inline">Nuevo Sensor</span>
+        </button>
+
+        <button id="btnExportPdf" type="button" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40" title="Exportar Hoja de Ruta PDF con los sensores visibles según filtros actuales">
+          <i class="fa-regular fa-file-pdf"></i>
+          <span>Exportar Hoja de Ruta PDF</span>
+        </button>
+
+        <button id="btnExportCsv" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Exportar sensores filtrados a CSV">
+          <i class="fa-solid fa-download"></i>
+          <span class="hidden lg:inline">CSV</span>
+        </button>
+
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <!-- KPI CARDS -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div id="kpiCardTotal" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-slate-300 transition border-l-4 border-l-blue-600">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
+          <span>TOTAL INSTALADOS</span>
+          <i class="fa-solid fa-tower-broadcast text-blue-600"></i>
+        </div>
+        <div id="kpiTotal" class="mp-tabular text-2xl font-extrabold text-slate-900 mt-1.5 mono">0</div>
+        <div id="kpiTotalSub" class="text-[11px] text-slate-500 mt-1">0 equipos monitoreados · 0 batería &lt; 20%</div>
+      </div>
+
+      <div id="kpiCardEnLinea" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-emerald-500/60 transition border-l-4 border-l-emerald-500">
+        <div class="flex items-center justify-between text-emerald-700 text-xs font-semibold">
+          <span>EN LÍNEA (CON GATEWAY)</span>
+          <i class="fa-solid fa-wifi"></i>
+        </div>
+        <div id="kpiEnLinea" class="mp-tabular text-2xl font-extrabold text-emerald-700 mt-1.5 mono">0</div>
+        <div id="kpiEnLineaSub" class="text-[11px] text-slate-500 mt-1">Sincronización automática vía Gateway</div>
+      </div>
+
+      <div id="kpiCardSinGateway" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-amber-400 transition border-l-4 border-l-amber-500">
+        <div class="flex items-center justify-between text-amber-700 text-xs font-semibold">
+          <span>SIN GATEWAY (MANUAL)</span>
+          <i class="fa-solid fa-mobile-screen-button"></i>
+        </div>
+        <div id="kpiSinGateway" class="mp-tabular text-2xl font-extrabold text-amber-700 mt-1.5 mono">0</div>
+        <div id="kpiSinGatewaySub" class="text-[11px] text-slate-500 mt-1">Requieren descarga en terreno (App)</div>
+      </div>
+
+      <div id="kpiCardCriticos" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-rose-500/60 transition border-l-4 border-l-rose-500">
+        <div class="flex items-center justify-between text-rose-700 text-xs font-semibold">
+          <span>CRÍTICOS / DESACTUALIZADOS</span>
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div id="kpiCriticos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
+        <div id="kpiCriticosSub" class="text-[11px] text-slate-500 mt-1">&gt; 15 días sin sincronizar o sin fecha</div>
+      </div>
+    </section>
+
+    <!-- ZONA DRAG & DROP: CARGA DIRECTA EXCEL DYNAMOX -->
+    <section data-roles="administrador,analista" class="glass-card rounded-xl p-4">
+      <div id="dynamoxDropzone" class="dropzone-dynamox rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 cursor-pointer">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center text-base">
+            <i class="fa-solid fa-file-arrow-up"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar Reporte Excel Dynamox</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">.xlsx / .xls / .csv</span>
+              <span id="savedMappingBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <i class="fa-solid fa-check mr-1"></i>Mapeo automático guardado
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              Arrastra y suelta aquí el archivo exportado directo desde Dynamox o haz clic para seleccionarlo. Actualiza por serie (<code class="mono">idSensor</code>) sin borrar áreas ni observaciones previas.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="btnResetMapping" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Olvidar el mapeo guardado para re-confirmar columnas en la próxima carga">
+            <i class="fa-solid fa-sliders mr-1"></i>Cambiar mapeo
+          </button>
+          <button id="btnDownloadSampleXlsx" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition" title="Descarga un archivo .xlsx con formato Dynamox para probar la carga hoy mismo">
+            <i class="fa-regular fa-file-excel text-emerald-600 mr-1"></i>Descargar Excel Ejemplo
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FILTERS & FIELD TOOLS -->
+    <section class="glass-card rounded-xl p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+            <i class="fa-solid fa-bolt text-amber-600 mr-1"></i>Planificación terreno:
+          </span>
+
+          <button id="quickSinGatewayBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:border-amber-400">
+            <i class="fa-solid fa-route"></i>
+            <span>Sin Gateway + Más Desactualizados</span>
+          </button>
+
+          <button id="quickLowBatteryBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-400">
+            <i class="fa-solid fa-battery-quarter"></i>
+            <span>Batería Baja (&lt; 20%)</span>
+          </button>
+
+          <button id="quickCriticosBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 hover:border-rose-300">
+            <i class="fa-solid fa-clock-rotate-left text-rose-600"></i>
+            <span>&gt; 15 días sin sincronizar</span>
+          </button>
+        </div>
+
+        <button id="clearFiltersBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+          <i class="fa-solid fa-filter-circle-xmark"></i>
+          <span>Limpiar filtros</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="lg:col-span-2 relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+          <input type="text" id="searchInput" placeholder="Buscar por TAG (MH...), equipo, serie Dynamox, punto o gateway..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div>
+          <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Todas las Áreas</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="conexionFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Estado: Todos</option>
+            <option value="EN_LINEA">En Línea (Con Gateway)</option>
+            <option value="SIN_GATEWAY">Sin Gateway (Manual)</option>
+            <option value="FUERA_DE_SERVICIO">Fuera de Servicio</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="syncFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Semáforo: Todos</option>
+            <option value="ROJO">Rojo (&gt; 15 días / Sin fecha)</option>
+            <option value="AMBAR">Ámbar (8 a 15 días)</option>
+            <option value="VERDE">Verde (0 a 7 días)</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="sortFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ATRASO_DESC">Orden: Más desactualizados</option>
+            <option value="ATRASO_ASC">Orden: Sincronizados reciente</option>
+            <option value="BATERIA_ASC">Orden: Menor batería primero</option>
+            <option value="TAG_ASC">Orden: TAG Equipo (A-Z)</option>
+            <option value="AREA_ASC">Orden: Área Planta</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- SENSORS TABLE -->
+    <section class="glass-card rounded-xl overflow-hidden">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Mostrando <strong id="visibleCount" class="text-slate-900 mono">0</strong> de <strong id="totalCount" class="text-slate-900 mono">0</strong> sensores</span>
+          <span class="hidden md:inline text-slate-400">·</span>
+          <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--ok"></span> 0–7 días</span>
+          <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--warn"></span> 8–15 días</span>
+          <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--crit"></span> &gt; 15 días / Sin fecha</span>
+        </div>
+        <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
+          <span>Conectando con Firebase…</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[650px]">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-3 px-3.5">Semáforo</th>
+              <th class="py-3 px-3">Área / Subárea</th>
+              <th class="py-3 px-3">Equipo (TAG)</th>
+              <th class="py-3 px-3">Sensor Dynamox</th>
+              <th class="py-3 px-3">Punto Medición</th>
+              <th class="py-3 px-3">Conexión / Gateway</th>
+              <th class="py-3 px-3 text-center">Última Descarga</th>
+              <th class="py-3 px-3 text-center">Batería</th>
+              <th class="py-3 px-3">Observaciones</th>
+              <th class="py-3 px-3 text-right" data-roles="administrador,analista">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="sensorsTableBody" class="divide-y divide-slate-200 text-xs">
+            <tr>
+              <td colspan="10" class="py-12 text-center text-slate-500">
+                <i class="fa-solid fa-circle-notch fa-spin mr-2 text-sky-600"></i>Cargando inventario de sensores Dynamox…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: AGREGAR / EDITAR SENSOR -->
+  <div id="sensorModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="sensorModalTitle" class="glass-card rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Inventario Dynamox</p>
+          <h2 id="sensorModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Nuevo Sensor Dynamox</h2>
+        </div>
+        <button type="button" data-close-modal="sensorModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="sensorForm" class="mt-4 space-y-4" autocomplete="off">
+        <input type="hidden" id="fRecordKey" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="fTagEquipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">TAG Equipo *</label>
+            <input id="fTagEquipo" list="equiposDatalist" type="text" required placeholder="Ej. MH2702" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <datalist id="equiposDatalist"></datalist>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="fNombreEquipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nombre Equipo *</label>
+            <input id="fNombreEquipo" type="text" required placeholder="Ej. Correa Transportadora 2702 / Chancador Primario" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fArea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área *</label>
+            <select id="fArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="">Seleccionar área…</option>
+            </select>
+          </div>
+          <div>
+            <label for="fSubArea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Subárea</label>
+            <input id="fSubArea" type="text" placeholder="Ej. Cabeza Motriz / Polea Cola / Chancado 2°" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="fIdSensor" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">ID / Serie Sensor *</label>
+            <input id="fIdSensor" type="text" required placeholder="Ej. DYN-9A4F2C" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label for="fModeloSensor" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Modelo Sensor</label>
+            <input id="fModeloSensor" list="modelosDatalist" type="text" placeholder="Ej. DynaLogger TcA+" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+            <datalist id="modelosDatalist">
+              <option value="DynaLogger TcA+"></option>
+              <option value="DynaLogger HF+"></option>
+              <option value="DynaLogger AS"></option>
+              <option value="DynaLogger TcAg"></option>
+            </datalist>
+          </div>
+          <div>
+            <label for="fPuntoMedicion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Punto de Medición *</label>
+            <input id="fPuntoMedicion" type="text" required placeholder="Ej. Motor Lado Acoplo / Reductor Alta" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="fEstadoConexion" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Estado Conexión *</label>
+            <select id="fEstadoConexion" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="EN_LINEA">En Línea (Con Gateway)</option>
+              <option value="SIN_GATEWAY">Sin Gateway (Descarga Manual)</option>
+              <option value="FUERA_DE_SERVICIO">Fuera de Servicio</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label for="fGatewayAsociado" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Gateway Asociado</label>
+            <input id="fGatewayAsociado" type="text" placeholder="Ej. GW-AR52-SalaElec o N/A" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="fFechaUltimaDescarga" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha Última Descarga</label>
+            <div class="flex items-center gap-2">
+              <input id="fFechaUltimaDescarga" type="date" class="flex-1 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+              <button id="btnSetDateToday" type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">Hoy</button>
+            </div>
+          </div>
+          <div>
+            <label for="fNivelBateria" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nivel de Batería (%)</label>
+            <input id="fNivelBateria" type="number" min="0" max="100" step="1" placeholder="Ej. 85" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="fObservaciones" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Observaciones</label>
+          <textarea id="fObservaciones" rows="2" placeholder="Acceso con jaula, requiere escalera, antena obstruida, cambio de pila programado..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-close-modal="sensorModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar Sensor
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN DE MAPEO DE COLUMNAS EXCEL DYNAMOX -->
+  <div id="mappingModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="mappingModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Importación Directa Dynamox</p>
+          <h2 id="mappingModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Confirmar Mapeo de Columnas</h2>
+          <p id="mappingFileInfo" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="mappingModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 text-xs text-slate-700">
+          <p class="font-bold text-sky-800"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Columnas auto-detectadas desde tu archivo:</p>
+          <p class="text-[11px] text-slate-600 mt-0.5">
+            Revisa que cada campo corresponda a la columna correcta del Excel de Dynamox. Si guardas este mapeo, las próximas cargas con el mismo formato se importarán automáticamente sin preguntar.
+            <strong>Regla automática:</strong> Gateway con valor → <code>EN_LINEA</code>; Gateway vacío/N/A → <code>SIN_GATEWAY</code>.
+          </p>
+        </div>
+
+        <div id="mappingFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="mappingPreviewSummary" class="text-xs font-bold text-slate-800"></p>
+            <p id="mappingPreviewWarnings" class="text-[11px] text-amber-700 font-semibold"></p>
+          </div>
+          <div class="overflow-x-auto max-h-56 border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                <tr>
+                  <th class="py-2 px-2.5">Upsert</th>
+                  <th class="py-2 px-2.5">ID Sensor</th>
+                  <th class="py-2 px-2.5">TAG / Equipo</th>
+                  <th class="py-2 px-2.5">Área</th>
+                  <th class="py-2 px-2.5">Punto</th>
+                  <th class="py-2 px-2.5">Estado Auto</th>
+                  <th class="py-2 px-2.5">Gateway</th>
+                  <th class="py-2 px-2.5">Últ. Desc.</th>
+                  <th class="py-2 px-2.5">Bat.</th>
+                </tr>
+              </thead>
+              <tbody id="mappingPreviewBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+            <input id="rememberMappingCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Guardar este mapeo en este navegador para próximas cargas automáticas</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal="mappingModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+            <button id="btnConfirmImport" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar / Actualizar en Firebase
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/dynamox.js?v=2026-12-06g"></script>
+</body>
+</html>

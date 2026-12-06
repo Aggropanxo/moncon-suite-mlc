@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa Interactivo Multi-Nivel y Criticidad | Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#151e32', 900: '#0f172a', 950: '#090d16' },
+            amber: { 450: '#f59e0b' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #1F2937;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: #FFFFFF;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* Contenedor Leaflet */
+    #plantMap {
+      width: 100%;
+      height: 580px;
+      min-height: 460px;
+      border-radius: 0.75rem;
+      z-index: 1;
+      background: #0F172A;
+    }
+    #plantMap.is-schematic {
+      background:
+        linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px),
+        #0B1220;
+      background-size: 36px 36px;
+    }
+    #plantMap.is-placing {
+      cursor: crosshair !important;
+      box-shadow: 0 0 0 3px #F59E0B;
+    }
+    #plantMap.is-placing .leaflet-grab,
+    #plantMap.is-placing .leaflet-interactive {
+      cursor: crosshair !important;
+    }
+
+    /* Pines HTML personalizados (L.divIcon) */
+    .mh-marker-wrap {
+      background: transparent !important;
+      border: 0 !important;
+    }
+    .mh-pin {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #FFFFFF;
+      white-space: nowrap;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 16px -4px rgba(2, 6, 23, 0.65);
+      transform: translate(-50%, -100%);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      user-select: none;
+    }
+    .mh-pin::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      width: 10px;
+      height: 10px;
+      transform: translateX(-50%) rotate(45deg);
+      background: inherit;
+      border-right: 2px solid rgba(255, 255, 255, 0.92);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.92);
+      z-index: -1;
+    }
+    .mh-pin:hover {
+      transform: translate(-50%, -108%) scale(1.07);
+      z-index: 900;
+    }
+    .mh-pin.is-selected {
+      transform: translate(-50%, -112%) scale(1.12);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.65), 0 10px 24px rgba(2, 6, 23, 0.75);
+    }
+    .mh-pin__dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.95);
+      flex: 0 0 auto;
+    }
+    .mh-pin--normal   { background: #059669; }
+    .mh-pin--alerta   { background: #D97706; }
+    .mh-pin--critico  { background: #DC2626; animation: mh-pulse-crit 1.5s infinite; }
+    .mh-pin--detenido { background: #64748B; }
+
+    @keyframes mh-pulse-crit {
+      0%   { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.78), 0 6px 16px -4px rgba(2, 6, 23, 0.7); }
+      70%  { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0), 0 6px 16px -4px rgba(2, 6, 23, 0.7); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0), 0 6px 16px -4px rgba(2, 6, 23, 0.7); }
+    }
+
+    /* Botones de selector vertical de niveles */
+    .level-btn {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.6rem 0.65rem;
+      border-radius: 0.75rem;
+      border: 1px solid var(--mp-border);
+      background: var(--mp-surface-2);
+      color: var(--mp-text);
+      text-align: left;
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .level-btn:hover {
+      border-color: var(--status-info);
+      transform: translateX(2px);
+    }
+    .level-btn.is-active {
+      background: linear-gradient(135deg, #0B2545 0%, #0284C7 100%);
+      border-color: #38BDF8;
+      color: #FFFFFF;
+      box-shadow: 0 10px 24px -10px rgba(2, 132, 199, 0.65);
+    }
+    .level-btn.is-active .level-sub {
+      color: #BAE6FD;
+    }
+
+    /* Tema oscuro para controles de formulario */
+    html[data-theme="dark"] input,
+    html[data-theme="dark"] select,
+    html[data-theme="dark"] textarea {
+      background-color: var(--mp-surface-2);
+      color: var(--mp-text);
+      border-color: var(--mp-border);
+    }
+    .mp-chip--neutral {
+      color: #475569;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+    }
+    html[data-theme="dark"] .mp-chip--neutral {
+      color: #CBD5E1;
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+  </style>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
+
+  <!-- Guard de sesión -->
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1640px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
+      <span>Conectando con Firebase…</span>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1640px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">MAPA INTERACTIVO MULTI-NIVEL Y CRITICIDAD</h1>
+          <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30 mono">-28.29083, -70.81222</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Geolocalización satelital y planos por nivel (-2 a +3) de <code class="mono">activos_criticos</code> con ranking de concentración crítica por área</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnCenterPlant" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Centrar el mapa en las coordenadas calibradas de planta">
+          <i class="fa-solid fa-crosshairs"></i>
+          <span>Centrar en Planta</span>
+        </button>
+
+        <button id="btnTogglePlaceMode" type="button" data-roles="administrador,analista" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-amber-950/30" title="Activar posicionamiento en 1 clic sobre el mapa">
+          <i class="fa-solid fa-location-dot"></i>
+          <span id="btnTogglePlaceLabel">Ubicar / Editar Coordenadas</span>
+        </button>
+
+        <button id="btnExportPdfTop" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar resumen de criticidad por área y nivel en PDF corporativo">
+          <i class="fa-regular fa-file-pdf"></i>
+          <span>Exportar PDF Áreas</span>
+        </button>
+
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1640px] w-full mx-auto px-4 lg:px-8 py-5 space-y-5">
+
+    <!-- 1. KPIs RÁPIDOS DE PLANTA -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Indicadores clave de criticidad">
+      <article class="mp-card mp-card--info">
+        <div class="mp-card__head">
+          <h2 class="mp-card__title">Activos Geolocalizados</h2>
+          <span class="mp-chip mp-chip--info"><i class="fa-solid fa-map-pin"></i> Cobertura</span>
+        </div>
+        <span id="kpiGeolocated" class="mp-metric mp-metric--info">0 / 0</span>
+        <p id="kpiGeolocatedSub" class="mp-card__foot">0% con coordenadas asignadas</p>
+      </article>
+
+      <article class="mp-card mp-card--crit">
+        <div class="mp-card__head">
+          <h2 class="mp-card__title">Críticos Activos</h2>
+          <span class="mp-chip mp-chip--crit"><span class="mp-dot mp-dot--crit"></span> Rojo</span>
+        </div>
+        <span id="kpiCritical" class="mp-metric mp-metric--crit">0</span>
+        <p id="kpiCriticalSub" class="mp-card__foot">Intervención inmediata requerida</p>
+      </article>
+
+      <article class="mp-card mp-card--warn">
+        <div class="mp-card__head">
+          <h2 class="mp-card__title">En Alerta</h2>
+          <span class="mp-chip mp-chip--warn"><span class="mp-dot mp-dot--warn"></span> Ámbar</span>
+        </div>
+        <span id="kpiAlert" class="mp-metric mp-metric--warn">0</span>
+        <p id="kpiAlertSub" class="mp-card__foot">Seguimiento preventivo activo</p>
+      </article>
+
+      <article id="kpiHealthCard" class="mp-card mp-card--ok">
+        <div class="mp-card__head">
+          <h2 class="mp-card__title">Salud General de Planta</h2>
+          <span id="kpiHealthChip" class="mp-chip mp-chip--ok"><i class="fa-solid fa-heart-pulse"></i> Óptima</span>
+        </div>
+        <span id="kpiHealthPct" class="mp-metric mp-metric--ok">0%</span>
+        <p id="kpiHealthSub" class="mp-card__foot">Activos en condición normal operativa</p>
+      </article>
+    </section>
+
+    <!-- 2. BARRA DE FILTROS Y BUSCADOR DE MH -->
+    <section class="glass-card rounded-xl p-3.5 sm:p-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-4">
+          <label for="searchMhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+            <i class="fa-solid fa-magnifying-glass mr-1 text-sky-600"></i>Buscar MH (salta al nivel y centra pin)
+          </label>
+          <div class="flex gap-1.5">
+            <input id="searchMhInput" list="mapMhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold uppercase mono focus:outline-none focus:border-sky-500" />
+            <datalist id="mapMhDatalist"></datalist>
+            <button id="btnGoToMh" type="button" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition shrink-0">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i>Ubicar
+            </button>
+          </div>
+        </div>
+
+        <div class="md:col-span-3">
+          <label for="filterAreaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Área</label>
+          <select id="filterAreaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+            <option value="ALL">Todas las áreas</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-3">
+          <label for="filterCritSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Filtrar por Criticidad</label>
+          <select id="filterCritSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+            <option value="ALL">Todas las criticidades</option>
+            <option value="CRITICO">🔴 Crítico</option>
+            <option value="ALERTA">🟡 Alerta</option>
+            <option value="NORMAL">🟢 Normal</option>
+            <option value="DETENIDO">⚪ Detenido / Sin datos</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-2 flex items-center justify-between md:justify-end gap-2">
+          <span id="filterSummaryBadge" class="text-[11px] font-bold mono text-slate-500">0 visibles</span>
+          <button id="btnResetFilters" type="button" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Limpiar filtros">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra desplegable de Modo Ubicar / Editar Coordenadas -->
+      <div id="placeModeBar" class="hidden mt-3 pt-3 border-t border-amber-300/60 bg-amber-50/80 dark:bg-amber-500/10 rounded-xl p-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-amber-800">
+            <i class="fa-solid fa-crosshairs text-amber-600"></i>
+            <span>MODO UBICAR / EDITAR COORDENADAS ACTIVO — Selecciona un MH, elige su nivel y haz clic directamente en el mapa</span>
+          </div>
+          <button id="btnCancelPlaceMode" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition">
+            Salir de edición
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-5">
+            <label for="placeMhSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Equipo MH a posicionar</label>
+            <select id="placeMhSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold mono focus:outline-none focus:border-amber-500">
+              <option value="">Seleccionar equipo MH…</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label for="placeLevelSelect" class="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">Nivel destino</label>
+            <select id="placeLevelSelect" class="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-2 text-xs font-bold focus:outline-none focus:border-amber-500">
+              <option value="3">Nivel +3 (Altura superior)</option>
+              <option value="2">Nivel +2 (Plataformas)</option>
+              <option value="1">Nivel +1 (Elevado)</option>
+              <option value="0" selected>Nivel 0 — Suelo / Exterior (Satélite)</option>
+              <option value="-1">Nivel -1 (Subterráneo N1)</option>
+              <option value="-2">Nivel -2 (Subterráneo profundo)</option>
+            </select>
+          </div>
+          <div class="sm:col-span-4 flex items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+              <input id="placeOnlyUnlocatedChk" type="checkbox" class="rounded border-amber-400 text-amber-600 focus:ring-amber-500" />
+              <span>Solo sin ubicar</span>
+            </label>
+            <span id="placeInstructionPill" class="ml-auto px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950">
+              1 clic en mapa = Guardar
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. WORKSPACE PRINCIPAL: SELECTOR VERTICAL + MAPA + DETALLE MH -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- 3A. Barra Vertical de Niveles (+3 a -2) -->
+      <aside class="xl:col-span-2 glass-card rounded-xl p-3 space-y-2.5" aria-label="Selector vertical de niveles">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+          <div>
+            <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-900">
+              <i class="fa-solid fa-layer-group text-sky-600 mr-1"></i>Niveles
+            </h2>
+            <p class="text-[10px] text-slate-500">Corte vertical planta</p>
+          </div>
+          <span id="activeLevelTag" class="px-2 py-0.5 rounded-md text-[10px] font-extrabold mono bg-sky-100 text-sky-700">N0</span>
+        </div>
+
+        <div id="verticalLevelRail" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-1 gap-2">
+          <!-- Renderizado dinámico por mapa-planta.js -->
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 space-y-1.5 text-[10px] text-slate-500">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>Crítico</span>
+            <span class="mono font-bold">Pulso rojo</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>Alerta</span>
+            <span class="mono font-bold">Ámbar</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>Normal</span>
+            <span class="mono font-bold">Verde</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block"></span>Detenido / S.D.</span>
+            <span class="mono font-bold">Gris</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 3B. Lienzo del Mapa Híbrido Leaflet -->
+      <div class="xl:col-span-7 glass-card rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="mapModeBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">
+              <i class="fa-solid fa-satellite mr-1"></i>Nivel 0 · Satelital Esri World Imagery
+            </span>
+            <span id="mapLevelCountBadge" class="text-xs font-bold mono text-slate-500">0 pines en este nivel</span>
+          </div>
+
+          <!-- Controles de plano esquemático (visibles en niveles != 0) -->
+          <div id="schematicControls" class="hidden flex flex-wrap items-center gap-1.5">
+            <label class="cursor-pointer px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition inline-flex items-center gap-1.5" title="Cargar imagen de plano (PNG, JPG, SVG) para este nivel">
+              <i class="fa-solid fa-image"></i>
+              <span>Cargar Plano Piso</span>
+              <input id="floorPlanFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="hidden" />
+            </label>
+            <button id="btnClearFloorPlan" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Quitar imagen de plano de este nivel">
+              <i class="fa-solid fa-trash-can mr-1"></i>Quitar plano
+            </button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <div id="plantMap" role="application" aria-label="Mapa interactivo multi-nivel de Mina Los Colorados"></div>
+          <div id="mapCursorCoords" class="absolute bottom-2.5 left-2.5 z-[500] px-2.5 py-1 rounded-md bg-slate-950/80 text-slate-100 text-[11px] mono backdrop-blur-sm border border-white/15 pointer-events-none">
+            Lat -28.29083 · Lng -70.81222
+          </div>
+        </div>
+      </div>
+
+      <!-- 3C. Panel Lateral de Detalle del MH -->
+      <aside class="xl:col-span-3 glass-card rounded-xl p-4 space-y-4 min-h-[580px] flex flex-col" aria-label="Detalle del activo seleccionado">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+              <i class="fa-solid fa-microchip text-sky-600 mr-1.5"></i>Ficha del Activo MH
+            </h2>
+            <p class="text-[11px] text-slate-500">Haz clic en un pin para inspeccionar</p>
+          </div>
+          <button id="btnClearSelection" type="button" class="hidden px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+            Cerrar
+          </button>
+        </div>
+
+        <!-- Estado vacío: accesos rápidos a equipos críticos / sin ubicar -->
+        <div id="mhDetailEmpty" class="flex-1 flex flex-col gap-3">
+          <div class="rounded-xl border border-dashed border-slate-300 p-4 text-center space-y-1.5">
+            <i class="fa-solid fa-map-location-dot text-2xl text-sky-600"></i>
+            <p class="text-xs font-bold text-slate-800">Selecciona un pin en el mapa</p>
+            <p class="text-[11px] text-slate-500">Verás su área, nivel, componentes, último registro de bitácora y accesos directos al Informe OM y expediente.</p>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-rose-600">
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Atención Prioritaria (Crítico / Alerta)
+            </h3>
+            <div id="quickPriorityList" class="space-y-1.5 max-h-[190px] overflow-y-auto pr-1">
+              <p class="text-[11px] text-slate-400">Cargando activos…</p>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i>Pendientes de Geolocalizar
+            </h3>
+            <div id="quickUnlocatedList" class="space-y-1.5 max-h-[160px] overflow-y-auto pr-1">
+              <p class="text-[11px] text-slate-400">Cargando…</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tarjeta de detalle del MH seleccionado -->
+        <div id="mhDetailCard" class="hidden flex-1 flex flex-col gap-3.5">
+          <div class="rounded-xl p-3.5 border border-slate-200 bg-slate-50 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <span id="detailMhCode" class="text-lg font-extrabold mono text-slate-900 block leading-none">MH----</span>
+                <p id="detailMhDesc" class="text-xs text-slate-600 mt-1 break-words">—</p>
+              </div>
+              <span id="detailCritBadge" class="mp-chip mp-chip--neutral shrink-0">SIN DATOS</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-[11px]">
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Área</span>
+                <span id="detailArea" class="font-bold text-slate-800">—</span>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Nivel Vertical</span>
+                <span id="detailLevel" class="font-bold text-slate-800">—</span>
+              </div>
+              <div class="col-span-2">
+                <span class="text-[10px] uppercase font-bold text-slate-400 block">Coordenadas Guardadas</span>
+                <span id="detailCoords" class="font-mono text-[11px] text-slate-700">Sin coordenadas</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Acciones directas del equipo -->
+          <div class="grid grid-cols-2 gap-2">
+            <a id="btnOpenInformeOm" href="./informes-om.html" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold text-center transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-file-shield"></i>
+              <span>Informe OM</span>
+            </a>
+            <button id="btnOpenExpediente" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-folder-open"></i>
+              <span>Expediente</span>
+            </button>
+          </div>
+
+          <!-- Edición rápida de ubicación y criticidad (solo admin/analista) -->
+          <div data-roles="administrador,analista" class="rounded-lg border border-slate-200 p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="detailCritQuickSelect" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Criticidad en RTDB</label>
+              <button id="btnRepositionSelected" type="button" class="text-[11px] font-bold text-amber-700 hover:underline">
+                <i class="fa-solid fa-location-dot mr-1"></i>Reubicar pin
+              </button>
+            </div>
+            <div class="flex gap-1.5">
+              <select id="detailCritQuickSelect" class="flex-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-semibold">
+                <option value="NORMAL">🟢 NORMAL</option>
+                <option value="ALERTA">🟡 ALERTA</option>
+                <option value="CRITICO">🔴 CRÍTICO</option>
+                <option value="DETENIDO">⚪ DETENIDO / SIN DATOS</option>
+              </select>
+              <button id="btnSaveQuickCrit" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition" title="Guardar criticidad en activos_criticos/{MH}">
+                Guardar
+              </button>
+            </div>
+          </div>
+
+          <!-- Componentes -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                <i class="fa-solid fa-cubes text-sky-600 mr-1"></i>Componentes (<span id="detailCompCount">0</span>)
+              </h3>
+            </div>
+            <div id="detailCompList" class="space-y-1.5 max-h-[165px] overflow-y-auto pr-1">
+              <!-- Lista de componentes -->
+            </div>
+          </div>
+
+          <!-- Último registro de bitácora -->
+          <div class="space-y-1.5 mt-auto">
+            <h3 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+              <i class="fa-solid fa-book-medical text-sky-600 mr-1"></i>Último Registro de Bitácora
+            </h3>
+            <div id="detailLastBitacora" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600">
+              Sin registros en bitácora.
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 4. DASHBOARD DE ESTADÍSTICAS DE CRITICIDAD EN VIVO (Chart.js) -->
+    <section class="space-y-4" aria-label="Estadísticas de concentración de criticidad">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">
+            <i class="fa-solid fa-chart-column text-sky-600 mr-1.5"></i>Dashboard de Concentración Crítica en Vivo
+          </h2>
+          <p class="text-xs text-slate-500">Ranking automático de áreas por concentración de equipos Críticos y en Alerta, más distribución por nivel vertical.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Tarjeta destacada Área Más Crítica -->
+          <div id="mostCriticalAreaBox" class="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-rose-600 text-white flex items-center justify-center text-xs shrink-0">
+              <i class="fa-solid fa-fire-flame-curved"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700">Área Más Crítica</p>
+              <p id="mostCriticalAreaValue" class="text-xs font-extrabold text-slate-900 truncate">Sin alertas activas</p>
+            </div>
+          </div>
+
+          <button id="btnExportPdfSection" type="button" class="px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/20 transition flex items-center gap-2">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Exportar Resumen Criticidad por Área (PDF)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Gráfico Ranking por Área + Distribución Vertical -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 glass-card rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Ranking de Áreas con Mayor Concentración Crítica</h3>
+              <p class="text-[11px] text-slate-500">Barras apiladas ordenadas de mayor a menor según equipos Críticos (Rojo) y en Alerta (Ámbar)</p>
+            </div>
+            <span id="chartAreasCountBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold mono bg-slate-100 text-slate-600">0 áreas</span>
+          </div>
+          <div class="relative h-[300px] w-full">
+            <canvas id="chartAreaRanking"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 glass-card rounded-xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Distribución por Nivel Vertical</h3>
+            <p class="text-[11px] text-slate-500">Concentración en Subterráneo (-2, -1), Suelo (0) y Altura (+1 a +3)</p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+              <span class="text-[10px] font-bold uppercase text-slate-500 block">Altura (+1/+3)</span>
+              <span id="vertAlturaCrit" class="text-base font-extrabold mono text-rose-600">0</span>
+              <span class="text-[10px] text-slate-500 block">Crít · <strong id="vertAlturaAlert" class="text-amber-600 mono">0</strong> Alerta</span>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+              <span class="text-[10px] font-bold uppercase text-slate-500 block">Suelo (0)</span>
+              <span id="vertSueloCrit" class="text-base font-extrabold mono text-rose-600">0</span>
+              <span class="text-[10px] text-slate-500 block">Crít · <strong id="vertSueloAlert" class="text-amber-600 mono">0</strong> Alerta</span>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
+              <span class="text-[10px] font-bold uppercase text-slate-500 block">Subt. (-1/-2)</span>
+              <span id="vertSubtCrit" class="text-base font-extrabold mono text-rose-600">0</span>
+              <span class="text-[10px] text-slate-500 block">Crít · <strong id="vertSubtAlert" class="text-amber-600 mono">0</strong> Alerta</span>
+            </div>
+          </div>
+
+          <div class="relative h-[195px] w-full">
+            <canvas id="chartVerticalLevels"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Resumen Ranking de Áreas -->
+      <div class="glass-card rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">Tabla Resumen de Criticidad por Área</h3>
+          <span class="text-[11px] text-slate-500">Haz clic en un área para filtrar el mapa</span>
+        </div>
+        <div class="mp-table-wrap">
+          <table class="mp-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Área</th>
+                <th class="text-center">Total MH</th>
+                <th class="text-center">Geolocalizados</th>
+                <th class="text-center">Críticos (Rojo)</th>
+                <th class="text-center">Alerta (Ámbar)</th>
+                <th class="text-center">Normal (Verde)</th>
+                <th class="text-center">Detenido / S.D.</th>
+                <th class="text-center">% Concentración Crít + Alerta</th>
+              </tr>
+            </thead>
+            <tbody id="areaRankingTableBody">
+              <tr>
+                <td colspan="9" class="text-center py-6 text-slate-400">Cargando estadísticas desde Firebase…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL EXPEDIENTE COMPLETO DEL EQUIPO MH -->
+  <div id="expedienteModal" class="hidden fixed inset-0 z-[10000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="expModalTitle" class="w-full max-w-2xl max-h-[88vh] rounded-2xl glass-card border-t-4 border-t-sky-600 flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-600">Expediente de Activo Crítico</p>
+          <h2 id="expModalTitle" class="text-base font-extrabold mono text-slate-900">MH----</h2>
+        </div>
+        <button id="btnCloseExpModal" type="button" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 transition flex items-center justify-center" aria-label="Cerrar expediente">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="expModalBody" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <!-- Contenido dinámico -->
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-slate-200">
+        <a id="expLinkHallazgos" href="./hallazgos.html" class="px-3 py-2 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+          <i class="fa-solid fa-clipboard-check mr-1"></i>Ir a Hallazgos
+        </a>
+        <a id="expLinkInformeOm" href="./informes-om.html" class="px-3 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition">
+          <i class="fa-solid fa-file-shield mr-1"></i>Abrir Informe OM
+        </a>
+        <button id="btnCloseExpModalFoot" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="portal-footer border-t mt-8 py-4 text-center text-[11px]">
+    MONCON Suite · CPF Ingeniería Ltda · Mina Los Colorados · Mapa Interactivo Multi-Nivel
+  </footer>
+
+  <script type="module" src="./js/mapa-planta.js?v=2026-12-06g"></script>
+</body>
+</html>

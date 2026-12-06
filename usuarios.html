@@ -38,9 +38,9 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
   <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -53,18 +53,13 @@
 
   <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
     <div class="max-w-[1400px] mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">USUARIOS Y ROLES</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Firebase Auth</span>
         </div>
-        <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">USUARIOS Y ROLES</h1>
-            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Firebase Auth</span>
-          </div>
-          <p class="text-xs text-blue-50 mt-0.5">Administración de cuentas, perfiles y permisos de la suite MONCON</p>
-        </div>
+        <p class="text-xs text-blue-50 mt-0.5">Administración de cuentas, perfiles y permisos de la suite MONCON</p>
       </div>
     </div>
   </header>

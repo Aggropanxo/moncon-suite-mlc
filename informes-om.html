@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Informes Técnicos por Equipo — OM / MH SAP | Mina Los Colorados</title>
+  <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
+  <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 850: '#151e32', 900: '#0f172a', 950: '#090d16' },
+            amber: { 450: '#f59e0b' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F6F8;
+      color: #1F2937;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-card {
+      background: #FFFFFF;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid #E2E8F0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+    }
+    .glass-header {
+      background: rgba(11, 37, 69, 0.94);
+      backdrop-filter: saturate(140%) blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .mp-chip--neutral {
+      color: #475569;
+      background: #F1F5F9;
+      border: 1px solid #CBD5E1;
+    }
+    html[data-theme="dark"] .mp-chip--neutral {
+      color: #CBD5E1;
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+    .row-increase-alert {
+      background-color: rgba(245, 158, 11, 0.08) !important;
+    }
+    html[data-theme="dark"] .row-increase-alert {
+      background-color: rgba(245, 158, 11, 0.14) !important;
+    }
+    .row-not-measured {
+      background-color: rgba(148, 163, 184, 0.10) !important;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+    .toggle-switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-track {
+      width: 34px;
+      height: 18px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      transition: background-color 0.15s ease;
+      position: relative;
+    }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+      transition: transform 0.15s ease;
+    }
+    .toggle-switch input:checked + .toggle-track {
+      background: #64748B;
+    }
+    .toggle-switch input:checked + .toggle-track::after {
+      transform: translateX(16px);
+    }
+  </style>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
+
+  <!-- Guard de sesión: oculta el contenido hasta validar el login -->
+  <style>
+    html.auth-pending body > *:not(#authGate) { visibility: hidden; }
+  </style>
+  <script>
+    (function () {
+      try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
+  <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
+      <span>Conectando con Firebase…</span>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">INFORMES TÉCNICOS POR EQUIPO · OM / MH SAP</h1>
+          <span id="plantaBadge" class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">activos_criticos · Respaldo SAP</span>
+        </div>
+        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Emisión de informes ejecutivos por MH, trazabilidad de cambios de componentes y sincronización automática con Control SAP</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnOpenCloneModal" type="button" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Duplicar un MH existente en activos_criticos hacia un equipo similar">
+          <i class="fa-solid fa-clone"></i>
+          <span>Clonar Equipo Similar</span>
+        </button>
+
+        <label data-roles="administrador,analista" class="cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-amber-950/30" title="Importar lecturas de vibración/temperatura desde Excel Dynamox (.xlsx, .xls, .csv)">
+          <i class="fa-solid fa-file-excel"></i>
+          <span>Importar Excel Dynamox</span>
+          <input type="file" id="dynamoxExcelInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+
+        <button id="btnGeneratePdfTop" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Guardar informe técnico y generar PDF oficial para subir a SAP">
+          <i class="fa-regular fa-file-pdf"></i>
+          <span>Generar PDF OM SAP</span>
+        </button>
+
+        <div id="themeToggleSlot" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
+
+    <!-- 1. SELECCIÓN DE EQUIPO MH Y ENCABEZADO DEL INFORME OM -->
+    <section class="glass-card rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+            <i class="fa-solid fa-gears text-blue-600 mr-1.5"></i>1. Identificación del Activo Crítico (MH) y Orden de Mantenimiento (OM SAP)
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Ingresa o selecciona un código <code class="mono">MH</code> para autocompletar su área, componentes y línea base desde <code class="mono">activos_criticos/{MH}</code>.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="currentMhCycleBadge" class="hidden"></span>
+          <span id="assetsLoadedBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 mono">0 activos en RTDB</span>
+          <button id="btnNuevoInformeLimpio" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Limpiar lecturas actuales para iniciar una nueva medición del equipo">
+            <i class="fa-solid fa-rotate-left mr-1"></i>Limpiar lecturas
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <!-- Código MH -->
+        <div class="lg:col-span-1">
+          <label for="mhInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Código Equipo (MH) *</label>
+          <div class="relative">
+            <input id="mhInput" list="mhDatalist" type="text" placeholder="Ej. MH2401" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+            <datalist id="mhDatalist"></datalist>
+          </div>
+          <p id="mhStatusHint" class="text-[10px] text-slate-500 mt-1">Regla MH: MH + 3–6 dígitos + letra opcional</p>
+        </div>
+
+        <!-- Área -->
+        <div class="lg:col-span-1">
+          <label for="areaSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área Planta *</label>
+          <select id="areaSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="">Seleccionar área…</option>
+          </select>
+        </div>
+
+        <!-- Descripción Equipo -->
+        <div class="lg:col-span-2">
+          <label for="equipoDescInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción / Tag Operacional</label>
+          <input id="equipoDescInput" type="text" placeholder="Ej. Correa Transportadora Alimentación Primaria" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <!-- N° OM SAP -->
+        <div class="lg:col-span-1">
+          <label for="omInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° OM SAP *</label>
+          <input id="omInput" list="omDatalist" type="text" placeholder="Ej. 31725905" autocomplete="off" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          <datalist id="omDatalist"></datalist>
+          <p id="omSapMatchBadge" class="text-[10px] text-slate-500 mt-1">Vinculación automática con Control SAP</p>
+        </div>
+
+        <!-- Fecha Inspección -->
+        <div class="lg:col-span-1">
+          <label for="fechaInspeccionInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha Inspección *</label>
+          <input id="fechaInspeccionInput" type="date" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label for="avisoSapInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° Aviso SAP (opcional)</label>
+          <input id="avisoSapInput" type="text" placeholder="Ej. 11070657" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="analistaInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Analista / Inspector</label>
+          <input id="analistaInput" type="text" placeholder="Nombre del analista" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="condicionOperacionalInput" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Condición Operacional / Carga</label>
+          <input id="condicionOperacionalInput" type="text" placeholder="Ej. En servicio · 100% carga nominal" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+      </div>
+
+      <!-- Reglas Dinámicas Operativas según el Área Real seleccionada -->
+      <div id="areaRulesBanner" class="hidden rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="areaRulesText" class="text-slate-700 flex flex-wrap items-center gap-2"></div>
+        <button id="btnApplyAreaTemplate" type="button" data-roles="administrador,analista" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white hover:bg-sky-100 text-sky-700 border border-sky-300 transition shrink-0" title="Agregar componentes y umbrales estándar configurados para esta área">
+          <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Aplicar Plantilla del Área
+        </button>
+      </div>
+
+      <!-- Filtro cruzado por Área Real + Estado en Ciclo Actual y tarjetas de equipos -->
+      <div class="pt-3 border-t border-slate-200/80 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <i class="fa-solid fa-bolt text-sky-600 mr-1"></i>Activos registrados y Estado en Ciclo Actual:
+          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterAssetsAreaSelect" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500">
+              <option value="ALL">Todas las áreas reales</option>
+            </select>
+            <select id="filterAssetsCycleSelect" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500">
+              <option value="ALL">Ciclo: Todos</option>
+              <option value="PENDIENTE_EN_CICLO">⏳ Pendiente en Ciclo</option>
+              <option value="MEDIDO_EN_CICLO">✓ Medido en Ciclo</option>
+              <option value="NO_MEDIDO">⊘ No Medido</option>
+            </select>
+          </div>
+        </div>
+        <div id="quickAssetsChips" class="flex flex-wrap items-center gap-1.5 max-h-40 overflow-y-auto pr-1">
+          <span class="text-xs text-slate-400">Cargando activos_criticos…</span>
+        </div>
+      </div>
+
+      <!-- Banner si el MH ingresado aún no existe en activos_criticos -->
+      <div id="newAssetBanner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5 text-xs text-amber-900">
+          <i class="fa-solid fa-circle-info text-amber-600 mt-0.5 text-sm"></i>
+          <div>
+            <p class="font-extrabold">El equipo <span id="newAssetMhLabel" class="mono"></span> aún no está registrado en <code class="mono">activos_criticos</code>.</p>
+            <p class="text-[11px] text-amber-800 mt-0.5">Puedes crear su estructura desde cero agregando componentes o clonar un equipo gemelo existente.</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2" data-roles="administrador,analista">
+          <button id="btnBannerClone" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 transition">
+            <i class="fa-solid fa-clone mr-1"></i>Clonar desde similar
+          </button>
+          <button id="btnBannerCreate" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition">
+            <i class="fa-solid fa-plus mr-1"></i>Crear activo en RTDB
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TARJETAS KPI DEL INFORME ACTUAL -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div id="kpiCardCriticidad" class="glass-card rounded-xl p-4 border-l-4 border-l-emerald-500">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>CRITICIDAD GLOBAL MH</span>
+          <i class="fa-solid fa-shield-heart text-emerald-600"></i>
+        </div>
+        <div id="kpiCriticidad" class="text-xl font-extrabold text-emerald-700 mt-1.5 uppercase">SIN LECTURAS</div>
+        <div id="kpiCriticidadSub" class="text-[11px] text-slate-500 mt-1">Ingresa o importa mediciones</div>
+      </div>
+
+      <div class="glass-card rounded-xl p-4 border-l-4 border-l-blue-600">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>COBERTURA DE PUNTOS</span>
+          <i class="fa-solid fa-list-check text-blue-600"></i>
+        </div>
+        <div id="kpiCobertura" class="mp-tabular text-2xl font-extrabold text-blue-700 mt-1.5 mono">0 / 0</div>
+        <div id="kpiCoberturaSub" class="text-[11px] text-slate-500 mt-1">0 medidos · 0 no medidos</div>
+      </div>
+
+      <div id="kpiCardAumentos" class="glass-card rounded-xl p-4 border-l-4 border-l-amber-500">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>AUMENTOS ≥ +15% / ALZA</span>
+          <i class="fa-solid fa-arrow-trend-up text-amber-600"></i>
+        </div>
+        <div id="kpiAumentos" class="mp-tabular text-2xl font-extrabold text-amber-700 mt-1.5 mono">0</div>
+        <div id="kpiAumentosSub" class="text-[11px] text-slate-500 mt-1">0 pendientes de justificar</div>
+      </div>
+
+      <div class="glass-card rounded-xl p-4 border-l-4 border-l-indigo-500">
+        <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+          <span>NUEVA LÍNEA BASE</span>
+          <i class="fa-solid fa-wrench text-indigo-600"></i>
+        </div>
+        <div id="kpiLineaBase" class="mp-tabular text-2xl font-extrabold text-indigo-700 mt-1.5 mono">0</div>
+        <div id="kpiLineaBaseSub" class="text-[11px] text-slate-500 mt-1">Componentes reemplazados</div>
+      </div>
+    </section>
+
+    <!-- 3. TABLA DE COMPONENTES, MEDICIONES, SEMÁFORO Y TRAZABILIDAD -->
+    <section class="glass-card rounded-xl overflow-hidden">
+      <div class="px-4 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+            <i class="fa-solid fa-table-cells text-blue-600 mr-1.5"></i>2. Componentes, Mediciones y Comparación Histórica — <span id="tableMhTitle" class="mono text-blue-700">Sin equipo</span>
+          </h2>
+          <div class="flex flex-wrap items-center gap-2 mt-1.5 text-[10px] font-bold">
+            <span class="mp-chip mp-chip--ok"><span class="mp-dot mp-dot--ok"></span>NORMAL</span>
+            <span class="mp-chip mp-chip--warn"><span class="mp-dot mp-dot--warn"></span>ALERTA</span>
+            <span class="mp-chip mp-chip--crit"><span class="mp-dot mp-dot--crit"></span>CRÍTICO</span>
+            <span class="mp-chip mp-chip--neutral"><i class="fa-solid fa-ban text-[9px]"></i>NO MEDIDO (Motivo obligatorio)</span>
+            <span class="text-slate-500 font-medium">· Alza ≥ +15% o cambio de criticidad exige Causa de Aumento.</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2" data-roles="administrador,analista">
+          <button id="btnMarkAllNoMedido" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition flex items-center gap-1.5" title="Marcar todos los componentes como No Medido (ej. equipo detenido o sin acceso) con motivo obligatorio">
+            <i class="fa-solid fa-ban text-slate-500"></i>
+            <span>Equipo No Medido</span>
+          </button>
+          <button id="btnAddComponent" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-plus"></i>
+            <span>Agregar Componente</span>
+          </button>
+          <button id="btnSaveAssetMeta" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition flex items-center gap-1.5" title="Guardar área, descripción y umbrales en activos_criticos/{MH}">
+            <i class="fa-solid fa-floppy-disk text-blue-600"></i>
+            <span>Guardar Estructura MH</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="mp-table w-full text-left border-collapse">
+          <thead>
+            <tr>
+              <th class="py-3 px-3 min-w-[210px]">Componente / Línea Base</th>
+              <th class="py-3 px-3 text-center">Tipo</th>
+              <th class="py-3 px-3 text-center">Umbrales (A / C)</th>
+              <th class="py-3 px-3 text-center min-w-[165px]">Punto No Medido</th>
+              <th class="py-3 px-3 text-center min-w-[130px]">Lectura Actual</th>
+              <th class="py-3 px-3 text-center">Anterior / Var. %</th>
+              <th class="py-3 px-3 text-center">Criticidad</th>
+              <th class="py-3 px-3 text-right" data-roles="administrador,analista">Gestión</th>
+            </tr>
+          </thead>
+          <tbody id="componentsTableBody" class="divide-y divide-slate-200 text-xs">
+            <tr>
+              <td colspan="8" class="py-12 text-center text-slate-500">
+                Selecciona o ingresa un código <strong class="mono">MH</strong> arriba para cargar sus componentes desde <code class="mono">activos_criticos</code>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. CONCLUSIONES Y EMISIÓN OFICIAL -->
+    <section class="glass-card rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+            <i class="fa-solid fa-file-signature text-emerald-600 mr-1.5"></i>3. Diagnóstico General y Recomendaciones para SAP
+          </h2>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            Este resumen se incluye al cierre del PDF oficial. Al emitir, la OM se marca automáticamente como <strong>Adjunto OK</strong> en <code class="mono">control-sap.html</code> si existe.
+          </p>
+        </div>
+      </div>
+
+      <textarea id="resumenEjecutivoInput" rows="3" placeholder="Ej. Equipo operando dentro de parámetros normales tras monitoreo de vibraciones y termografía. Se recomienda continuar con plan de monitoreo mensual..." class="w-full bg-white border border-slate-200 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-blue-500"></textarea>
+
+      <div id="validationAlertBox" class="hidden rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1">
+        <p class="font-extrabold"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>Completa los campos obligatorios antes de emitir el PDF:</p>
+        <ul id="validationAlertList" class="list-disc pl-5 text-[11px] space-y-0.5"></ul>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input id="autoSyncSapCheck" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+          <span>Marcar automáticamente <strong>Adjunto OK</strong> en Control SAP (<code class="mono">moncon_control_sap_v1</code>) al emitir</span>
+        </label>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPreviewPdfOnly" type="button" class="px-4 py-2.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition flex items-center gap-2">
+            <i class="fa-regular fa-eye"></i>
+            <span>Solo Vista Previa PDF</span>
+          </button>
+          <button id="btnSaveReportOnly" type="button" data-roles="administrador,analista" class="px-4 py-2.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition flex items-center gap-2" title="Guardar informe técnico y actualizar automáticamente el ciclo del área en ciclos.html">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Guardar y Actualizar Ciclo</span>
+          </button>
+          <button id="btnSaveAndEmitPdf" type="button" data-roles="administrador,analista" class="px-5 py-2.5 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition flex items-center gap-2">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Guardar Informe y Emitir PDF Oficial OM</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. BITÁCORA DE CAMBIOS + HISTORIAL DE INFORMES OM -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Bitácora de Cambios de Componentes -->
+      <div class="glass-card rounded-xl overflow-hidden lg:col-span-5 flex flex-col">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+              <i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-1.5"></i>Bitácora de Reemplazos (<span id="bitacoraMhTitle" class="mono">—</span>)
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Cambios de componentes registrados en <code class="mono">activos_criticos/{MH}/bitacora</code></p>
+          </div>
+          <span id="bitacoraCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 mono">0</span>
+        </div>
+        <div id="bitacoraList" class="p-4 space-y-2.5 max-h-[380px] overflow-y-auto text-xs">
+          <p class="text-slate-400 text-center py-8">Sin registros de cambio para este equipo.</p>
+        </div>
+      </div>
+
+      <!-- Historial de Informes OM Emitidos -->
+      <div class="glass-card rounded-xl overflow-hidden lg:col-span-7 flex flex-col">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+              <i class="fa-solid fa-folder-open text-blue-600 mr-1.5"></i>Historial de Informes Técnicos OM (<code class="mono">historial_informes</code>)
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Base histórica usada para calcular variaciones % dentro de la línea base vigente</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filterHistoryAreaSelect" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-700 focus:outline-none focus:border-blue-500">
+              <option value="ALL">Todas las áreas</option>
+            </select>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+              <input id="filterHistoryByMhCheck" type="checkbox" checked class="rounded border-slate-300 text-blue-600" />
+              <span>Solo MH actual</span>
+            </label>
+            <span id="historyCountBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200 mono">0</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[380px]">
+          <table class="mp-table mp-table--compact w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th class="py-2.5 px-3">Fecha</th>
+                <th class="py-2.5 px-3">MH / Área</th>
+                <th class="py-2.5 px-3">N° OM SAP</th>
+                <th class="py-2.5 px-3 text-center">Criticidad</th>
+                <th class="py-2.5 px-3 text-center">SAP Adj.</th>
+                <th class="py-2.5 px-3 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-200 text-xs">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-slate-400">Cargando historial de informes…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: CLONAR EQUIPO SIMILAR -->
+  <div id="cloneModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="cloneModalTitle" class="glass-card rounded-2xl w-full max-w-xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Equipos Gemelos · activos_criticos</p>
+          <h2 id="cloneModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Clonar Equipo Similar</h2>
+        </div>
+        <button type="button" data-close-modal="cloneModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="cloneForm" class="mt-4 space-y-4" autocomplete="off">
+        <div>
+          <label for="cloneSourceMh" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Equipo Origen (MH existente) *</label>
+          <select id="cloneSourceMh" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500">
+            <option value="">Seleccionar MH a clonar…</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cloneTargetMh" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nuevo Código MH Destino *</label>
+            <input id="cloneTargetMh" type="text" required placeholder="Ej. MH2402" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label for="cloneTargetArea" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Área Planta *</label>
+            <select id="cloneTargetArea" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="">Seleccionar área…</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="cloneTargetDesc" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Descripción Nuevo Equipo</label>
+          <input id="cloneTargetDesc" type="text" placeholder="Ej. Correa Alimentadora Línea 2" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Componentes y umbrales que se copiarán:</p>
+          <div id="clonePreviewComponents" class="text-xs text-slate-600 space-y-1 max-h-40 overflow-y-auto">
+            <span class="text-slate-400">Selecciona un equipo origen para previsualizar.</span>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-close-modal="cloneModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
+            <i class="fa-solid fa-clone mr-1.5"></i>Clonar Equipo en Firebase
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR / EDITAR COMPONENTE -->
+  <div id="componentModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="componentModalTitle" class="glass-card rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Estructura del Activo</p>
+          <h2 id="componentModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Agregar Componente</h2>
+        </div>
+        <button type="button" data-close-modal="componentModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="componentForm" class="mt-4 space-y-4" autocomplete="off">
+        <input type="hidden" id="compEditIndex" value="-1" />
+
+        <div>
+          <label for="compNombre" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Nombre del Componente / Punto *</label>
+          <input id="compNombre" type="text" required placeholder="Ej. Motor Principal Lado Acople / Reductor / Polea Motriz" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="compTipo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Técnica / Tipo *</label>
+            <select id="compTipo" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-500">
+              <option value="vibracion">Vibración (mm/s RMS)</option>
+              <option value="termografia">Termografía (°C)</option>
+              <option value="ultrasonido">Ultrasonido (dB)</option>
+              <option value="aceite">Lubricación / Aceite</option>
+              <option value="inspeccion">Inspección Mecánica</option>
+            </select>
+          </div>
+          <div>
+            <label for="compUnidad" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Unidad de Medición *</label>
+            <input id="compUnidad" type="text" required value="mm/s" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="compUmbralAlerta" class="block text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1">Umbral Alerta (Ámbar) *</label>
+            <input id="compUmbralAlerta" type="number" step="0.1" required value="4.5" class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label for="compUmbralCritico" class="block text-[11px] font-bold uppercase tracking-wider text-rose-700 mb-1">Umbral Crítico (Rojo) *</label>
+            <input id="compUmbralCritico" type="number" step="0.1" required value="7.1" class="w-full bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-rose-500" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-close-modal="componentModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
+            <i class="fa-solid fa-check mr-1.5"></i>Guardar Componente
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR CAMBIO DE COMPONENTE (NUEVA LÍNEA BASE) -->
+  <div id="replacementModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="replacementModalTitle" class="glass-card rounded-2xl w-full max-w-lg p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700">Trazabilidad · Nueva Línea Base</p>
+          <h2 id="replacementModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Registrar Cambio de Componente</h2>
+        </div>
+        <button type="button" data-close-modal="replacementModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="replacementForm" class="mt-4 space-y-4" autocomplete="off">
+        <input type="hidden" id="repCompIndex" />
+
+        <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-xs text-indigo-900">
+          <p class="font-bold"><i class="fa-solid fa-wrench mr-1.5"></i>Componente: <span id="repCompNameLabel" class="underline"></span></p>
+          <p class="text-[11px] text-indigo-700 mt-1">
+            Este registro quedará en <code class="mono">activos_criticos/{MH}/bitacora</code> y establecerá una <strong>Nueva Línea Base</strong> desde la fecha de reemplazo para todas las comparaciones históricas posteriores.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="repFecha" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fecha de Reemplazo *</label>
+            <input id="repFecha" type="date" required class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-900 mono focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="repOm" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">N° OM de Cambio *</label>
+            <input id="repOm" type="text" required placeholder="Ej. 31725999" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 uppercase mono focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="repMotivo" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Motivo Técnico del Reemplazo *</label>
+          <textarea id="repMotivo" rows="3" required placeholder="Ej. Cambio de motor principal por daño severo en rodamiento lado acople detectado en monitoreo predictivo." class="w-full bg-white border border-slate-200 rounded-lg p-3 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" data-close-modal="replacementModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-lg shadow-indigo-600/20">
+            <i class="fa-solid fa-flag-checkered mr-1.5"></i>Registrar Cambio y Nueva Línea Base
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/informes-om.js?v=2026-12-06g"></script>
+</body>
+</html>

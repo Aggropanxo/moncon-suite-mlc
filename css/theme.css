@@ -552,6 +552,171 @@ html #themeToggle:hover {
   color: #FFFFFF !important;
 }
 
+/* --- Presencia Multiusuario en Tiempo Real (Avatares + Banner) ------------ */
+html .moncon-presence-slot {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.35rem !important;
+  margin-right: 0.15rem !important;
+}
+
+html .moncon-presence-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  padding: 0.2rem 0.45rem 0.2rem 0.35rem !important;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+html .moncon-presence-list {
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+html .moncon-presence-avatar {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  border-radius: 9999px !important;
+  border: 2px solid #0B2545 !important;
+  color: #FFFFFF !important;
+  font-family: var(--mp-font-sans) !important;
+  font-size: 0.65rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1 !important;
+  user-select: none !important;
+  cursor: default !important;
+  box-shadow: 0 2px 6px rgba(2, 6, 23, 0.35) !important;
+  transition: transform 0.15s ease, z-index 0.15s ease !important;
+}
+
+html .moncon-presence-avatar + .moncon-presence-avatar {
+  margin-left: -6px !important;
+}
+
+html .moncon-presence-avatar:hover {
+  transform: translateY(-2px) scale(1.08) !important;
+  z-index: 20 !important;
+}
+
+html .moncon-presence-avatar.is-same-module {
+  box-shadow: 0 0 0 2px #F59E0B, 0 2px 8px rgba(245, 158, 11, 0.45) !important;
+}
+
+html .moncon-presence-avatar.is-self {
+  border-color: #38BDF8 !important;
+}
+
+html .moncon-presence-dot {
+  position: absolute !important;
+  right: -1px !important;
+  bottom: -1px !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 9999px !important;
+  background: #10B981 !important;
+  border: 1.5px solid #0B2545 !important;
+}
+
+html .moncon-presence-dot.is-editing {
+  background: #F59E0B !important;
+}
+
+html .moncon-presence-count {
+  color: #E2E8F0 !important;
+  font-size: 0.65rem !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+/* Tooltip instantáneo al pasar el cursor sobre un avatar */
+html .moncon-presence-avatar[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  background: #0F172A;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F8FAFC;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: 0 10px 25px -5px rgba(2, 6, 23, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-3px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+html .moncon-presence-avatar[data-tooltip]:hover::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Banner de advertencia de concurrencia por módulo */
+.moncon-concurrency-wrap {
+  width: 100%;
+  padding: 0.55rem 1rem 0;
+}
+
+@media (min-width: 1024px) {
+  .moncon-concurrency-wrap {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+.moncon-concurrency-banner {
+  max-width: 1600px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.95rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--status-warn-border);
+  border-left: 4px solid var(--status-warn);
+  background: #FFFBEB;
+  color: #92400E;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px -12px rgba(217, 119, 6, 0.35);
+}
+
+html[data-theme="dark"] .moncon-concurrency-banner {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.42);
+  border-left-color: var(--status-warn);
+  color: #FDE68A;
+}
+
+.moncon-concurrency-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  background: rgba(217, 119, 6, 0.14);
+  border: 1px solid rgba(217, 119, 6, 0.32);
+  color: inherit;
+  font-family: var(--mp-font-mono);
+}
+
 
 /* -----------------------------------------------------------------------------
    8. MÓDULOS OPERATIVOS (hallazgos / ciclos / ruf-rul)
@@ -729,6 +894,45 @@ html[data-theme="dark"] body.mp-module::-webkit-scrollbar-thumb { background: va
 /* -----------------------------------------------------------------------------
    9. ACCESIBILIDAD / MOVIMIENTO
    ----------------------------------------------------------------------------- */
+
+/* Chip neutro compartido (No Medido / Stand By) y resaltado de ruta pendiente en mapa */
+.mp-chip--neutral {
+  color: #475569;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+}
+
+html[data-theme="dark"] .mp-chip--neutral {
+  color: #CBD5E1;
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.36);
+}
+
+.mh-pin.is-route-pending {
+  border-color: #FEF08A !important;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.72), 0 0 22px rgba(56, 189, 248, 0.75), 0 8px 20px rgba(2, 6, 23, 0.85) !important;
+  transform: translate(-50%, -110%) scale(1.12);
+  z-index: 950;
+}
+
+.mh-pin.is-route-dimmed {
+  opacity: 0.28;
+  filter: grayscale(45%);
+  transform: translate(-50%, -96%) scale(0.9);
+}
+
+.mh-pin__route-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: #FEF08A;
+  color: #0F172A;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .mp-card,

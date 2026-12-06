@@ -3,8 +3,8 @@
 ## Qué es
 
 - Sitio estático multipágina (HTML + ES modules). **No hay** `package.json`, build, lint ni tests: no ejecutes `npm`.
-- Páginas: `index.html` (portal/login), `ciclos.html`, `hallazgos.html`, `ruf-rul.html`, `biblioteca.html`, `usuarios.html`. La lógica compartida vive en `js/`.
-- `ciclos.html` y `hallazgos.html` son archivos únicos con scripts inline muy grandes (150–330 KB). Usa `grep`/`Select-String` para ubicar código; no los leas completos.
+- Páginas: `index.html` (portal/login), `ciclos.html`, `hallazgos.html`, `ruf-rul.html`, `sensores-dynamox.html`, `biblioteca.html`, `control-sap.html`, `informes-om.html`, `mapa-planta.html`, `usuarios.html`. La lógica compartida vive en `js/` (incluyendo `js/ciclos.js` y `js/ciclos-sync.js` para Control de Ciclos y cruce por área real, `js/control-sap.js` para Control Gestión SAP, `js/informes-om.js` para Informes Técnicos por Equipo — Respaldo OM / MH SAP conectado a `activos_criticos` y `historial_informes`, y `js/mapa-planta.js` para el Mapa Interactivo Multi-Nivel y Estadísticas de Criticidad con Leaflet.js + Chart.js).
+- `hallazgos.html` y `js/ciclos.js` contienen lógica extensa (150–330 KB). Usa `grep`/`Select-String` para ubicar código; no los leas completos.
 - Firebase (Auth + Realtime Database) y Tailwind/Chart.js/Lucide se cargan por CDN. Tailwind no está compilado.
 
 ## Arquitectura Centralizada Obligatoria
@@ -37,7 +37,7 @@ Reglas de uso:
 
 - Cada `<script src="./js/...">` y los imports entre módulos llevan `?v=YYYY-MM-DDx` (excepto `firebase-config.js`, que no se versiona). Al cambiar un módulo, sube su versión en **todas** las páginas que lo cargan y en los imports que lo referencian.
 - Cadena de la biblioteca: `biblioteca.html` → `biblioteca-tecnica.js` → `biblioteca-contenido.js`.
-- `auth.js`, `ui.js` y `tv.js` se cargan en todas las páginas; `audit.js` solo en `ciclos.html` y `hallazgos.html`.
+- `auth.js`, `ui.js` y `tv.js` se cargan en todas las páginas; `audit.js` se carga en `ciclos.html`, `hallazgos.html`, `control-sap.html`, `informes-om.html` y `mapa-planta.html`.
 - Si no subes la versión, el navegador sirve el JS viejo y el cambio "no aparece".
 
 ## Firebase y autenticación

@@ -94,7 +94,7 @@
             animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
     </style>
-    <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
+    <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
 
     <style>
         html.auth-pending body > *:not(#authGate) { visibility: hidden; }
@@ -105,7 +105,7 @@
     })();
     </script>
     <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
 </head>
 <body class="mp-module min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-900 pb-12">
@@ -120,18 +120,13 @@
 
     <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
         <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3.5">
-                <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-                    <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
+            <div class="min-w-0">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">RUF & RUL PREDICTIVO</h1>
+                    <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+                    <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">ISO 20816-3</span>
                 </div>
-                <div>
-                    <div class="flex items-center gap-2.5 flex-wrap">
-                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">RUF & RUL PREDICTIVO</h1>
-                        <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-                        <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">ISO 20816-3</span>
-                    </div>
-                    <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Prognóstico de Degradación y Análisis Causa Raíz</p>
-                </div>
+                <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Prognóstico de Degradación y Análisis Causa Raíz</p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
@@ -564,7 +559,7 @@
 
     <script type="module">
         import { db, ref, onValue, set, remove } from './js/firebase-config.js';
-        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06m';
+        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06n';
 
         (function () {
             try {

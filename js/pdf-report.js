@@ -44,7 +44,8 @@ const PDF_HEX = {
   critical: '#E11D48',
   warning: '#D97706',
   normal: '#059669',
-  info: '#2563EB'
+  info: '#2563EB',
+  neutral: '#64748B'
 };
 
 function hexToRgb(hex) {
@@ -65,7 +66,8 @@ const TINT = {
   critical: [255, 241, 244],
   warning: [255, 247, 230],
   normal: [236, 253, 245],
-  info: [239, 246, 255]
+  info: [239, 246, 255],
+  neutral: [241, 245, 249]
 };
 
 const CHAR_MAP = {

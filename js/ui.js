@@ -8,7 +8,9 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06g';
+import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const STYLE_ID = 'moncon-ui-style';
 const TOAST_LIMIT = 4;
@@ -343,10 +345,13 @@ function buildNav() {
 
   const actions = document.createElement('div');
   actions.className = 'moncon-nav-actions';
+  const presenceSlot = document.createElement('div');
+  presenceSlot.id = 'monconPresenceSlot';
+  presenceSlot.className = 'moncon-presence-slot';
   const slot = document.createElement('div');
   slot.id = 'themeToggleSlot';
   slot.className = 'flex items-center gap-1.5';
-  actions.appendChild(slot);
+  actions.append(presenceSlot, slot);
 
   controls.append(links, actions);
   nav.append(brand, controls);
@@ -370,17 +375,27 @@ function renderShell() {
 
   const inner = header.querySelector(':scope > div') || header;
 
+  // Eliminar cualquier logo corporativo duplicado heredado en el banner interno del módulo
+  inner.querySelectorAll('img[src*="logo-cpf"]').forEach((img) => {
+    if (img.closest(`#${NAV_ID}`)) return;
+    const box = img.parentElement;
+    if (box && box !== inner && box.children.length === 1) box.remove();
+    else img.remove();
+  });
+
   // Limpiar cualquier slot secundario de tema previo para evitar IDs duplicados
   inner.querySelectorAll('#themeToggleSlot').forEach((el) => el.remove());
 
   inner.insertBefore(buildNav(), inner.firstChild);
   mountThemeToggle();
   markActiveNav();
+  renderPresenceUI();
 
-  // La sesión puede resolverse después: reevalúa permisos y enlace activo.
+  // La sesión puede resolverse después: reevalúa permisos, enlace activo y presencia.
   document.addEventListener('moncon-auth-ready', () => {
     markActiveNav();
     updateThemeToggle();
+    tryStartPresence();
   });
 }
 
@@ -459,15 +474,519 @@ function mountThemeToggle() {
   updateThemeToggle();
 }
 
+// ============================================================================
+// PRESENCIA MULTIUSUARIO EN TIEMPO REAL (estilo OneDrive / Google Docs)
+// ----------------------------------------------------------------------------
+// - Registra la sesión activa en Firebase RTDB (moncon_presencia_v1/{uid}/{tab})
+//   usando onDisconnect().remove() + latido cada 25s + expiración a los 60s.
+// - Muestra avatares compactos en vivo en la barra superior con tooltip:
+//   "Nombre (Rol) — Viendo: [Nombre del Módulo]".
+// - Muestra un banner ámbar debajo de la cabecera cuando otro usuario distinto
+//   está trabajando simultáneamente en el mismo módulo.
+// - Expone MonconUI.marcarEdicion(idRegistro) para advertir colisiones de
+//   edición individual entre usuarios.
+// ============================================================================
+
+const PRESENCE_NODE = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.presencia) || 'moncon_presencia_v1';
+const HEARTBEAT_MS = 25000;
+const INACTIVE_MS = 60000;
+const SWEEP_MS = 15000;
+const TAB_STORAGE_KEY = 'moncon_presence_tab_v1';
+
+const AVATAR_PALETTE = [
+  '#0284C7', '#059669', '#7C3AED', '#DB2777',
+  '#EA580C', '#0D9488', '#4F46E5', '#B45309'
+];
+
+const ROLE_NAMES = {
+  administrador: 'Administrador',
+  analista: 'Analista',
+  usuario: 'Usuario'
+};
+
+const MODULE_FRIENDLY_NAMES = {
+  'index.html': 'Portal Principal',
+  'ciclos.html': 'Control de Ciclos',
+  'hallazgos.html': 'Hallazgos y Seguimiento',
+  'ruf-rul.html': 'RUF / RUL Predictivo',
+  'sensores-dynamox.html': 'Sensores Dynamox',
+  'control-sap.html': 'Control Gestión SAP',
+  'informes-om.html': 'Informes OM',
+  'mapa-planta.html': 'Mapa de Planta',
+  'biblioteca.html': 'Biblioteca Técnica',
+  'usuarios.html': 'Usuarios y Roles'
+};
+
+let presenceFirebaseUser = null;
+let presenceActiveUid = null;
+let presenceSessionRef = null;
+let presenceUnsubTree = null;
+let presenceUnsubConn = null;
+let heartbeatTimer = null;
+let sweepTimer = null;
+let rawPresenceTree = {};
+let currentEditingRecord = null;
+const remoteClockTracker = new Map();
+const notifiedEditCollisions = new Set();
+
+function getTabId() {
+  try {
+    let id = sessionStorage.getItem(TAB_STORAGE_KEY);
+    if (!id) {
+      id = 't' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+      sessionStorage.setItem(TAB_STORAGE_KEY, id);
+    }
+    return id;
+  } catch (e) {
+    return 't_default';
+  }
+}
+
+const CURRENT_TAB_ID = getTabId();
+
+function resolveCurrentModuleInfo() {
+  const archivo = pageFileName();
+  if (MODULE_FRIENDLY_NAMES[archivo]) {
+    return { archivo, nombre: MODULE_FRIENDLY_NAMES[archivo] };
+  }
+  const navMatch = (CONFIG_PLANTA.navegacion || []).find((item) => linkFileName(item.href) === archivo);
+  if (navMatch && navMatch.etiqueta) {
+    return { archivo, nombre: navMatch.etiqueta };
+  }
+  const h1 = document.querySelector('header h1, main h1');
+  if (h1 && h1.textContent.trim()) {
+    return { archivo, nombre: h1.textContent.trim() };
+  }
+  const docTitle = (document.title || '').split('|')[0].trim();
+  return { archivo, nombre: docTitle || archivo };
+}
+
+function formatRoleName(role) {
+  const key = String(role || '').toLowerCase();
+  return ROLE_NAMES[key] || (role ? String(role) : 'Usuario');
+}
+
+function getInitials(name) {
+  const clean = String(name || '').trim();
+  if (!clean) return 'US';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
+function colorForUid(uid) {
+  const str = String(uid || '');
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
+
+function buildPresencePayload() {
+  const session = window.MonconAuth;
+  const uid = presenceFirebaseUser ? presenceFirebaseUser.uid : '';
+  if (!uid || !session || !session.user || session.user.uid !== uid) return null;
+
+  const profile = session.profile || {};
+  const emailFallback = (presenceFirebaseUser.email || '').split('@')[0];
+  const nombre = String(profile.nombre || presenceFirebaseUser.displayName || emailFallback || 'Usuario').trim();
+  const rol = String(session.role || 'usuario').toLowerCase();
+  const mod = resolveCurrentModuleInfo();
+
+  return {
+    uid,
+    nombre,
+    rol,
+    moduloActual: mod.nombre,
+    moduloArchivo: mod.archivo,
+    editandoRegistro: currentEditingRecord || null,
+    timestamp: Date.now()
+  };
+}
+
+async function publishPresence() {
+  if (!presenceSessionRef) return;
+  const payload = buildPresencePayload();
+  if (!payload) return;
+  try {
+    await set(presenceSessionRef, payload);
+  } catch (err) {
+    // Silencioso si las reglas de presencia aún no se han publicado en consola
+    console.warn('Presencia no sincronizada:', err && err.message ? err.message : err);
+  }
+}
+
+function cleanupPresence() {
+  if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+  if (sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; }
+  if (typeof presenceUnsubTree === 'function') { presenceUnsubTree(); presenceUnsubTree = null; }
+  if (typeof presenceUnsubConn === 'function') { presenceUnsubConn(); presenceUnsubConn = null; }
+
+  if (presenceSessionRef) {
+    try { remove(presenceSessionRef); } catch (e) {}
+    presenceSessionRef = null;
+  }
+  presenceActiveUid = null;
+  rawPresenceTree = {};
+  remoteClockTracker.clear();
+  notifiedEditCollisions.clear();
+  renderPresenceUI();
+}
+
+function tryStartPresence() {
+  if (!presenceFirebaseUser) return;
+  const session = window.MonconAuth;
+  if (!session || !session.user || session.user.uid !== presenceFirebaseUser.uid) return;
+
+  if (presenceActiveUid === presenceFirebaseUser.uid && presenceSessionRef) {
+    publishPresence();
+    return;
+  }
+
+  cleanupPresence();
+  presenceActiveUid = presenceFirebaseUser.uid;
+  presenceSessionRef = ref(db, `${PRESENCE_NODE}/${presenceActiveUid}/${CURRENT_TAB_ID}`);
+
+  // Configurar onDisconnect en cada reconexión al socket de Firebase RTDB
+  const connectedRef = ref(db, '.info/connected');
+  presenceUnsubConn = onValue(connectedRef, (snap) => {
+    if (snap.val() === true && presenceSessionRef) {
+      try {
+        onDisconnect(presenceSessionRef).remove().catch(() => {});
+      } catch (e) {}
+      publishPresence();
+    }
+  });
+
+  // Escuchar árbol global de presencia en tiempo real
+  const rootPresenceRef = ref(db, PRESENCE_NODE);
+  presenceUnsubTree = onValue(rootPresenceRef, (snap) => {
+    rawPresenceTree = snap.val() || {};
+    syncRemoteClockTracker(rawPresenceTree);
+    renderPresenceUI();
+    checkIncomingEditCollisions();
+  }, (err) => {
+    console.warn('Lectura de presencia no disponible:', err && err.message ? err.message : err);
+  });
+
+  // Latido cada 25 segundos + barrido de inactivos (> 60s)
+  heartbeatTimer = setInterval(() => {
+    publishPresence();
+  }, HEARTBEAT_MS);
+
+  sweepTimer = setInterval(() => {
+    renderPresenceUI();
+  }, SWEEP_MS);
+}
+
+function syncRemoteClockTracker(tree) {
+  const now = Date.now();
+  const seenKeys = new Set();
+
+  Object.entries(tree || {}).forEach(([uid, tabs]) => {
+    if (!tabs || typeof tabs !== 'object') return;
+    Object.entries(tabs).forEach(([tabId, entry]) => {
+      if (!entry || typeof entry !== 'object') return;
+      const trackKey = `${uid}/${tabId}`;
+      seenKeys.add(trackKey);
+      const remoteTs = Number(entry.timestamp || 0);
+      const prev = remoteClockTracker.get(trackKey);
+
+      if (!prev) {
+        // Primera lectura: tolera pequeños desfases de reloj entre PCs de faena
+        const diff = now - remoteTs;
+        let lastLocalActivity = now;
+        if (diff > INACTIVE_MS) {
+          lastLocalActivity = now - diff;
+        } else if (diff > 0) {
+          lastLocalActivity = now - diff;
+        }
+        remoteClockTracker.set(trackKey, { remoteTs, lastLocalActivity });
+      } else if (remoteTs !== prev.remoteTs) {
+        // El timestamp remoto cambió -> latido vivo confirmado ahora mismo
+        remoteClockTracker.set(trackKey, { remoteTs, lastLocalActivity: now });
+      }
+    });
+  });
+
+  for (const key of Array.from(remoteClockTracker.keys())) {
+    if (!seenKeys.has(key)) remoteClockTracker.delete(key);
+  }
+}
+
+function getActiveSessions() {
+  const now = Date.now();
+  const list = [];
+
+  Object.entries(rawPresenceTree || {}).forEach(([uid, tabs]) => {
+    if (!tabs || typeof tabs !== 'object') return;
+    Object.entries(tabs).forEach(([tabId, entry]) => {
+      if (!entry || typeof entry !== 'object') return;
+      const isSelfTab = uid === presenceActiveUid && tabId === CURRENT_TAB_ID;
+      const tracker = remoteClockTracker.get(`${uid}/${tabId}`);
+      const age = tracker ? (now - tracker.lastLocalActivity) : (now - Number(entry.timestamp || 0));
+
+      if (!isSelfTab && age > INACTIVE_MS) return;
+
+      list.push({
+        uid: String(entry.uid || uid),
+        tabId,
+        nombre: String(entry.nombre || 'Usuario').trim(),
+        rol: String(entry.rol || 'usuario').toLowerCase(),
+        moduloActual: String(entry.moduloActual || 'Suite MONCON').trim(),
+        moduloArchivo: String(entry.moduloArchivo || '').toLowerCase(),
+        editandoRegistro: entry.editandoRegistro ? String(entry.editandoRegistro).trim() : null,
+        timestamp: Number(entry.timestamp || now)
+      });
+    });
+  });
+
+  return list;
+}
+
+function aggregateUsersForHeader(activeSessions) {
+  const currentMod = resolveCurrentModuleInfo().archivo;
+  const byUid = new Map();
+
+  activeSessions.forEach((s) => {
+    const existing = byUid.get(s.uid);
+    if (!existing) {
+      byUid.set(s.uid, { ...s });
+      return;
+    }
+    const sInSame = s.moduloArchivo === currentMod;
+    const exInSame = existing.moduloArchivo === currentMod;
+    if ((sInSame && !exInSame) || (s.editandoRegistro && !existing.editandoRegistro) || s.timestamp > existing.timestamp) {
+      byUid.set(s.uid, {
+        ...s,
+        editandoRegistro: s.editandoRegistro || existing.editandoRegistro
+      });
+    }
+  });
+
+  const users = Array.from(byUid.values());
+  users.sort((a, b) => {
+    const aSelf = a.uid === presenceActiveUid ? 1 : 0;
+    const bSelf = b.uid === presenceActiveUid ? 1 : 0;
+    if (aSelf !== bSelf) return aSelf - bSelf;
+    const aSame = a.moduloArchivo === currentMod ? 0 : 1;
+    const bSame = b.moduloArchivo === currentMod ? 0 : 1;
+    if (aSame !== bSame) return aSame - bSame;
+    return a.nombre.localeCompare(b.nombre);
+  });
+
+  return users;
+}
+
+function renderPresenceAvatars(activeSessions) {
+  const slot = document.getElementById('monconPresenceSlot');
+  if (!slot) return;
+
+  const users = aggregateUsersForHeader(activeSessions);
+  if (!users.length) {
+    slot.innerHTML = '';
+    return;
+  }
+
+  const currentMod = resolveCurrentModuleInfo().archivo;
+  const visible = users.slice(0, 5);
+  const overflow = users.length - visible.length;
+
+  const avatarsHtml = visible.map((u) => {
+    const isSelf = u.uid === presenceActiveUid;
+    const isSameMod = !isSelf && u.moduloArchivo === currentMod;
+    const roleLabel = formatRoleName(u.rol);
+    const editInfo = u.editandoRegistro ? ` · Editando: ${u.editandoRegistro}` : '';
+    const selfTag = isSelf ? ' (Tú)' : '';
+    const tooltip = `${u.nombre}${selfTag} (${roleLabel}) — Viendo: ${u.moduloActual}${editInfo}`;
+    const bg = colorForUid(u.uid);
+    const classes = [
+      'moncon-presence-avatar',
+      isSelf ? 'is-self' : '',
+      isSameMod ? 'is-same-module' : ''
+    ].filter(Boolean).join(' ');
+    const dotClass = u.editandoRegistro ? 'moncon-presence-dot is-editing' : 'moncon-presence-dot';
+
+    return `
+      <span class="${classes}" style="background:${bg} !important;" title="${escapeText(tooltip)}" data-tooltip="${escapeText(tooltip)}" aria-label="${escapeText(tooltip)}">
+        ${escapeText(getInitials(u.nombre))}
+        <span class="${dotClass}"></span>
+      </span>
+    `;
+  }).join('');
+
+  const overflowHtml = overflow > 0
+    ? `<span class="moncon-presence-avatar" style="background:#334155 !important;" title="${overflow} usuario(s) adicional(es) conectado(s)">+${overflow}</span>`
+    : '';
+
+  slot.innerHTML = `
+    <div class="moncon-presence-pill" role="group" aria-label="Usuarios conectados en tiempo real">
+      <div class="moncon-presence-list">${avatarsHtml}${overflowHtml}</div>
+      <span class="moncon-presence-count">${users.length} en línea</span>
+    </div>
+  `;
+}
+
+function formatNamesList(names) {
+  if (names.length <= 1) return names[0] || '';
+  if (names.length === 2) return `${names[0]} y ${names[1]}`;
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+}
+
+function renderConcurrencyBanner(activeSessions) {
+  const currentMod = resolveCurrentModuleInfo().archivo;
+  const peersMap = new Map();
+
+  activeSessions.forEach((s) => {
+    if (!presenceActiveUid || s.uid === presenceActiveUid) return;
+    if (s.moduloArchivo !== currentMod) return;
+    const prev = peersMap.get(s.uid);
+    if (!prev || (s.editandoRegistro && !prev.editandoRegistro)) {
+      peersMap.set(s.uid, s);
+    }
+  });
+
+  const peers = Array.from(peersMap.values());
+  const existingWrap = document.getElementById('monconConcurrencyWrap');
+
+  if (!peers.length) {
+    if (existingWrap) existingWrap.remove();
+    return;
+  }
+
+  let wrap = existingWrap;
+  if (!wrap) {
+    const header = document.querySelector('header.glass-header') || document.querySelector('header');
+    if (!header) return;
+    wrap = document.createElement('div');
+    wrap.id = 'monconConcurrencyWrap';
+    wrap.className = 'moncon-concurrency-wrap ui-fade-in';
+    wrap.setAttribute('role', 'status');
+    wrap.setAttribute('aria-live', 'polite');
+    header.insertAdjacentElement('afterend', wrap);
+  }
+
+  const names = formatNamesList(peers.map((p) => p.nombre));
+  const verb = peers.length === 1 ? 'está' : 'están';
+  const editingPeers = peers.filter((p) => p.editandoRegistro);
+
+  const editingChips = editingPeers.map((p) => `
+    <span class="moncon-concurrency-chip">
+      <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+      <span>${escapeText(p.nombre)}: ${escapeText(p.editandoRegistro)}</span>
+    </span>
+  `).join('');
+
+  wrap.innerHTML = `
+    <div class="moncon-concurrency-banner">
+      <div>
+        ⚠️ <strong>${escapeText(names)}</strong> también ${verb} trabajando en este módulo ahora mismo. Coordina antes de guardar o importar datos masivos para evitar sobrescribir cambios.
+      </div>
+      ${editingChips ? `<div class="flex flex-wrap items-center gap-1.5">${editingChips}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderPresenceUI() {
+  const active = getActiveSessions();
+  renderPresenceAvatars(active);
+  renderConcurrencyBanner(active);
+}
+
+function checkIncomingEditCollisions() {
+  if (!currentEditingRecord || !presenceActiveUid) return;
+  const target = currentEditingRecord.toUpperCase();
+  const active = getActiveSessions();
+
+  active.forEach((s) => {
+    if (s.uid === presenceActiveUid || !s.editandoRegistro) return;
+    if (s.editandoRegistro.toUpperCase() !== target) return;
+    const collisionKey = `${s.uid}::${target}`;
+    if (notifiedEditCollisions.has(collisionKey)) return;
+    notifiedEditCollisions.add(collisionKey);
+    toast(
+      `⚠️ ${s.nombre} (${formatRoleName(s.rol)}) también abrió la edición de "${currentEditingRecord}". Coordina antes de guardar.`,
+      { type: 'warning', title: 'Edición simultánea en curso', duration: 6500 }
+    );
+  });
+}
+
+function marcarEdicion(idRegistro = null) {
+  const clean = idRegistro == null ? '' : String(idRegistro).trim();
+  if (!clean) {
+    currentEditingRecord = null;
+    notifiedEditCollisions.clear();
+    if (presenceSessionRef && presenceActiveUid) {
+      update(presenceSessionRef, { editandoRegistro: null, timestamp: Date.now() }).catch(() => {});
+    }
+    return { activo: false, enConflicto: false, usuarios: [] };
+  }
+
+  const targetUpper = clean.toUpperCase();
+  const conflicts = getActiveSessions().filter(
+    (s) => s.uid !== presenceActiveUid && s.editandoRegistro && s.editandoRegistro.toUpperCase() === targetUpper
+  );
+
+  if (conflicts.length > 0) {
+    const uniqueByUid = Array.from(new Map(conflicts.map((c) => [c.uid, c])).values());
+    const who = formatNamesList(uniqueByUid.map((c) => `${c.nombre} (${formatRoleName(c.rol)})`));
+    const verb = uniqueByUid.length === 1 ? 'está' : 'están';
+    uniqueByUid.forEach((c) => notifiedEditCollisions.add(`${c.uid}::${targetUpper}`));
+    toast(
+      `⚠️ ${who} ya ${verb} editando "${clean}" en este momento. Coordina antes de guardar para evitar sobrescribir sus cambios.`,
+      { type: 'warning', title: 'Registro en edición por otro usuario', duration: 7000 }
+    );
+  }
+
+  currentEditingRecord = clean;
+  if (presenceSessionRef && presenceActiveUid) {
+    update(presenceSessionRef, { editandoRegistro: clean, timestamp: Date.now() }).catch(() => {});
+  }
+
+  return { activo: true, enConflicto: conflicts.length > 0, usuarios: conflicts };
+}
+
+function limpiarEdicion() {
+  return marcarEdicion(null);
+}
+
+onAuthStateChanged(auth, (user) => {
+  presenceFirebaseUser = user || null;
+  if (!user) {
+    cleanupPresence();
+    return;
+  }
+  tryStartPresence();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && presenceSessionRef) {
+    publishPresence();
+  }
+});
+
+const handlePageUnload = () => {
+  if (presenceSessionRef) {
+    try { remove(presenceSessionRef); } catch (e) {}
+  }
+};
+window.addEventListener('pagehide', handlePageUnload);
+window.addEventListener('beforeunload', handlePageUnload);
+
 // Arranque seguro: aplica tema temprano y monta la cabecera cuando el DOM esté listo
 applyTheme(readTheme());
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     renderShell();
+    tryStartPresence();
   });
 } else {
   renderShell();
+  tryStartPresence();
 }
 
 window.MonconUI = {
@@ -478,5 +997,8 @@ window.MonconUI = {
   toggleTheme,
   renderShell,
   markActiveNav,
+  marcarEdicion,
+  limpiarEdicion,
+  obtenerConectados: () => aggregateUsersForHeader(getActiveSessions()),
   navegacion: CONFIG_PLANTA.navegacion
 };

@@ -53,7 +53,7 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06b" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06g" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js" integrity="sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ" crossorigin="anonymous"></script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -66,7 +66,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06n"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-06g"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
@@ -81,18 +81,13 @@
   <!-- HEADER -->
   <header class="glass-header sticky top-0 z-30 px-4 lg:px-8 py-3.5 mt-2">
     <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
-        <div class="w-[72px] h-12 shrink-0 rounded-lg bg-white flex items-center justify-center p-1.5 shadow-lg shadow-blue-950/30 ring-1 ring-white/40">
-          <img src="./assets/logo-cpf.png" alt="CPF Ingeniería Ltda" class="w-full h-full object-contain" style="max-height: 44px; width: auto; object-fit: contain;" />
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">HALLAZGOS Y SEGUIMIENTO MONCON</h1>
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
+          <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + Plataformas + Historial</span>
         </div>
-        <div>
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">HALLAZGOS Y SEGUIMIENTO MONCON</h1>
-            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded-md bg-white/10 text-blue-100 border border-white/20">Mina Los Colorados</span>
-            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-sky-400/15 text-sky-200 border border-sky-400/30">Terreno + Plataformas + Historial</span>
-          </div>
-          <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
-        </div>
+        <p class="text-xs text-blue-50 mt-0.5">CPF Ingeniería Ltda · Registro, Seguimiento y Reincidencia por Activo · Sincronizado con Control de Ciclos</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
@@ -775,7 +770,7 @@
     window.MonconUI.toast(text, { type });
   }
 import { db, ref, onValue, set, update, get } from './js/firebase-config.js';
-import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06m';
+import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06n';
 
 // ============================================================================
 // UTILIDADES DE FECHA Y VALIDACIÓN
@@ -2057,6 +2052,9 @@ function openNewFindingModal() {
 function openEditFindingModal(id) {
   const item = findings.find(f => f.id === id);
   if (!item) return;
+  if (window.MonconUI && typeof window.MonconUI.marcarEdicion === 'function') {
+    window.MonconUI.marcarEdicion(`${item.id} (${item.equipo})`);
+  }
   editingId = id;
   currentPhotoBase64 = item.foto || '';
 
@@ -2930,6 +2928,9 @@ function filterByQuick(mode) {
 
 function closeModal(id) {
   document.getElementById(id).classList.add('hidden');
+  if (id === 'findingModal' && window.MonconUI && typeof window.MonconUI.marcarEdicion === 'function') {
+    window.MonconUI.marcarEdicion(null);
+  }
 }
 
 
