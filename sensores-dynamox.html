@@ -110,10 +110,10 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir reporte exportado directamente desde Dynamox (.xlsx, .xls, .csv)">
+        <label data-roles="administrador,analista" class="cursor-pointer bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-blue-950/40" title="Subir 1 reporte Excel o varios CSV exportados desde Dynamox (.xlsx, .xls, .csv)">
           <i class="fa-solid fa-file-excel"></i>
-          <span>Cargar Excel Dynamox</span>
-          <input type="file" id="dynamoxFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+          <span>Cargar Reportes Dynamox</span>
+          <input type="file" id="dynamoxFileInput" accept=".xlsx,.xls,.csv" multiple class="hidden" />
         </label>
 
         <button id="btnNuevoSensor" type="button" data-roles="administrador,analista" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15">
@@ -186,14 +186,14 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar Reporte Excel Dynamox</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">.xlsx / .xls / .csv</span>
+              <h2 class="text-xs sm:text-sm font-extrabold text-slate-900">Cargar Reportes Dynamox (Excel o Pack Multi-CSV)</h2>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">1 o varios .csv / .xlsx</span>
               <span id="savedMappingBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <i class="fa-solid fa-check mr-1"></i>Mapeo automático guardado
               </span>
             </div>
             <p class="text-[11px] text-slate-500 mt-0.5">
-              Arrastra y suelta aquí el archivo exportado directo desde Dynamox o haz clic para seleccionarlo. Actualiza por serie (<code class="mono">idSensor</code>) sin borrar áreas ni observaciones previas.
+              Arrastra y suelta <strong>todos los CSV de Dynamox a la vez</strong> (sensorización, batería, enlace gateways, colecta y estado de gateways) o un Excel consolidado. Se cruzan automáticamente por <code class="mono">spotId</code> / <code class="mono">gatewayId</code> y actualizan por serie sin borrar observaciones previas.
             </p>
           </div>
         </div>
@@ -498,6 +498,75 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dynamox.js?v=2026-12-06g"></script>
+  <!-- MODAL: IMPORTACIÓN PACK MULTI-CSV DYNAMOX -->
+  <div id="packImportModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="packImportModalTitle" class="glass-card rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">Cruce Automático Multi-Archivo</p>
+          <h2 id="packImportModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Pack de Reportes Dynamox Detectado</h2>
+          <p id="packImportSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="packImportModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <!-- Checklist de archivos reconocidos -->
+        <div id="packFilesChecklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2"></div>
+
+        <!-- Resumen de Gateways si venían archivos de gateway -->
+        <div id="packGatewaysBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-800"><i class="fa-solid fa-tower-broadcast text-blue-600 mr-1.5"></i>Estado de Gateways</span>
+            <span id="packGatewaysSummary" class="font-semibold text-slate-600 mono text-[11px]"></span>
+          </div>
+          <div id="packGatewaysOfflineList" class="text-[11px] text-rose-700 font-medium"></div>
+        </div>
+
+        <!-- Resumen y tabla de vista previa -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p id="packPreviewSummary" class="text-xs font-bold text-slate-800"></p>
+            <p id="packPreviewWarnings" class="text-[11px] text-amber-700 font-semibold"></p>
+          </div>
+          <div class="overflow-x-auto max-h-64 border border-slate-200 rounded-lg">
+            <table class="w-full text-left border-collapse text-[11px]">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase sticky top-0">
+                <tr>
+                  <th class="py-2 px-2.5">Upsert</th>
+                  <th class="py-2 px-2.5">ID Sensor</th>
+                  <th class="py-2 px-2.5">TAG / Equipo</th>
+                  <th class="py-2 px-2.5">Área</th>
+                  <th class="py-2 px-2.5">Punto</th>
+                  <th class="py-2 px-2.5">Estado Auto</th>
+                  <th class="py-2 px-2.5">Gateway</th>
+                  <th class="py-2 px-2.5">Últ. Desc.</th>
+                  <th class="py-2 px-2.5">Bat.</th>
+                </tr>
+              </thead>
+              <tbody id="packPreviewBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-[11px] text-slate-500">
+            <i class="fa-solid fa-shield-halved text-emerald-600 mr-1"></i>
+            Regla MH activa: equipos no-MH (ej. pruebas) y puntos sin sensor instalado (<code class="mono">sensorized=False</code>) se omiten automáticamente.
+          </p>
+          <div class="flex items-center gap-2">
+            <button type="button" data-close-modal="packImportModal" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">Cancelar</button>
+            <button id="btnConfirmPackImport" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition shadow-lg shadow-blue-600/20">
+              <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Importar Pack en Firebase
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/dynamox.js?v=2026-12-07f"></script>
 </body>
 </html>

@@ -122,6 +122,8 @@ let quickLowBattery = false;
 let quickSinGatewayMode = false;
 let firebaseSubscribed = false;
 let activeExcelImport = null; // { fileName, headers, dataRows, mapping }
+let activePackImport = null; // { filesMeta, gateways, rows, stats, label }
+const MH_TAG_RE = /^MH\d{3,6}[A-Z]?$/;
 
 // ============================================================================
 // UTILIDADES DE FECHA, TEXTO Y PERMISOS
@@ -283,16 +285,27 @@ function normalizeConexion(raw) {
 }
 
 function parseBattery(raw) {
-  if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+  if (raw === null || raw === undefined) return null;
   if (typeof raw === 'number' && Number.isFinite(raw)) {
     // Excel a veces guarda porcentajes como 0.85 en vez de 85
     const val = raw > 0 && raw <= 1 ? raw * 100 : raw;
     return Math.max(0, Math.min(100, Math.round(val)));
   }
-  const cleaned = String(raw).replace('%', '').replace(',', '.').trim();
+  const s = String(raw).trim();
+  if (!s || /^no[-_\s]?status$/i.test(s) || /^n\/a$/i.test(s) || s === '-') return null;
+  // Rangos de Dynamox: "91 - 100%", "71 - 90%", "51 - 70%", "31 - 50%"
+  const rangeMatch = s.match(/(\d+(?:[.,]\d+)?)\s*[-–]\s*(\d+(?:[.,]\d+)?)\s*%?/);
+  if (rangeMatch) {
+    const low = Number(rangeMatch[1].replace(',', '.'));
+    const high = Number(rangeMatch[2].replace(',', '.'));
+    if (Number.isFinite(low) && Number.isFinite(high)) {
+      return Math.max(0, Math.min(100, Math.round((low + high) / 2)));
+    }
+  }
+  const cleaned = s.replace('%', '').replace(',', '.').trim();
   const n = Number(cleaned);
   if (!Number.isFinite(n)) return null;
-  const val = n > 0 && n <= 1 && !String(raw).includes('%') ? n * 100 : n;
+  const val = n > 0 && n <= 1 && !s.includes('%') ? n * 100 : n;
   return Math.max(0, Math.min(100, Math.round(val)));
 }
 
@@ -592,6 +605,494 @@ function buildUpsertRowsFromExcel(dataRows, headers, mapping) {
   return { rows: results, skipped };
 }
 
+// ============================================================================
+// IMPORTACIÓN PACK MULTI-CSV DYNAMOX (DETECCIÓN AUTOMÁTICA + CRUCE RELACIONAL)
+// ============================================================================
+
+const PACK_TYPE_META = {
+  spot_sensorized: { label: 'Sensorización', icon: 'fa-microchip' },
+  spot_battery: { label: 'Baterías', icon: 'fa-battery-half' },
+  spot_gateways: { label: 'Enlace Gateways', icon: 'fa-diagram-project' },
+  spot_collection: { label: 'Colecta / Jerarquía', icon: 'fa-clock-rotate-left' },
+  gw_status: { label: 'Estado Gateways', icon: 'fa-tower-broadcast' },
+  gw_connectivity_dates: { label: 'Conectividad GW', icon: 'fa-signal' },
+  gw_collection_dates: { label: 'Colecta GW', icon: 'fa-satellite-dish' }
+};
+
+function cleanHeaderToken(raw) {
+  return String(raw == null ? '' : raw)
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '');
+}
+
+function detectDynamoxPackFileType(rawHeaders) {
+  const cols = new Set(rawHeaders.map(cleanHeaderToken).filter(Boolean));
+  if (cols.has('gatewayid') && cols.has('connectivity')) return 'gw_status';
+  if (cols.has('gatewayid') && cols.has('last_days_connectivity')) return 'gw_connectivity_dates';
+  if (cols.has('gatewayid') && cols.has('last_days_collection')) return 'gw_collection_dates';
+  if (cols.has('spotid') && cols.has('sensorized')) return 'spot_sensorized';
+  if (cols.has('spotid') && cols.has('batterylevel')) return 'spot_battery';
+  if (cols.has('spotid') && (cols.has('lastcollectiondate') || cols.has('sensormodel') || cols.has('location'))) return 'spot_collection';
+  if (cols.has('spotid') && (cols.has('gatewayid') || cols.has('gatewaydyid') || cols.has('gatewayname'))) return 'spot_gateways';
+  return null;
+}
+
+function extractAreaFromLocation(locationStr) {
+  const raw = String(locationStr || '').trim();
+  if (!raw) return '';
+  const norm = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const areaMatch = norm.match(/\bAREA\s*(\d{2})\b/);
+  if (areaMatch) {
+    const candidate = `AREA ${areaMatch[1]}`;
+    const found = PLANT_AREAS.find((a) => a.codigo === candidate);
+    return found ? found.codigo : candidate;
+  }
+  for (const a of PLANT_AREAS) {
+    const aliases = [a.codigo, ...(Array.isArray(a.alias) ? a.alias : [])];
+    if (aliases.some((al) => norm.includes(String(al).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()))) {
+      return a.codigo;
+    }
+  }
+  return '';
+}
+
+function parseTableObjectsFromMatrix(matrix) {
+  if (!matrix || matrix.length < 2) return { headers: [], objects: [] };
+  const rawHeaders = matrix[0].map((c) => String(c == null ? '' : c).replace(/^\uFEFF/, '').trim());
+  const keys = rawHeaders.map(cleanHeaderToken);
+  const objects = [];
+  for (let i = 1; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row || !row.some((v) => String(v == null ? '' : v).trim() !== '')) continue;
+    const obj = {};
+    keys.forEach((k, idx) => {
+      if (k) obj[k] = row[idx] == null ? '' : String(row[idx]).trim();
+    });
+    objects.push(obj);
+  }
+  return { headers: rawHeaders, objects };
+}
+
+async function readFileAsMatrix(file) {
+  const buffer = await file.arrayBuffer();
+  const workbook = window.XLSX.read(buffer, { type: 'array', raw: true });
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) return [];
+  const sheet = workbook.Sheets[firstSheetName];
+  return window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' });
+}
+
+function buildPackImportResult(parsedFiles) {
+  const gatewaysById = new Map();
+  const spotsById = new Map();
+  const filesMeta = [];
+
+  const ensureGw = (id) => {
+    const gid = String(id || '').trim();
+    if (!gid) return null;
+    if (!gatewaysById.has(gid)) {
+      gatewaysById.set(gid, {
+        gatewayId: gid,
+        gatewayDyid: '',
+        gatewayName: '',
+        connectivity: '',
+        lastConnectivity: '',
+        lastCollection: '',
+        spotCount: 0
+      });
+    }
+    return gatewaysById.get(gid);
+  };
+
+  const ensureSpot = (spotId) => {
+    const sid = String(spotId || '').trim();
+    if (!sid) return null;
+    if (!spotsById.has(sid)) {
+      spotsById.set(sid, {
+        spotId: sid,
+        spotDyid: '',
+        spotName: '',
+        assetName: '',
+        location: '',
+        subsetName: '',
+        componentName: '',
+        sensorModel: '',
+        batteryRaw: '',
+        hasBatteryField: false,
+        lastCollectionDate: '',
+        lastCollectionAgent: '',
+        gatewayIds: [],
+        gatewayNames: [],
+        hasGatewayField: false,
+        sensorized: null
+      });
+    }
+    return spotsById.get(sid);
+  };
+
+  parsedFiles.forEach((pf) => {
+    filesMeta.push({
+      fileName: pf.fileName,
+      type: pf.type,
+      count: pf.objects.length
+    });
+
+    if (pf.type === 'gw_status') {
+      pf.objects.forEach((r) => {
+        const gw = ensureGw(r.gatewayid);
+        if (!gw) return;
+        if (r.gatewaydyid) gw.gatewayDyid = r.gatewaydyid;
+        if (r.gatewayname) gw.gatewayName = r.gatewayname;
+        if (r.connectivity) gw.connectivity = r.connectivity.toLowerCase();
+      });
+    } else if (pf.type === 'gw_connectivity_dates') {
+      pf.objects.forEach((r) => {
+        const gw = ensureGw(r.gatewayid);
+        if (!gw) return;
+        if (r.gatewaydyid) gw.gatewayDyid = r.gatewaydyid;
+        if (r.gatewayname) gw.gatewayName = r.gatewayname;
+        if (r.last_days_connectivity) gw.lastConnectivity = parseFlexibleDate(r.last_days_connectivity);
+      });
+    } else if (pf.type === 'gw_collection_dates') {
+      pf.objects.forEach((r) => {
+        const gw = ensureGw(r.gatewayid);
+        if (!gw) return;
+        if (r.gatewaydyid) gw.gatewayDyid = r.gatewaydyid;
+        if (r.gatewayname) gw.gatewayName = r.gatewayname;
+        if (r.last_days_collection) gw.lastCollection = parseFlexibleDate(r.last_days_collection);
+      });
+    } else if (pf.type === 'spot_sensorized') {
+      pf.objects.forEach((r) => {
+        const sp = ensureSpot(r.spotid);
+        if (!sp) return;
+        if (r.assetname) sp.assetName = r.assetname;
+        if (r.spotdyid) sp.spotDyid = r.spotdyid;
+        if (r.spotname) sp.spotName = r.spotname;
+        sp.sensorized = /^true$/i.test(String(r.sensorized || ''));
+      });
+    } else if (pf.type === 'spot_battery') {
+      pf.objects.forEach((r) => {
+        const sp = ensureSpot(r.spotid);
+        if (!sp) return;
+        if (r.assetname) sp.assetName = r.assetname;
+        if (r.spotdyid) sp.spotDyid = r.spotdyid;
+        if (r.spotname) sp.spotName = r.spotname;
+        sp.batteryRaw = r.batterylevel || '';
+        sp.hasBatteryField = true;
+      });
+    } else if (pf.type === 'spot_gateways') {
+      pf.objects.forEach((r) => {
+        const sp = ensureSpot(r.spotid);
+        if (!sp) return;
+        if (r.assetname) sp.assetName = r.assetname;
+        if (r.spotdyid) sp.spotDyid = r.spotdyid;
+        if (r.spotname) sp.spotName = r.spotname;
+        sp.hasGatewayField = true;
+        const ids = String(r.gatewayid || '').split(';').map((s) => s.trim()).filter(Boolean);
+        const names = String(r.gatewayname || '').split(';').map((s) => s.trim()).filter(Boolean);
+        sp.gatewayIds = ids;
+        sp.gatewayNames = names;
+      });
+    } else if (pf.type === 'spot_collection') {
+      pf.objects.forEach((r) => {
+        const sp = ensureSpot(r.spotid);
+        if (!sp) return;
+        if (r.machinename) sp.assetName = r.machinename;
+        if (r.spotdyid) sp.spotDyid = r.spotdyid;
+        if (r.spotname) sp.spotName = r.spotname;
+        if (r.location) sp.location = r.location;
+        if (r.subsetname) sp.subsetName = r.subsetname;
+        if (r.componentname) sp.componentName = r.componentname;
+        if (r.sensormodel) sp.sensorModel = r.sensormodel;
+        if (r.lastcollectiondate) sp.lastCollectionDate = parseFlexibleDate(r.lastcollectiondate);
+        if (r.lastcollectionagent) sp.lastCollectionAgent = r.lastcollectionagent;
+        if (r.gatewayname && !sp.gatewayNames.length) {
+          sp.gatewayNames = String(r.gatewayname).split(';').map((s) => s.trim()).filter(Boolean);
+        }
+      });
+    }
+  });
+
+  // Contar cuántos spots sensorizados cuelgan de cada gateway
+  spotsById.forEach((sp) => {
+    if (sp.sensorized === false || !sp.spotDyid) return;
+    sp.gatewayIds.forEach((gid) => {
+      const gw = gatewaysById.get(gid);
+      if (gw) gw.spotCount += 1;
+    });
+  });
+
+  const rows = [];
+  let skippedUnsensorized = 0;
+  let skippedNonMh = 0;
+  let skippedNoSerial = 0;
+  const dedup = new Map();
+  const nowIso = new Date().toISOString();
+  const userEmail = (window.MonconAuth && window.MonconAuth.email) || '';
+
+  spotsById.forEach((sp) => {
+    if (sp.sensorized === false) {
+      skippedUnsensorized += 1;
+      return;
+    }
+    const idSensor = String(sp.spotDyid || '').trim().toUpperCase();
+    if (!idSensor) {
+      skippedNoSerial += 1;
+      return;
+    }
+    const { tagEquipo, nombreEquipo } = extractTagAndName(sp.assetName, '');
+    if (!MH_TAG_RE.test(tagEquipo)) {
+      skippedNonMh += 1;
+      return;
+    }
+
+    const key = sanitizeKey(idSensor);
+    const existing = sensorsMap[key] || null;
+
+    // Determinar estado de conexión y gateway consolidado
+    let estadoConexion = existing ? existing.estadoConexion : 'SIN_GATEWAY';
+    let gatewayAsociado = existing ? existing.gatewayAsociado : 'N/A';
+    let gwOfflineNote = '';
+
+    if (sp.hasGatewayField) {
+      if (sp.gatewayIds.length > 0 || sp.gatewayNames.length > 0) {
+        const displayNames = sp.gatewayNames.length ? sp.gatewayNames : sp.gatewayIds;
+        gatewayAsociado = displayNames.join(' / ');
+        const knownGws = sp.gatewayIds.map((gid) => gatewaysById.get(gid)).filter(Boolean);
+        const anyOnline = knownGws.length === 0 || knownGws.some((g) => g.connectivity !== 'offline');
+        if (anyOnline) {
+          estadoConexion = 'EN_LINEA';
+        } else {
+          estadoConexion = 'SIN_GATEWAY';
+          gwOfflineNote = `[GW Offline: ${gatewayAsociado}]`;
+        }
+      } else {
+        estadoConexion = 'SIN_GATEWAY';
+        gatewayAsociado = 'N/A';
+      }
+    }
+
+    // Fecha de última descarga: priorizar fecha del spot; si está en línea con gateway online y no trae fecha propia, usar última colecta (o conectividad) del gateway
+    let fechaUltimaDescarga = sp.lastCollectionDate || (existing && existing.fechaUltimaDescarga) || '';
+    if (!fechaUltimaDescarga && estadoConexion === 'EN_LINEA' && sp.gatewayIds.length) {
+      const gwDates = sp.gatewayIds
+        .map((gid) => {
+          const gw = gatewaysById.get(gid);
+          return (gw && (gw.lastCollection || gw.lastConnectivity)) || '';
+        })
+        .filter(Boolean)
+        .sort();
+      if (gwDates.length) fechaUltimaDescarga = gwDates[gwDates.length - 1];
+    }
+
+    const parsedBat = sp.hasBatteryField ? parseBattery(sp.batteryRaw) : null;
+    const nivelBateria = parsedBat !== null ? parsedBat : (existing && existing.nivelBateria != null ? existing.nivelBateria : null);
+
+    const areaFromLoc = extractAreaFromLocation(sp.location);
+    const area = areaFromLoc || (existing && existing.area) || AREA_BY_EQUIPMENT[tagEquipo] || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+    const subArea = sp.subsetName || (existing && existing.subArea) || '';
+    const modeloSensor = sp.sensorModel ? `DynaLogger ${sp.sensorModel}` : ((existing && existing.modeloSensor) || 'DynaLogger TcA+');
+    const puntoMedicion = sp.componentName && sp.spotName
+      ? `${sp.componentName} · ${sp.spotName}`
+      : (sp.spotName || (existing && existing.puntoMedicion) || '');
+
+    const prevObs = (existing && existing.observaciones) || '';
+    let observaciones = prevObs;
+    if (gwOfflineNote && !prevObs.includes(gwOfflineNote)) {
+      observaciones = prevObs ? `${prevObs} · ${gwOfflineNote}` : gwOfflineNote;
+    }
+
+    dedup.set(key, {
+      key,
+      isUpdate: Boolean(existing),
+      payload: {
+        tagEquipo,
+        nombreEquipo: nombreEquipo || (existing && existing.nombreEquipo) || '',
+        area,
+        subArea,
+        idSensor,
+        modeloSensor,
+        puntoMedicion,
+        estadoConexion,
+        gatewayAsociado,
+        fechaUltimaDescarga,
+        nivelBateria,
+        observaciones,
+        actualizadoEn: nowIso,
+        actualizadoPor: userEmail
+      }
+    });
+  });
+
+  dedup.forEach((val) => rows.push(val));
+
+  return {
+    filesMeta,
+    gateways: Array.from(gatewaysById.values()),
+    rows,
+    stats: {
+      skippedUnsensorized,
+      skippedNonMh,
+      skippedNoSerial,
+      unrecognized: parsedFiles.filter((p) => !p.type).length
+    },
+    label: `Pack Dynamox (${parsedFiles.length} archivos)`
+  };
+}
+
+function openPackImportModal(pack) {
+  activePackImport = pack;
+  const recognized = pack.filesMeta.filter((f) => f.type);
+  const unrecognized = pack.filesMeta.filter((f) => !f.type);
+
+  setText(
+    'packImportSubtitle',
+    `${recognized.length} de ${pack.filesMeta.length} archivo(s) reconocidos automáticamente · Cruce por spotId y gatewayId`
+  );
+
+  const checklistEl = document.getElementById('packFilesChecklist');
+  if (checklistEl) {
+    const cards = recognized.map((f) => {
+      const meta = PACK_TYPE_META[f.type] || { label: f.type, icon: 'fa-file-csv' };
+      return `
+        <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px]">
+          <div class="flex items-center justify-between gap-1 font-bold text-emerald-800">
+            <span><i class="fa-solid ${meta.icon} mr-1.5"></i>${escapeHtml(meta.label)}</span>
+            <span class="mono">${f.count}</span>
+          </div>
+          <p class="text-[10px] text-emerald-700/80 truncate mt-0.5" title="${escapeHtml(f.fileName)}">${escapeHtml(f.fileName)}</p>
+        </div>
+      `;
+    });
+    unrecognized.forEach((f) => {
+      cards.push(`
+        <div class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px]">
+          <div class="font-bold text-amber-800"><i class="fa-solid fa-circle-question mr-1"></i>No reconocido</div>
+          <p class="text-[10px] text-amber-700 truncate mt-0.5" title="${escapeHtml(f.fileName)}">${escapeHtml(f.fileName)}</p>
+        </div>
+      `);
+    });
+    checklistEl.innerHTML = cards.join('');
+  }
+
+  // Resumen de gateways
+  const gwBox = document.getElementById('packGatewaysBox');
+  if (gwBox) {
+    if (pack.gateways.length > 0) {
+      gwBox.classList.remove('hidden');
+      const online = pack.gateways.filter((g) => g.connectivity === 'online').length;
+      const offlineList = pack.gateways.filter((g) => g.connectivity === 'offline');
+      setText('packGatewaysSummary', `${pack.gateways.length} total · ${online} online · ${offlineList.length} offline`);
+      const offEl = document.getElementById('packGatewaysOfflineList');
+      if (offEl) {
+        if (offlineList.length) {
+          offEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>Gateways OFFLINE: ${offlineList.map((g) => `<span class="font-bold">${escapeHtml(g.gatewayName || g.gatewayDyid)}</span> (${g.spotCount} sensores)`).join(' · ')}`;
+        } else {
+          offEl.innerHTML = '<span class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>Todos los gateways reportados están online.</span>';
+        }
+      }
+    } else {
+      gwBox.classList.add('hidden');
+    }
+  }
+
+  const nuevos = pack.rows.filter((r) => !r.isUpdate).length;
+  const updates = pack.rows.filter((r) => r.isUpdate).length;
+  const enLinea = pack.rows.filter((r) => r.payload.estadoConexion === 'EN_LINEA').length;
+  const sinGw = pack.rows.filter((r) => r.payload.estadoConexion === 'SIN_GATEWAY').length;
+  setText(
+    'packPreviewSummary',
+    `${pack.rows.length} sensores válidos (${updates} actualizar · ${nuevos} nuevos · ${enLinea} En Línea · ${sinGw} Sin Gateway)`
+  );
+
+  const warnParts = [];
+  if (pack.stats.skippedUnsensorized) warnParts.push(`${pack.stats.skippedUnsensorized} puntos sin sensor (sensorized=False)`);
+  if (pack.stats.skippedNonMh) warnParts.push(`${pack.stats.skippedNonMh} no-MH omitidos`);
+  if (pack.stats.skippedNoSerial) warnParts.push(`${pack.stats.skippedNoSerial} sin serie`);
+  setText('packPreviewWarnings', warnParts.join(' · '));
+
+  const confirmBtn = document.getElementById('btnConfirmPackImport');
+  if (confirmBtn) confirmBtn.disabled = pack.rows.length === 0;
+
+  const tbody = document.getElementById('packPreviewBody');
+  if (tbody) {
+    if (!pack.rows.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">No se encontraron sensores válidos para importar. Incluye al menos un CSV de spots (Batería, Enlace Gateways, Sensorización o Colecta).</td></tr>';
+    } else {
+      tbody.innerHTML = pack.rows.slice(0, 40).map((r) => {
+        const p = r.payload;
+        const upsertBadge = r.isUpdate
+          ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-bold">ACTUALIZAR</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold">NUEVO</span>';
+        const conn = CONEXION_META[p.estadoConexion] || CONEXION_META.SIN_GATEWAY;
+        return `
+          <tr>
+            <td class="py-1.5 px-2.5">${upsertBadge}</td>
+            <td class="py-1.5 px-2.5 font-bold text-blue-700 mono">${escapeHtml(p.idSensor)}</td>
+            <td class="py-1.5 px-2.5 font-bold mono">${escapeHtml(p.tagEquipo)}</td>
+            <td class="py-1.5 px-2.5 mono">${escapeHtml(p.area)}</td>
+            <td class="py-1.5 px-2.5">${escapeHtml(p.puntoMedicion || '—')}</td>
+            <td class="py-1.5 px-2.5"><span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${conn.badgeClass}">${escapeHtml(conn.label)}</span></td>
+            <td class="py-1.5 px-2.5 mono">${escapeHtml(p.gatewayAsociado)}</td>
+            <td class="py-1.5 px-2.5 mono">${escapeHtml(formatDateDisplay(p.fechaUltimaDescarga))}</td>
+            <td class="py-1.5 px-2.5 mono">${p.nivelBateria !== null ? `${p.nivelBateria}%` : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  document.getElementById('packImportModal')?.classList.remove('hidden');
+}
+
+async function handleSelectedFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
+  if (!canEdit()) {
+    toast('Tu perfil es de solo lectura. No puedes importar reportes.', 'warning');
+    return;
+  }
+  if (!window.XLSX) {
+    toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
+    return;
+  }
+
+  // Si es 1 solo archivo, probar si es un CSV nativo de Dynamox; si no, usar el flujo Excel clásico
+  if (files.length === 1) {
+    try {
+      const matrix = await readFileAsMatrix(files[0]);
+      const { headers, objects } = parseTableObjectsFromMatrix(matrix);
+      const detectedType = detectDynamoxPackFileType(headers);
+      if (detectedType) {
+        const pack = buildPackImportResult([{ fileName: files[0].name, type: detectedType, objects }]);
+        openPackImportModal(pack);
+        return;
+      }
+    } catch (e) {
+      // fallback al flujo Excel clásico
+    }
+    await handleExcelFile(files[0]);
+    return;
+  }
+
+  // Múltiples archivos: procesar como Pack Multi-CSV Dynamox
+  try {
+    const parsedFiles = await Promise.all(files.map(async (f) => {
+      const matrix = await readFileAsMatrix(f);
+      const { headers, objects } = parseTableObjectsFromMatrix(matrix);
+      const type = detectDynamoxPackFileType(headers);
+      return { fileName: f.name, type, objects };
+    }));
+    const pack = buildPackImportResult(parsedFiles);
+    openPackImportModal(pack);
+  } catch (err) {
+    console.error('Error procesando pack Dynamox:', err);
+    toast('No se pudieron leer los archivos seleccionados. Verifica que sean CSV o Excel válidos.', 'error');
+  }
+}
+
 async function handleExcelFile(file) {
   if (!file) return;
   if (!canEdit()) {
@@ -758,7 +1259,8 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
     toast(`${prefix}: ${updates} actualizados · ${nuevos} nuevos${skipped ? ` (${skipped} omitidos)` : ''}.`, 'success');
   } catch (err) {
     console.error('Error ejecutando Upsert en Firebase:', err);
-    toast('No se pudo guardar el reporte en Firebase. Revisa tus permisos o las reglas publicadas.', 'error');
+    const detail = (err && (err.code || err.message)) ? ` (${err.code || err.message})` : '';
+    toast(`No se pudo guardar el reporte en Firebase${detail}. Revisa tus permisos o las reglas publicadas.`, 'error');
   }
 }
 
@@ -1131,8 +1633,21 @@ function subscribeToFirebase() {
     renderAll();
   }, (error) => {
     console.error('Error leyendo sensores Dynamox:', error);
+    const errDetail = (error && (error.code || error.message)) ? ` (${error.code || error.message})` : '';
     if (badge) {
-      badge.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-rose-600"></i><span>Error de permisos o conexión Firebase</span>';
+      badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600"></i><span>Error Firebase${escapeHtml(errDetail)}</span>`;
+    }
+    const tbody = document.getElementById('sensorsTableBody');
+    if (tbody) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="10" class="py-10 px-4 text-center text-rose-700">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+            <strong>No se pudo cargar el inventario desde Firebase${escapeHtml(errDetail)}.</strong>
+            <div class="text-[11px] text-slate-500 mt-1">Verifica tu conexión o que las reglas de <code class="mono">moncon_sensores_dynamox_v1</code> en <code class="mono">firebase-rules.json</code> estén publicadas en Firebase Console.</div>
+          </td>
+        </tr>
+      `;
     }
     toast('No se pudo leer el nodo de sensores Dynamox. Verifica las reglas publicadas en Firebase Console.', 'error');
   });
@@ -1491,9 +2006,9 @@ function closeModal(id) {
 function bindEvents() {
   const fileInput = document.getElementById('dynamoxFileInput');
   fileInput?.addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
+    const files = e.target.files;
+    if (files && files.length) handleSelectedFiles(files);
     e.target.value = '';
-    if (file) handleExcelFile(file);
   });
 
   // Zona Drag & Drop
@@ -1518,10 +2033,19 @@ function bindEvents() {
       });
     });
     dropzone.addEventListener('drop', (e) => {
-      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) handleExcelFile(file);
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) handleSelectedFiles(files);
     });
   }
+
+  document.getElementById('btnConfirmPackImport')?.addEventListener('click', async () => {
+    if (!activePackImport || !activePackImport.rows.length) return;
+    const { rows, label, stats } = activePackImport;
+    const skippedTotal = (stats.skippedUnsensorized || 0) + (stats.skippedNonMh || 0) + (stats.skippedNoSerial || 0);
+    closeModal('packImportModal');
+    await commitExcelUpsert(rows, label, skippedTotal, false);
+    activePackImport = null;
+  });
 
   document.getElementById('btnDownloadSampleXlsx')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1672,7 +2196,7 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
-  ['sensorModal', 'mappingModal'].forEach((id) => {
+  ['sensorModal', 'mappingModal', 'packImportModal'].forEach((id) => {
     const modal = document.getElementById(id);
     modal?.addEventListener('click', (e) => {
       if (e.target === modal) closeModal(id);
@@ -1682,6 +2206,7 @@ function bindEvents() {
     if (e.key === 'Escape') {
       closeModal('sensorModal');
       closeModal('mappingModal');
+      closeModal('packImportModal');
     }
   });
 }
@@ -1693,7 +2218,7 @@ function bindEvents() {
 populateStaticSelectors();
 bindEvents();
 
-if (window.MonconAuth && window.MonconAuth.ready) {
+if (window.MonconAuth && window.MonconAuth.user) {
   subscribeToFirebase();
 } else {
   document.addEventListener('moncon-auth-ready', () => {
