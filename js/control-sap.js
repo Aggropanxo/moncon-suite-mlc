@@ -12,6 +12,7 @@ import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-1
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
+const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
 const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
@@ -103,13 +104,13 @@ const MAPPING_FIELDS = [
     key: 'descripcionTrabajo',
     label: 'Texto Breve / Descripción',
     required: false,
-    aliases: ['textobreve', 'descripcion', 'descripciontrabajo', 'shorttext', 'actividad', 'trabajo', 'operacion', 'ktext', 'description']
+    aliases: ['textobreve', 'descripcion', 'descripciontrabajo', 'shorttext', 'actividad', 'trabajo', 'operacion', 'ktext', 'description', 'denominaciondeobjetotecnico', 'denominaciondelaubicaciontecnica', 'textodemensaje']
   },
   {
     key: 'area',
     label: 'Área Planta / Grupo Planif.',
     required: false,
-    aliases: ['area', 'areaplanta', 'grupoplanif', 'grupoplanificador', 'puestotrabajo', 'sector', 'workcenter', 'ingrp']
+    aliases: ['area', 'areaplanta', 'ubicaciontecnica', 'grupoplanif', 'grupoplanificador', 'puestotrabajo', 'sector', 'workcenter', 'ingrp']
   },
   {
     key: 'semanaPlanificada',
@@ -121,7 +122,7 @@ const MAPPING_FIELDS = [
     key: 'fechaProgramada',
     label: 'Fecha Programada / Ejecución',
     required: false,
-    aliases: ['fechainicextr', 'fechainicio', 'fechaprogramada', 'fechaejecucion', 'fechafinreal', 'basicstartdate', 'startdate', 'fecha', 'gstrp']
+    aliases: ['fechadeinicioextrema', 'fechainicextr', 'fechainicio', 'fechafinextrema', 'fechaprogramada', 'fechaejecucion', 'fechafinreal', 'basicstartdate', 'startdate', 'fecha', 'gstrp']
   },
   {
     key: 'fechaCreacion',
@@ -151,13 +152,13 @@ const MAPPING_FIELDS = [
     key: 'estadoSAP',
     label: 'Status Sistema / Estado SAP',
     required: false,
-    aliases: ['statussistema', 'systemstatus', 'estadosap', 'estado', 'status', 'statususuario', 'userstatus', 'sttxt']
+    aliases: ['estadodesistema', 'statussistema', 'systemstatus', 'estadosap', 'estado', 'status', 'statususuario', 'userstatus', 'sttxt']
   },
   {
     key: 'tieneAdjunto',
     label: 'Adjunto Técnico (opcional)',
     required: false,
-    aliases: ['tieneadjunto', 'adjunto', 'informe', 'evidencia', 'attachment', 'respaldo']
+    aliases: ['cantadj', 'cantidadadj', 'tieneadjunto', 'adjunto', 'informe', 'evidencia', 'attachment', 'respaldo']
   },
   {
     key: 'motivoDesviacion',
@@ -176,7 +177,10 @@ const MAPPING_FIELDS = [
 // Estado en memoria
 let ordersMap = {};
 let ordersList = [];
-let activeQuickPill = null; // 'REPROG' | 'SIN_ADJUNTO' | 'FALTA_CTEC' | 'EMERGENTE' | null
+let ciclosByOm = new Set();
+let ciclosByWeekMh = new Set();
+let ciclosLoaded = false;
+let activeQuickPill = null; // 'REPROG' | 'SIN_ADJUNTO' | 'FALTA_CTEC' | 'EMERGENTE' | 'CICLO_PEND_SAP' | null
 let activePeriodMode = 'week'; // 'week' | 'month' | 'range'
 let metaKpi = loadSavedMetaKpi();
 let classificationRules = loadClassificationRules();
@@ -360,12 +364,14 @@ function normalizeEstadoSAP(raw) {
 
 function parseYesNo(raw) {
   if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') return raw > 0;
   const s = String(raw == null ? '' : raw)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toUpperCase();
-  return s === 'SI' || s === 'YES' || s === 'TRUE' || s === '1' || s === 'OK' || s === 'X';
+  if (/^\d+$/.test(s)) return Number(s) > 0;
+  return s === 'SI' || s === 'YES' || s === 'TRUE' || s === 'OK' || s === 'X';
 }
 
 function extractTag(raw) {
@@ -375,7 +381,11 @@ function extractTag(raw) {
 }
 
 function extractArea(rawArea, tagEquipo) {
-  return normalizarAreaPlanta(rawArea, tagEquipo) || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
+  const s = String(rawArea == null ? '' : rawArea).trim().toUpperCase();
+  // Extraer ARxx desde Ubicación técnica SAP (ej. MH01-PLTA-PRODU-AR54-MH2726)
+  const arMatch = s.match(/(?:^|[-_\s])(AR\d{2})(?:$|[-_\s])/);
+  const candidate = arMatch ? arMatch[1] : s;
+  return normalizarAreaPlanta(candidate, tagEquipo) || CONFIG_PLANTA.areaPorDefecto || 'PLANTA';
 }
 
 function sanitizeKey(orderNum) {
@@ -1213,6 +1223,7 @@ function getFilteredOrders() {
     if (activeQuickPill === 'SIN_ADJUNTO' && !((o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC') && !o.tieneAdjunto)) return false;
     if (activeQuickPill === 'FALTA_CTEC' && o.estadoSAP !== 'NOTI') return false;
     if (activeQuickPill === 'EMERGENTE' && o.tipoOrden !== 'EMERGENTE') return false;
+    if (activeQuickPill === 'CICLO_PEND_SAP' && getCicloCrossStatus(o) !== 'MEDIDO_FALTA_SAP') return false;
 
     if (search) {
       const hay = [
@@ -1602,11 +1613,24 @@ function renderDeviationsChart(textColor, gridColor, scale, dpr) {
 // RENDERIZADO DE TABLA OPERATIVA Y CONTROLES RÁPIDOS EN FILA
 // ============================================================================
 
+function getCicloCrossStatus(order) {
+  if (!ciclosLoaded) return 'NONE';
+  const omKey = String(order.numeroOrden || '').trim().toUpperCase().replace(/^0+/, '');
+  const mhKey = String(order.tagEquipo || '').trim().toUpperCase();
+  const wkKey = String(order.semanaPlanificada || '').trim().toUpperCase();
+  const inCiclos = (omKey && ciclosByOm.has(omKey)) || (wkKey && mhKey && ciclosByWeekMh.has(`${wkKey}|${mhKey}`));
+  if (inCiclos && order.estadoSAP !== 'CTEC') return 'MEDIDO_FALTA_SAP';
+  if (inCiclos && order.estadoSAP === 'CTEC') return 'OK';
+  if (!inCiclos && order.estadoSAP === 'CTEC') return 'CTEC_SIN_CICLO';
+  return 'NONE';
+}
+
 function updateQuickPillsUI() {
   document.getElementById('pillReprogBtn')?.classList.toggle('is-active', activeQuickPill === 'REPROG');
   document.getElementById('pillSinAdjuntoBtn')?.classList.toggle('is-active', activeQuickPill === 'SIN_ADJUNTO');
   document.getElementById('pillFaltaCtecBtn')?.classList.toggle('is-active', activeQuickPill === 'FALTA_CTEC');
   document.getElementById('pillEmergentesBtn')?.classList.toggle('is-active', activeQuickPill === 'EMERGENTE');
+  document.getElementById('pillCicloPendSapBtn')?.classList.toggle('is-active', activeQuickPill === 'CICLO_PEND_SAP');
 }
 
 function renderTable() {
@@ -1706,6 +1730,14 @@ function renderTable() {
       : `<span class="inline-flex px-2 py-0.5 rounded-md border text-[10px] font-bold ${tipo.badgeClass}" title="${escapeHtml(o.clasificacionAuto || '')}">${escapeHtml(tipo.label)}</span>`;
 
     const orderDateCl = formatDateCL(getOrderDateYMD(o));
+    const cicloSt = getCicloCrossStatus(o);
+    const cicloBadge = cicloSt === 'MEDIDO_FALTA_SAP'
+      ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En Ciclos · Falta CTEC</span></div>'
+      : cicloSt === 'OK'
+        ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold" title="Cruce verificado: registrado en Ciclos y CTEC en SAP">✓ En Ciclos</span></div>'
+        : cicloSt === 'CTEC_SIN_CICLO'
+          ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-semibold" title="Cerrado en SAP pero sin registro coincidente en Ciclos">Sin registro Ciclos</span></div>'
+          : '';
 
     return `
       <tr class="hover:bg-slate-50 transition" data-severity="${est.severity}">
@@ -1716,6 +1748,7 @@ function renderTable() {
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-extrabold text-blue-700 mono">${escapeHtml(o.numeroOrden)}</div>
           ${o.numeroAviso ? `<div class="text-[11px] text-slate-500 mono">Aviso: ${escapeHtml(o.numeroAviso)}</div>` : ''}
+          ${cicloBadge}
         </td>
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-extrabold text-slate-900 mono">${escapeHtml(o.tagEquipo)}</div>
@@ -1774,6 +1807,26 @@ function subscribeToFirebase() {
     }
     toast('No se pudo leer el nodo de Control SAP. Publica las reglas de moncon_control_sap_v1 en Firebase Console.', 'error');
   });
+
+  // Cruce de solo lectura contra registros de Ciclos (moncon_ciclos_records_v3)
+  onValue(ref(db, CICLOS_RECORDS_PATH), (snap) => {
+    const rawC = snap.val() || {};
+    const omSet = new Set();
+    const wkMhSet = new Set();
+    const items = Array.isArray(rawC) ? rawC : Object.values(rawC);
+    items.forEach((rec) => {
+      if (!rec || typeof rec !== 'object') return;
+      const om = String(rec.om || rec.orden || rec.numeroOrden || '').trim().toUpperCase().replace(/^0+/, '');
+      if (om) omSet.add(om);
+      const mh = extractTag(rec.equipo || rec.tag || rec.tagEquipo || '');
+      const wk = normalizeWeekCode(rec.semana || rec.pms || '');
+      if (wk && mh) wkMhSet.add(`${wk}|${mh}`);
+    });
+    ciclosByOm = omSet;
+    ciclosByWeekMh = wkMhSet;
+    ciclosLoaded = true;
+    if (ordersList.length) renderTable();
+  }, () => {});
 }
 
 async function patchOrderField(key, patch, auditAction, auditDetail) {
@@ -2758,6 +2811,7 @@ function bindEvents() {
   document.getElementById('pillSinAdjuntoBtn')?.addEventListener('click', () => toggleQuickPill('SIN_ADJUNTO'));
   document.getElementById('pillFaltaCtecBtn')?.addEventListener('click', () => toggleQuickPill('FALTA_CTEC'));
   document.getElementById('pillEmergentesBtn')?.addEventListener('click', () => toggleQuickPill('EMERGENTE'));
+  document.getElementById('pillCicloPendSapBtn')?.addEventListener('click', () => toggleQuickPill('CICLO_PEND_SAP'));
   document.getElementById('clearFiltersBtn')?.addEventListener('click', clearFilters);
 
   // KPIs clicables
@@ -2860,7 +2914,7 @@ function bindEvents() {
 populateStaticSelectors();
 bindEvents();
 
-if (window.MonconAuth && window.MonconAuth.ready) {
+if (window.MonconAuth && window.MonconAuth.user) {
   subscribeToFirebase();
 } else {
   document.addEventListener('moncon-auth-ready', () => {
