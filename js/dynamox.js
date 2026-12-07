@@ -13,6 +13,7 @@ import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06h';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
+const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
 const PLANT_AREAS = Array.isArray(CONFIG_PLANTA.areas) ? CONFIG_PLANTA.areas : [];
 const KEY_SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
@@ -118,6 +119,12 @@ const MAPPING_FIELDS = [
 // Estado en memoria
 let sensorsMap = {};
 let sensorsList = [];
+let gatewaysList = [];
+let metaPack = null;
+let activeFindingsByMh = {};
+let chartAreaInst = null;
+let chartBatInst = null;
+let chartGwInst = null;
 let quickLowBattery = false;
 let quickSinGatewayMode = false;
 let firebaseSubscribed = false;
@@ -1239,11 +1246,34 @@ function renderMappingPreview() {
   }).join('');
 }
 
-async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false) {
+async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = false, gateways = null, packStats = null) {
   const batch = {};
   rows.forEach((r) => {
     batch[r.key] = r.payload;
   });
+  if (packStats && typeof packStats.skippedUnsensorized === 'number') {
+    batch._meta_pack = {
+      unsensorizedCount: packStats.skippedUnsensorized,
+      updatedAt: new Date().toISOString()
+    };
+  }
+  if (Array.isArray(gateways) && gateways.length > 0) {
+    const gwMap = {};
+    gateways.forEach((g) => {
+      const gKey = sanitizeKey(g.gatewayId || g.gatewayDyid || g.gatewayName);
+      if (!gKey) return;
+      gwMap[gKey] = {
+        gatewayId: g.gatewayId || '',
+        gatewayDyid: g.gatewayDyid || '',
+        gatewayName: g.gatewayName || g.gatewayDyid || gKey,
+        connectivity: g.connectivity || '',
+        lastConnectivity: g.lastConnectivity || '',
+        lastCollection: g.lastCollection || '',
+        spotCount: Number(g.spotCount || 0)
+      };
+    });
+    batch._gateways = gwMap;
+  }
 
   const nuevos = rows.filter((r) => !r.isUpdate).length;
   const updates = rows.filter((r) => r.isUpdate).length;
@@ -1396,15 +1426,23 @@ function populateAreaSelectors() {
 function getFilteredSensors() {
   const search = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
   const area = document.getElementById('areaFilter')?.value || 'ALL';
+  const gatewayVal = document.getElementById('gatewayFilter')?.value || 'ALL';
   const conexion = document.getElementById('conexionFilter')?.value || 'ALL';
   const syncCode = document.getElementById('syncFilter')?.value || 'ALL';
   const sortBy = document.getElementById('sortFilter')?.value || 'ATRASO_DESC';
 
   const filtered = sensorsList.filter((s) => {
     if (area !== 'ALL' && s.area !== area) return false;
+    if (gatewayVal !== 'ALL') {
+      if (gatewayVal === '__NONE__') {
+        if (s.gatewayAsociado && s.gatewayAsociado !== 'N/A') return false;
+      } else if (!String(s.gatewayAsociado || '').includes(gatewayVal)) {
+        return false;
+      }
+    }
     if (conexion !== 'ALL' && s.estadoConexion !== conexion) return false;
     if (syncCode !== 'ALL' && s.sync.code !== syncCode) return false;
-    if (quickLowBattery && (s.nivelBateria === null || s.nivelBateria >= 20)) return false;
+    if (quickLowBattery && s.nivelBateria !== null && s.nivelBateria > 50) return false;
 
     if (search) {
       const hay = [
@@ -1451,11 +1489,16 @@ function updateKpis() {
   const enLinea = sensorsList.filter((s) => s.estadoConexion === 'EN_LINEA').length;
   const sinGateway = sensorsList.filter((s) => s.estadoConexion === 'SIN_GATEWAY').length;
   const criticos = sensorsList.filter((s) => s.sync.code === 'ROJO').length;
-  const lowBattery = sensorsList.filter((s) => s.nivelBateria !== null && s.nivelBateria < 20).length;
+  const lowBattery = sensorsList.filter((s) => s.nivelBateria === null || s.nivelBateria <= 50).length;
   const sinGwCriticos = sensorsList.filter((s) => s.estadoConexion === 'SIN_GATEWAY' && s.sync.code === 'ROJO').length;
+  const alDia = sensorsList.filter((s) => s.sync.code === 'VERDE').length;
+  const atencion = sensorsList.filter((s) => s.sync.code === 'AMBAR').length;
+  const batBaja = sensorsList.filter((s) => s.nivelBateria !== null && s.nivelBateria <= 50).length;
+  const batSinEstado = sensorsList.filter((s) => s.nivelBateria === null).length;
+  const batSanas = total - lowBattery;
 
   setText('kpiTotal', total);
-  setText('kpiTotalSub', `${uniqueTags} equipos monitoreados · ${lowBattery} batería < 20%`);
+  setText('kpiTotalSub', `${uniqueTags} equipos monitoreados · ${lowBattery} bat. ≤ 50% / sin estado`);
   setText('kpiEnLinea', enLinea);
   setText('kpiEnLineaSub', total ? `${Math.round((enLinea / total) * 100)}% con telemetría vía Gateway` : 'Sincronización automática vía Gateway');
   setText('kpiSinGateway', sinGateway);
@@ -1463,6 +1506,50 @@ function updateKpis() {
   setText('kpiCriticos', criticos);
   setText('kpiCriticosSub', '> 15 días sin sincronizar o sin fecha');
   setText('totalCount', total);
+
+  // 5. Avance de planta: cruce equipos MH con Dynamox vs catálogo de equipos de ciclos (CONFIG_PLANTA.areaPorEquipo)
+  const ciclosMhSet = new Set(Object.keys(AREA_BY_EQUIPMENT).filter((k) => MH_TAG_RE.test(k)));
+  const sensorizedMhSet = new Set(sensorsList.map((s) => s.tagEquipo).filter((t) => MH_TAG_RE.test(t)));
+  const ciclosTotal = ciclosMhSet.size;
+  let ciclosConDynamox = 0;
+  sensorizedMhSet.forEach((mh) => {
+    if (ciclosMhSet.has(mh)) ciclosConDynamox += 1;
+  });
+  const baseTotal = ciclosTotal || sensorizedMhSet.size;
+  const coveredCount = ciclosTotal ? ciclosConDynamox : sensorizedMhSet.size;
+  setText('kpiAvance', baseTotal ? `${Math.round((coveredCount / baseTotal) * 100)}%` : '—');
+  setText(
+    'kpiAvanceSub',
+    ciclosTotal
+      ? `${ciclosConDynamox} de ${ciclosTotal} MH en ciclos con Dynamox (aprox.)`
+      : `${sensorizedMhSet.size} equipos MH sensorizados`
+  );
+
+  // 6. Cobertura por Equipo MH (100% en línea vs con puntos manuales)
+  const byMh = new Map();
+  sensorsList.forEach((s) => {
+    if (!s.tagEquipo) return;
+    if (!byMh.has(s.tagEquipo)) byMh.set(s.tagEquipo, { total: 0, online: 0 });
+    const st = byMh.get(s.tagEquipo);
+    st.total += 1;
+    if (s.estadoConexion === 'EN_LINEA') st.online += 1;
+  });
+  const totalMhs = byMh.size;
+  let fullOnlineMhs = 0;
+  byMh.forEach((st) => {
+    if (st.total > 0 && st.online === st.total) fullOnlineMhs += 1;
+  });
+  const partialOrManualMhs = totalMhs - fullOnlineMhs;
+  setText('kpiEquiposCobertura', totalMhs ? `${fullOnlineMhs} / ${totalMhs}` : '—');
+  setText('kpiEquiposCoberturaSub', totalMhs ? `${Math.round((fullOnlineMhs / totalMhs) * 100)}% 100% en línea · ${partialOrManualMhs} con manuales` : 'Equipos 100% en línea vs. con manuales');
+
+  // 7. Salud de Baterías
+  setText('kpiBaterias', total ? `${Math.round((batSanas / total) * 100)}%` : '—');
+  setText('kpiBateriasSub', `${batBaja} recambio (≤50%) · ${batSinEstado} sin estado`);
+
+  // 8. Cumplimiento de Colecta
+  setText('kpiCumplimiento', total ? `${Math.round((alDia / total) * 100)}%` : '—');
+  setText('kpiCumplimientoSub', `${alDia} al día (0–7d) · ${atencion} atención (8–15d)`);
 }
 
 function updateQuickPillsState() {
@@ -1565,7 +1652,13 @@ function renderTable() {
           ${s.subArea ? `<div class="text-[11px] text-slate-500 truncate max-w-[140px]" title="${escapeHtml(s.subArea)}">${escapeHtml(s.subArea)}</div>` : ''}
         </td>
         <td class="py-2.5 px-3">
-          <div class="font-extrabold text-slate-900 mono">${escapeHtml(s.tagEquipo)}</div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-extrabold text-slate-900 mono">${escapeHtml(s.tagEquipo)}</span>
+            <a href="./mapa-planta.html?mh=${encodeURIComponent(s.tagEquipo)}" class="text-sky-600 hover:text-sky-800 text-[11px]" title="Ver ${escapeHtml(s.tagEquipo)} en Mapa de Planta">
+              <i class="fa-solid fa-map-location-dot"></i>
+            </a>
+            ${activeFindingsByMh[s.tagEquipo] ? `<a href="./hallazgos.html" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold hover:bg-rose-200 transition" title="${activeFindingsByMh[s.tagEquipo]} hallazgo(s) activo(s) en ${escapeHtml(s.tagEquipo)}"><i class="fa-solid fa-triangle-exclamation mr-0.5"></i>${activeFindingsByMh[s.tagEquipo]}</a>` : ''}
+          </div>
           <div class="text-[11px] text-slate-500 truncate max-w-[200px]" title="${escapeHtml(s.nombreEquipo)}">${escapeHtml(s.nombreEquipo || '—')}</div>
         </td>
         <td class="py-2.5 px-3 whitespace-nowrap">
@@ -1598,9 +1691,313 @@ function renderTable() {
   }).join('');
 }
 
+function uiScale() {
+  return document.documentElement.classList.contains('tv-mode') ? 1.5 : 1;
+}
+
+function populateGatewaySelector() {
+  const sel = document.getElementById('gatewayFilter');
+  if (!sel) return;
+  const current = sel.value || 'ALL';
+  const gwSet = new Set();
+  sensorsList.forEach((s) => {
+    if (s.gatewayAsociado && s.gatewayAsociado !== 'N/A') {
+      String(s.gatewayAsociado).split('/').map((x) => x.trim()).filter(Boolean).forEach((g) => gwSet.add(g));
+    }
+  });
+  gatewaysList.forEach((g) => {
+    if (g.gatewayName) gwSet.add(g.gatewayName);
+  });
+  const sorted = Array.from(gwSet).sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = [
+    '<option value="ALL">Todos los Gateways</option>',
+    '<option value="__NONE__">Sin Gateway (N/A)</option>',
+    ...sorted.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`)
+  ].join('');
+  if (Array.from(sel.options).some((o) => o.value === current)) {
+    sel.value = current;
+  }
+}
+
+function renderGatewaysPanel() {
+  const section = document.getElementById('gatewaysStatusSection');
+  const grid = document.getElementById('gatewaysCardsGrid');
+  if (!section || !grid) return;
+
+  // Combinar gateways guardados con conteo real de sensores en sensorsList
+  const gwMap = new Map();
+  gatewaysList.forEach((g) => {
+    const name = (g.gatewayName || g.gatewayDyid || '').trim();
+    if (!name) return;
+    gwMap.set(name, {
+      name,
+      dyid: g.gatewayDyid || '',
+      connectivity: g.connectivity || 'online',
+      lastCollection: g.lastCollection || g.lastConnectivity || '',
+      count: 0
+    });
+  });
+
+  sensorsList.forEach((s) => {
+    if (!s.gatewayAsociado || s.gatewayAsociado === 'N/A') return;
+    String(s.gatewayAsociado).split('/').map((x) => x.trim()).filter(Boolean).forEach((name) => {
+      if (!gwMap.has(name)) {
+        gwMap.set(name, { name, dyid: '', connectivity: 'online', lastCollection: '', count: 0 });
+      }
+      gwMap.get(name).count += 1;
+    });
+  });
+
+  const list = Array.from(gwMap.values()).sort((a, b) => {
+    const aOff = a.connectivity === 'offline' ? 0 : 1;
+    const bOff = b.connectivity === 'offline' ? 0 : 1;
+    return aOff - bOff || b.count - a.count || a.name.localeCompare(b.name);
+  });
+
+  setText('gatewaysPanelBadge', `${list.length} GW`);
+  if (!list.length) {
+    section.classList.add('hidden');
+    return;
+  }
+
+  section.classList.remove('hidden');
+  const onlineCount = list.filter((g) => g.connectivity !== 'offline').length;
+  const offlineCount = list.length - onlineCount;
+  setText('gatewaysOnlineSummary', `${onlineCount} online · ${offlineCount} offline`);
+
+  grid.innerHTML = list.map((g) => {
+    const isOff = g.connectivity === 'offline';
+    const cardCls = isOff
+      ? 'border-rose-300 bg-rose-50/80 hover:border-rose-400'
+      : 'border-slate-200 bg-white hover:border-blue-400';
+    const dotCls = isOff ? 'bg-rose-500' : 'bg-emerald-500';
+    const statusTxt = isOff ? 'OFFLINE' : 'ONLINE';
+    const statusCls = isOff ? 'text-rose-700' : 'text-emerald-700';
+    return `
+      <button type="button" data-gw-filter="${escapeHtml(g.name)}" class="text-left rounded-lg border px-3 py-2 transition ${cardCls}">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="inline-flex items-center gap-1.5 text-[10px] font-extrabold ${statusCls}">
+            <span class="w-2 h-2 rounded-full ${dotCls}"></span>${statusTxt}
+          </span>
+          <span class="text-[11px] font-extrabold text-slate-800 mono">${g.count} sens.</span>
+        </div>
+        <div class="text-[11px] font-bold text-slate-900 truncate mt-0.5" title="${escapeHtml(g.name)}">${escapeHtml(g.name)}</div>
+        <div class="text-[10px] text-slate-500 mono truncate">${escapeHtml(g.lastCollection ? `Últ: ${formatDateDisplay(g.lastCollection)}` : (g.dyid || '—'))}</div>
+      </button>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('button[data-gw-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sel = document.getElementById('gatewayFilter');
+      if (!sel) return;
+      const val = btn.dataset.gwFilter;
+      sel.value = sel.value === val ? 'ALL' : val;
+      renderTable();
+    });
+  });
+
+  renderGatewaysLoadChart(list);
+}
+
+function renderGatewaysLoadChart(gwList) {
+  const canvas = document.getElementById('chartGatewaysLoad');
+  if (!canvas || !window.Chart) return;
+  if (chartGwInst) {
+    chartGwInst.destroy();
+    chartGwInst = null;
+  }
+  const top = gwList.slice(0, 8);
+  const scale = uiScale();
+  chartGwInst = new window.Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: top.map((g) => g.name.replace(/^\[MLC\]\s*/i, '').slice(0, 22)),
+      datasets: [{
+        label: 'Sensores',
+        data: top.map((g) => g.count),
+        backgroundColor: top.map((g) => (g.connectivity === 'offline' ? '#e11d48' : '#0284c7')),
+        borderRadius: 4
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } },
+        y: { ticks: { font: { size: 10 * scale } } }
+      }
+    }
+  });
+}
+
+function renderCharts() {
+  if (!window.Chart) return;
+  const scale = uiScale();
+
+  // 1. Cobertura por Área
+  const areaCanvas = document.getElementById('chartAreaCoverage');
+  if (areaCanvas) {
+    if (chartAreaInst) {
+      chartAreaInst.destroy();
+      chartAreaInst = null;
+    }
+    const byArea = new Map();
+    sensorsList.forEach((s) => {
+      const a = s.area || 'PLANTA';
+      if (!byArea.has(a)) byArea.set(a, { online: 0, manual: 0 });
+      if (s.estadoConexion === 'EN_LINEA') byArea.get(a).online += 1;
+      else byArea.get(a).manual += 1;
+    });
+    const areas = Array.from(byArea.entries())
+      .sort((a, b) => (b[1].online + b[1].manual) - (a[1].online + a[1].manual))
+      .slice(0, 8);
+
+    chartAreaInst = new window.Chart(areaCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: areas.map(([a]) => a),
+        datasets: [
+          { label: 'En Línea', data: areas.map(([, v]) => v.online), backgroundColor: '#10b981', borderRadius: 3 },
+          { label: 'Manual', data: areas.map(([, v]) => v.manual), backgroundColor: '#f59e0b', borderRadius: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 * scale } } } },
+        scales: {
+          x: { stacked: true, ticks: { font: { size: 10 * scale } } },
+          y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } }
+        }
+      }
+    });
+  }
+
+  // 2. Salud de Batería
+  const batCanvas = document.getElementById('chartBatteryHealth');
+  if (batCanvas) {
+    if (chartBatInst) {
+      chartBatInst.destroy();
+      chartBatInst = null;
+    }
+    const buckets = { '91-100%': 0, '71-90%': 0, '51-70%': 0, '≤ 50%': 0, 'Sin estado': 0 };
+    sensorsList.forEach((s) => {
+      if (s.nivelBateria === null) buckets['Sin estado'] += 1;
+      else if (s.nivelBateria >= 91) buckets['91-100%'] += 1;
+      else if (s.nivelBateria >= 71) buckets['71-90%'] += 1;
+      else if (s.nivelBateria >= 51) buckets['51-70%'] += 1;
+      else buckets['≤ 50%'] += 1;
+    });
+
+    chartBatInst = new window.Chart(batCanvas.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(buckets),
+        datasets: [{
+          data: Object.values(buckets),
+          backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#e11d48', '#94a3b8'],
+          borderWidth: 1
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
+        cutout: '58%',
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 * scale } } }
+        }
+      }
+    });
+  }
+}
+
+function updateLastPackBadge() {
+  const el = document.getElementById('lastPackBadge');
+  if (!el) return;
+  const iso = metaPack && metaPack.updatedAt;
+  if (!iso) {
+    el.classList.add('hidden');
+    return;
+  }
+  const dt = new Date(iso);
+  if (isNaN(dt.getTime())) {
+    el.classList.add('hidden');
+    return;
+  }
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const yy = String(dt.getFullYear()).slice(-2);
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mi = String(dt.getMinutes()).padStart(2, '0');
+  el.innerHTML = `<i class="fa-regular fa-clock text-blue-600 mr-1"></i>Último pack: ${dd}-${mm}-${yy} ${hh}:${mi}`;
+  el.classList.remove('hidden');
+}
+
+function renderGapModalList() {
+  const body = document.getElementById('gapModalBody');
+  if (!body) return;
+  const q = (document.getElementById('gapSearchInput')?.value || '').trim().toUpperCase();
+  const sensorizedMhSet = new Set(sensorsList.map((s) => s.tagEquipo).filter((t) => MH_TAG_RE.test(t)));
+
+  const byArea = new Map();
+  let totalMissing = 0;
+  Object.entries(AREA_BY_EQUIPMENT).forEach(([mh, area]) => {
+    if (!MH_TAG_RE.test(mh)) return;
+    if (sensorizedMhSet.has(mh)) return;
+    if (q && !mh.includes(q) && !String(area).toUpperCase().includes(q)) return;
+    if (!byArea.has(area)) byArea.set(area, []);
+    byArea.get(area).push(mh);
+    totalMissing += 1;
+  });
+
+  setText('gapModalSubtitle', `${totalMissing} equipo(s) MH del catálogo de ciclos sin sensores Dynamox instalados`);
+
+  if (!totalMissing) {
+    body.innerHTML = '<p class="text-xs text-slate-500 py-6 text-center">No hay equipos pendientes para el filtro ingresado.</p>';
+    return;
+  }
+
+  const areas = Array.from(byArea.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  body.innerHTML = areas.map(([area, mhs]) => {
+    mhs.sort();
+    const pills = mhs.map((mh) => `
+      <a href="./mapa-planta.html?mh=${encodeURIComponent(mh)}" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white border border-slate-200 hover:border-indigo-400 text-[11px] font-bold text-slate-700 mono transition" title="Ver ${escapeHtml(mh)} en Mapa de Planta">
+        <span>${escapeHtml(mh)}</span>
+        <i class="fa-solid fa-map-location-dot text-[9px] text-sky-600"></i>
+      </a>
+    `).join('');
+    return `
+      <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-extrabold text-slate-800 mono">${escapeHtml(area)}</span>
+          <span class="text-[11px] font-bold text-indigo-700 mono">${mhs.length} equipos sin Dynamox</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">${pills}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openGapModal() {
+  const input = document.getElementById('gapSearchInput');
+  if (input) input.value = '';
+  renderGapModalList();
+  document.getElementById('gapModal')?.classList.remove('hidden');
+}
+
 function renderAll() {
   populateAreaSelectors();
+  populateGatewaySelector();
   updateKpis();
+  updateLastPackBadge();
+  renderCharts();
+  renderGatewaysPanel();
   renderTable();
 }
 
@@ -1623,8 +2020,12 @@ function subscribeToFirebase() {
   onValue(collectionRef, (snapshot) => {
     const raw = snapshot.val() || {};
     sensorsMap = raw;
+    gatewaysList = raw._gateways && typeof raw._gateways === 'object'
+      ? Object.values(raw._gateways).filter((g) => g && typeof g === 'object')
+      : [];
+    metaPack = raw._meta_pack && typeof raw._meta_pack === 'object' ? raw._meta_pack : null;
     sensorsList = Object.entries(raw)
-      .filter(([, val]) => val && typeof val === 'object')
+      .filter(([key, val]) => !key.startsWith('_') && val && typeof val === 'object')
       .map(([key, val]) => normalizeSensorRecord(key, val));
 
     if (badge) {
@@ -1651,6 +2052,22 @@ function subscribeToFirebase() {
     }
     toast('No se pudo leer el nodo de sensores Dynamox. Verifica las reglas publicadas en Firebase Console.', 'error');
   });
+
+  // Suscripción de solo lectura a hallazgos activos para cruce por MH
+  onValue(ref(db, HALLAZGOS_PATH), (snap) => {
+    const rawH = snap.val() || {};
+    const counts = {};
+    Object.values(rawH).forEach((h) => {
+      if (!h || typeof h !== 'object') return;
+      const estado = String(h.estado || h.status || '').trim().toUpperCase();
+      if (estado === 'CERRADO' || estado === 'RESUELTO' || estado === 'COMPLETADO' || estado === 'ELIMINADO') return;
+      const mh = String(h.equipo || '').trim().toUpperCase();
+      if (!MH_TAG_RE.test(mh)) return;
+      counts[mh] = (counts[mh] || 0) + 1;
+    });
+    activeFindingsByMh = counts;
+    if (sensorsList.length) renderTable();
+  }, () => {});
 }
 
 async function markDownloadedToday(key) {
@@ -1835,6 +2252,167 @@ async function handleSensorFormSubmit(event) {
 // EXPORTACIÓN: HOJA DE RUTA PDF (js/pdf-report.js) Y CSV
 // ============================================================================
 
+async function exportInformeTecnicoPdf() {
+  if (!sensorsList.length) {
+    toast('No hay sensores cargados para generar el Informe Técnico.', 'warning');
+    return;
+  }
+
+  const total = sensorsList.length;
+  const uniqueTags = new Set(sensorsList.map((s) => s.tagEquipo).filter(Boolean)).size;
+  const enLinea = sensorsList.filter((s) => s.estadoConexion === 'EN_LINEA').length;
+  const sinGw = sensorsList.filter((s) => s.estadoConexion === 'SIN_GATEWAY').length;
+  const alDia = sensorsList.filter((s) => s.sync.code === 'VERDE').length;
+  const criticos = sensorsList.filter((s) => s.sync.code === 'ROJO').length;
+  const batAlerta = sensorsList.filter((s) => s.nivelBateria === null || s.nivelBateria <= 50);
+  const ciclosMhSet = new Set(Object.keys(AREA_BY_EQUIPMENT).filter((k) => MH_TAG_RE.test(k)));
+  const sensorizedMhSet = new Set(sensorsList.map((s) => s.tagEquipo).filter((t) => MH_TAG_RE.test(t)));
+  let ciclosConDynamox = 0;
+  sensorizedMhSet.forEach((mh) => {
+    if (ciclosMhSet.has(mh)) ciclosConDynamox += 1;
+  });
+  const ciclosTotal = ciclosMhSet.size;
+  const avancePct = ciclosTotal ? Math.round((ciclosConDynamox / ciclosTotal) * 100) : 0;
+  const gwTotal = gatewaysList.length;
+  const gwOnline = gatewaysList.filter((g) => g.connectivity !== 'offline').length;
+  const gwOffline = gwTotal - gwOnline;
+
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const stamp = `${dd}-${mm}-${yy}`;
+  const identidad = CONFIG_PLANTA.identidad || {};
+
+  // Tabla 1: Resumen por Área
+  const byArea = new Map();
+  sensorsList.forEach((s) => {
+    const a = s.area || 'PLANTA';
+    if (!byArea.has(a)) byArea.set(a, { tags: new Set(), total: 0, online: 0, manual: 0, crit: 0, bat: 0 });
+    const row = byArea.get(a);
+    row.tags.add(s.tagEquipo);
+    row.total += 1;
+    if (s.estadoConexion === 'EN_LINEA') row.online += 1;
+    else row.manual += 1;
+    if (s.sync.code === 'ROJO') row.crit += 1;
+    if (s.nivelBateria === null || s.nivelBateria <= 50) row.bat += 1;
+  });
+  const areaSorted = Array.from(byArea.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+  const areaRows = areaSorted.map(([a, v]) => [
+    a,
+    String(v.tags.size),
+    String(v.total),
+    `${v.online} (${Math.round((v.online / v.total) * 100)}%)`,
+    String(v.manual),
+    String(v.crit),
+    String(v.bat)
+  ]);
+
+  // Tabla 2: Red de Gateways
+  const gwRows = gatewaysList
+    .slice()
+    .sort((a, b) => ((a.connectivity === 'offline' ? 0 : 1) - (b.connectivity === 'offline' ? 0 : 1)) || (b.spotCount || 0) - (a.spotCount || 0))
+    .map((g) => [
+      g.gatewayName || g.gatewayDyid || '—',
+      g.gatewayDyid || '—',
+      g.connectivity === 'offline' ? 'OFFLINE' : 'ONLINE',
+      formatDateDisplay(g.lastCollection || g.lastConnectivity || ''),
+      String(g.spotCount || 0)
+    ]);
+  const gwHighlight = gatewaysList
+    .slice()
+    .sort((a, b) => ((a.connectivity === 'offline' ? 0 : 1) - (b.connectivity === 'offline' ? 0 : 1)) || (b.spotCount || 0) - (a.spotCount || 0))
+    .map((g) => (g.connectivity === 'offline' ? 'critical' : null));
+
+  // Tabla 3: Sensores con batería ≤ 50% o sin estado
+  const batRows = batAlerta.slice(0, 60).map((s) => [
+    s.area,
+    s.tagEquipo,
+    s.idSensor,
+    s.puntoMedicion || '—',
+    s.nivelBateria !== null ? `${s.nivelBateria}%` : 'Sin estado',
+    s.estadoConexion === 'EN_LINEA' ? s.gatewayAsociado : 'Manual',
+    formatDateDisplay(s.fechaUltimaDescarga)
+  ]);
+
+  const sections = [
+    {
+      heading: '1. Resumen Consolidado de Cobertura por Área',
+      note: 'Distribución de sensores instalados, telemetría automática (En Línea), descarga manual, atrasos > 15 días y alertas de batería.',
+      table: {
+        headers: ['Área', 'Equipos MH', 'Sensores', 'En Línea (%)', 'Manual', 'Atraso >15d', 'Bat. ≤50%/S.E.'],
+        rows: areaRows
+      }
+    }
+  ];
+
+  // Incrustar gráficos actuales de Chart.js en el PDF
+  const captureChart = (canvasId, caption) => {
+    const c = document.getElementById(canvasId);
+    if (!c || !c.width || !c.height) return null;
+    try {
+      return { dataUrl: c.toDataURL('image/png', 1.0), width: c.width, height: c.height, caption };
+    } catch (e) {
+      return null;
+    }
+  };
+  const imgArea = captureChart('chartAreaCoverage', 'Cobertura de sensores Dynamox por Área (En Línea vs. Descarga Manual).');
+  const imgBat = captureChart('chartBatteryHealth', 'Distribución del nivel de batería en la flota instalada.');
+  const imgGw = captureChart('chartGatewaysLoad', 'Carga de sensores y estado operativo por Gateway MLC.');
+  if (imgArea) sections.push({ heading: 'Gráfico · Cobertura por Área', image: imgArea });
+  if (imgBat) sections.push({ heading: 'Gráfico · Salud de Batería', image: imgBat });
+  if (imgGw) sections.push({ heading: 'Gráfico · Carga y Estado de Gateways', image: imgGw });
+
+  if (gwRows.length) {
+    sections.push({
+      heading: '2. Estado de la Red de Gateways MLC',
+      note: 'Gateways ordenados priorizando equipos OFFLINE para gestión inmediata de conectividad.',
+      table: {
+        headers: ['Gateway', 'Código DyG', 'Estado', 'Últ. Colecta', 'Sensores'],
+        rows: gwRows,
+        highlight: gwHighlight
+      }
+    });
+  }
+
+  if (batRows.length) {
+    sections.push({
+      heading: '3. Plan de Acción · Baterías ≤ 50% o Sin Estado',
+      note: 'Sensores prioritarios para revisión en terreno o recambio preventivo de batería.',
+      table: {
+        headers: ['Área', 'TAG', 'ID Sensor', 'Punto', 'Batería', 'Conexión', 'Últ. Desc.'],
+        rows: batRows
+      }
+    });
+  }
+
+  try {
+    await generateCorporatePdf({
+      title: 'Informe Técnico · Estado de Sensorización Dynamox',
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Telemetría, Gateways y Salud de Flota`,
+      reference: `INF-DYN-${dd}${mm}${yy}`,
+      status: gwOffline > 0 || criticos > 0 ? { label: 'CON OBSERVACIONES', tone: 'warning' } : { label: 'OPERACIÓN NORMAL', tone: 'normal' },
+      meta: [
+        { label: 'Fecha de emisión', value: stamp },
+        { label: 'Equipos MH monitoreados', value: String(uniqueTags) },
+        { label: 'Avance planta (vs. ciclos)', value: ciclosTotal ? `${avancePct}% aprox. (${ciclosConDynamox} de ${ciclosTotal} equipos MH en ciclos con Dynamox)` : `${uniqueTags} equipos MH`, wide: true }
+      ],
+      kpis: [
+        { label: 'Sensores Instalados', value: String(total), sub: `${uniqueTags} equipos MH`, tone: 'navy' },
+        { label: 'Telemetría Automática', value: `${Math.round((enLinea / total) * 100)}%`, sub: `${enLinea} En Línea · ${sinGw} Manual`, tone: 'normal' },
+        { label: 'Red de Gateways', value: gwTotal ? `${gwOnline}/${gwTotal}` : 'N/A', sub: `${gwOffline} offline`, tone: gwOffline > 0 ? 'critical' : 'normal' },
+        { label: 'Cumplimiento (0–7d)', value: `${Math.round((alDia / total) * 100)}%`, sub: `${criticos} atrasados >15d`, tone: criticos > 0 ? 'warning' : 'normal' }
+      ],
+      sections,
+      fileName: `Informe_Tecnico_Dynamox_${stamp}.pdf`
+    });
+    logAudit('exportar_informe_pdf', `Informe_Tecnico_Dynamox_${stamp}.pdf`, `${total} sensores · ${gwOnline}/${gwTotal} GW online`);
+  } catch (err) {
+    console.error('Error generando Informe Técnico PDF:', err);
+    toast('No se pudo generar el Informe Técnico PDF.', 'error');
+  }
+}
+
 async function exportRoutePdf() {
   const filtered = getFilteredSensors();
   if (!filtered.length) {
@@ -1985,11 +2563,13 @@ function clearAllFilters() {
   quickSinGatewayMode = false;
   const search = document.getElementById('searchInput');
   const area = document.getElementById('areaFilter');
+  const gateway = document.getElementById('gatewayFilter');
   const conn = document.getElementById('conexionFilter');
   const sync = document.getElementById('syncFilter');
   const sort = document.getElementById('sortFilter');
   if (search) search.value = '';
   if (area) area.value = 'ALL';
+  if (gateway) gateway.value = 'ALL';
   if (conn) conn.value = 'ALL';
   if (sync) sync.value = 'ALL';
   if (sort) sort.value = 'ATRASO_DESC';
@@ -2040,10 +2620,10 @@ function bindEvents() {
 
   document.getElementById('btnConfirmPackImport')?.addEventListener('click', async () => {
     if (!activePackImport || !activePackImport.rows.length) return;
-    const { rows, label, stats } = activePackImport;
+    const { rows, label, stats, gateways } = activePackImport;
     const skippedTotal = (stats.skippedUnsensorized || 0) + (stats.skippedNonMh || 0) + (stats.skippedNoSerial || 0);
     closeModal('packImportModal');
-    await commitExcelUpsert(rows, label, skippedTotal, false);
+    await commitExcelUpsert(rows, label, skippedTotal, false, gateways, stats);
     activePackImport = null;
   });
 
@@ -2072,11 +2652,12 @@ function bindEvents() {
   });
 
   document.getElementById('btnNuevoSensor')?.addEventListener('click', () => openSensorModal(null));
+  document.getElementById('btnExportInformeTecnicoPdf')?.addEventListener('click', exportInformeTecnicoPdf);
   document.getElementById('btnExportPdf')?.addEventListener('click', exportRoutePdf);
   document.getElementById('btnExportCsv')?.addEventListener('click', exportFilteredCsv);
 
   // Filtros en vivo
-  ['searchInput', 'areaFilter', 'conexionFilter', 'syncFilter', 'sortFilter'].forEach((id) => {
+  ['searchInput', 'areaFilter', 'gatewayFilter', 'conexionFilter', 'syncFilter', 'sortFilter'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     const evt = id === 'searchInput' ? 'input' : 'change';
@@ -2153,6 +2734,15 @@ function bindEvents() {
     document.getElementById('sortFilter').value = 'ATRASO_DESC';
     renderTable();
   });
+  bindKpiCard('kpiCardBaterias', () => {
+    quickLowBattery = !quickLowBattery;
+    if (quickLowBattery) {
+      document.getElementById('sortFilter').value = 'BATERIA_ASC';
+    }
+    renderTable();
+  });
+  bindKpiCard('kpiCardAvance', openGapModal);
+  document.getElementById('gapSearchInput')?.addEventListener('input', renderGapModalList);
 
   // Delegación de acciones de fila
   document.getElementById('sensorsTableBody')?.addEventListener('click', (event) => {
@@ -2196,7 +2786,7 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
-  ['sensorModal', 'mappingModal', 'packImportModal'].forEach((id) => {
+  ['sensorModal', 'mappingModal', 'packImportModal', 'gapModal'].forEach((id) => {
     const modal = document.getElementById(id);
     modal?.addEventListener('click', (e) => {
       if (e.target === modal) closeModal(id);
@@ -2207,6 +2797,7 @@ function bindEvents() {
       closeModal('sensorModal');
       closeModal('mappingModal');
       closeModal('packImportModal');
+      closeModal('gapModal');
     }
   });
 }

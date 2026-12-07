@@ -20,6 +20,7 @@ import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
 const PATH_HALLAZGOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
+const PATH_DYNAMOX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.sensoresDynamox) || 'moncon_sensores_dynamox_v1';
 
 const MH_REGEX = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
 const AREA_BY_EQUIPMENT = CONFIG_PLANTA.areaPorEquipo || {};
@@ -100,6 +101,7 @@ const CRIT_META = {
 let rawActivos = {};
 let rawHistorial = {};
 let rawHallazgos = {};
+let dynamoxByMh = {};
 let assetsList = [];
 let assetsByMh = {};
 
@@ -108,6 +110,7 @@ let selectedMh = '';
 let placeMode = false;
 let filterArea = 'ALL';
 let filterCrit = 'ALL';
+let filterDynamox = 'ALL';
 
 let mapInstance = null;
 let currentMapMode = null; // 'satelital' | 'esquematico'
@@ -751,20 +754,72 @@ function setActiveLevel(levelId, { syncPlaceSelect = true } = {}) {
 // RENDERIZADO DE MARCADORES DINÁMICOS (L.divIcon)
 // ============================================================================
 
+function buildDynamoxIndex(raw) {
+  const index = {};
+  const today = new Date();
+  const todayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+
+  Object.entries(raw || {}).forEach(([key, val]) => {
+    if (key.startsWith('_') || !val || typeof val !== 'object') return;
+    const mh = String(val.tagEquipo || '').trim().toUpperCase();
+    if (!MH_REGEX.test(mh)) return;
+    if (!index[mh]) {
+      index[mh] = { total: 0, online: 0, manual: 0, lowBat: 0, stale: 0, minBat: null, gateways: new Set() };
+    }
+    const entry = index[mh];
+    entry.total += 1;
+    if (val.estadoConexion === 'EN_LINEA') entry.online += 1;
+    else entry.manual += 1;
+
+    const bat = val.nivelBateria != null && Number.isFinite(Number(val.nivelBateria)) ? Number(val.nivelBateria) : null;
+    if (bat === null || bat <= 50) entry.lowBat += 1;
+    if (bat !== null && (entry.minBat === null || bat < entry.minBat)) entry.minBat = bat;
+
+    const f = String(val.fechaUltimaDescarga || '').trim();
+    let isStale = true;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(f)) {
+      const [y, m, d] = f.split('-').map(Number);
+      const diff = Math.round((todayMs - new Date(y, m - 1, d).getTime()) / 86400000);
+      isStale = diff > 15;
+    }
+    if (isStale) entry.stale += 1;
+
+    const gw = String(val.gatewayAsociado || '').trim();
+    if (gw && gw !== 'N/A') entry.gateways.add(gw);
+  });
+
+  Object.values(index).forEach((entry) => {
+    entry.gateways = Array.from(entry.gateways);
+  });
+  return index;
+}
+
 function getFilteredAssets() {
   return assetsList.filter((a) => {
     if (filterArea !== 'ALL' && a.area !== filterArea) return false;
     if (filterCrit !== 'ALL' && a.criticidad !== filterCrit) return false;
+    if (filterDynamox !== 'ALL') {
+      const dx = dynamoxByMh[a.mh];
+      if (!dx || !dx.total) return false;
+      if (filterDynamox === 'ONLINE' && dx.online < dx.total) return false;
+      if (filterDynamox === 'MANUAL' && dx.manual === 0) return false;
+      if (filterDynamox === 'ALERT' && dx.lowBat === 0 && dx.stale === 0) return false;
+    }
     return true;
   });
 }
 
 function createPinIcon(asset, isSelected) {
   const meta = CRIT_META[asset.criticidad] || CRIT_META.DETENIDO;
+  const dx = dynamoxByMh[asset.mh];
+  const dxBadge = dx && dx.total
+    ? `<span style="margin-left:3px;font-size:9px;opacity:.9" title="Sensores Dynamox: ${dx.total} (${dx.online} En Línea · ${dx.manual} Manual)">📡${dx.total}</span>`
+    : '';
+  const dxTitle = dx && dx.total ? ` · Dynamox: ${dx.total} (${dx.online} GW / ${dx.manual} Manual)` : '';
   const html = `
-    <div class="mh-pin ${meta.pinClass} ${isSelected ? 'is-selected' : ''}" title="${escapeHtml(asset.mh)} · ${escapeHtml(asset.area)} · ${escapeHtml(meta.label)}">
+    <div class="mh-pin ${meta.pinClass} ${isSelected ? 'is-selected' : ''}" title="${escapeHtml(asset.mh)} · ${escapeHtml(asset.area)} · ${escapeHtml(meta.label)}${escapeHtml(dxTitle)}">
       <span class="mh-pin__dot"></span>
-      <span>${escapeHtml(asset.mh)}</span>
+      <span>${escapeHtml(asset.mh)}</span>${dxBadge}
     </div>
   `;
   return L.divIcon({
@@ -1100,6 +1155,30 @@ function renderDetailPanel() {
           <span class="text-[10px] font-mono text-slate-500 shrink-0">${escapeHtml(fecha)}${omTxt}</span>
         </div>
         <p class="text-[11px] text-slate-600 leading-relaxed">${escapeHtml(detailTxt)}</p>
+      `;
+    }
+  }
+
+  // Telemetría Dynamox
+  const dxBox = document.getElementById('detailDynamoxBox');
+  if (dxBox) {
+    const dx = dynamoxByMh[asset.mh];
+    if (!dx || !dx.total) {
+      dxBox.innerHTML = '<span class="text-slate-400">Sin sensores Dynamox registrados en este equipo.</span>';
+    } else {
+      const batTxt = dx.minBat !== null ? `${dx.minBat}%` : 'Sin estado';
+      const gwTxt = dx.gateways.length ? dx.gateways.join(' · ') : 'Sin Gateway (Manual)';
+      dxBox.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+          <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px]">${dx.total} sensores</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">${dx.online} En Línea</span>
+          ${dx.manual ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">${dx.manual} Manual</span>` : ''}
+          ${dx.stale ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">${dx.stale} > 15d</span>` : ''}
+        </div>
+        <div class="text-[11px] text-slate-600 space-y-0.5">
+          <div><strong>Batería mín.:</strong> <span class="font-mono">${escapeHtml(batTxt)}</span>${dx.lowBat ? ` <span class="text-rose-600 font-semibold">(${dx.lowBat} ≤ 50% / sin estado)</span>` : ''}</div>
+          <div class="truncate" title="${escapeHtml(gwTxt)}"><strong>Gateway:</strong> ${escapeHtml(gwTxt)}</div>
+        </div>
       `;
     }
   }
@@ -1788,6 +1867,15 @@ function startFirebaseSubscriptions() {
     rawHallazgos = snap.val() || {};
     if (Object.keys(rawActivos).length) refreshAllViews();
   }, () => {});
+
+  onValue(ref(db, PATH_DYNAMOX), (snap) => {
+    dynamoxByMh = buildDynamoxIndex(snap.val() || {});
+    if (Object.keys(rawActivos).length) {
+      renderVerticalLevelRail();
+      renderMarkers();
+      if (selectedMh) renderDetailPanel();
+    }
+  }, () => {});
 }
 
 // ============================================================================
@@ -1849,13 +1937,22 @@ function bindUiEvents() {
     renderMarkers();
   });
 
+  document.getElementById('filterDynamoxSelect')?.addEventListener('change', (ev) => {
+    filterDynamox = ev.target.value || 'ALL';
+    renderVerticalLevelRail();
+    renderMarkers();
+  });
+
   document.getElementById('btnResetFilters')?.addEventListener('click', () => {
     filterArea = 'ALL';
     filterCrit = 'ALL';
+    filterDynamox = 'ALL';
     const aSel = document.getElementById('filterAreaSelect');
     const cSel = document.getElementById('filterCritSelect');
+    const dSel = document.getElementById('filterDynamoxSelect');
     if (aSel) aSel.value = 'ALL';
     if (cSel) cSel.value = 'ALL';
+    if (dSel) dSel.value = 'ALL';
     if (searchInput) searchInput.value = '';
     renderVerticalLevelRail();
     renderMarkers();

@@ -334,6 +334,17 @@
           </select>
         </div>
 
+        <div class="md:col-span-3">
+          <label for="filterDynamoxSelect" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Capa Sensores Dynamox</label>
+          <select id="filterDynamoxSelect" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-500">
+            <option value="ALL">Todos los activos</option>
+            <option value="WITH_SENSORS">📡 Solo con sensores Dynamox</option>
+            <option value="ONLINE">🟢 Cobertura 100% En Línea</option>
+            <option value="MANUAL">🟠 Con sensores Sin Gateway (Manual)</option>
+            <option value="ALERT">🔴 Alerta Dynamox (Bat ≤ 50% o > 15d)</option>
+          </select>
+        </div>
+
         <div class="md:col-span-2 flex items-center justify-between md:justify-end gap-2">
           <span id="filterSummaryBadge" class="text-[11px] font-bold mono text-slate-500">0 visibles</span>
           <button id="btnResetFilters" type="button" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition" title="Limpiar filtros">
@@ -576,6 +587,19 @@
               Sin registros en bitácora.
             </div>
           </div>
+
+          <!-- Telemetría Sensores Dynamox -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <h3 class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <i class="fa-solid fa-tower-broadcast text-blue-600 mr-1"></i>Sensores Dynamox
+              </h3>
+              <a href="./sensores-dynamox.html" class="text-[10px] font-bold text-blue-600 hover:underline">Abrir módulo →</a>
+            </div>
+            <div id="detailDynamoxBox" class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600">
+              Sin sensores Dynamox registrados en este equipo.
+            </div>
+          </div>
         </div>
       </aside>
     </section>
@@ -720,6 +744,6 @@
     MONCON Suite · CPF Ingeniería Ltda · Mina Los Colorados · Mapa Interactivo Multi-Nivel
   </footer>
 
-  <script type="module" src="./js/mapa-planta.js?v=2026-12-06h"></script>
+  <script type="module" src="./js/mapa-planta.js?v=2026-12-07a"></script>
 </body>
 </html>

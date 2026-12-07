@@ -9,6 +9,7 @@
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script>
@@ -121,9 +122,14 @@
           <span class="hidden sm:inline">Nuevo Sensor</span>
         </button>
 
+        <button id="btnExportInformeTecnicoPdf" type="button" class="bg-indigo-600/90 hover:bg-indigo-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-indigo-400/40" title="Exportar Informe Técnico Ejecutivo PDF con KPIs, Gateways, Resumen por Área y Plan de Acción">
+          <i class="fa-solid fa-file-contract"></i>
+          <span>Informe Técnico PDF</span>
+        </button>
+
         <button id="btnExportPdf" type="button" class="bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 border border-emerald-400/40" title="Exportar Hoja de Ruta PDF con los sensores visibles según filtros actuales">
           <i class="fa-regular fa-file-pdf"></i>
-          <span>Exportar Hoja de Ruta PDF</span>
+          <span>Hoja de Ruta PDF</span>
         </button>
 
         <button id="btnExportCsv" type="button" class="bg-white/10 hover:bg-white/20 text-blue-100 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-white/15" title="Exportar sensores filtrados a CSV">
@@ -175,6 +181,42 @@
         <div id="kpiCriticos" class="mp-tabular text-2xl font-extrabold text-rose-700 mt-1.5 mono">0</div>
         <div id="kpiCriticosSub" class="text-[11px] text-slate-500 mt-1">&gt; 15 días sin sincronizar o sin fecha</div>
       </div>
+
+      <div id="kpiCardAvance" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-indigo-400 transition border-l-4 border-l-indigo-500" title="Haz clic para ver el listado de equipos MH en ciclos que aún no tienen sensores Dynamox">
+        <div class="flex items-center justify-between text-indigo-700 text-xs font-semibold">
+          <span>AVANCE PLANTA (VS. CICLOS)</span>
+          <i class="fa-solid fa-microchip"></i>
+        </div>
+        <div id="kpiAvance" class="mp-tabular text-2xl font-extrabold text-indigo-700 mt-1.5 mono">—</div>
+        <div id="kpiAvanceSub" class="text-[11px] text-slate-500 mt-1">Equipos MH en ciclos con Dynamox (aprox.)</div>
+      </div>
+
+      <div id="kpiCardEquiposCobertura" class="glass-card rounded-xl p-4 border-l-4 border-l-sky-500">
+        <div class="flex items-center justify-between text-sky-700 text-xs font-semibold">
+          <span>COBERTURA EQUIPOS MH</span>
+          <i class="fa-solid fa-industry"></i>
+        </div>
+        <div id="kpiEquiposCobertura" class="mp-tabular text-2xl font-extrabold text-sky-700 mt-1.5 mono">0 / 0</div>
+        <div id="kpiEquiposCoberturaSub" class="text-[11px] text-slate-500 mt-1">Equipos 100% en línea vs. con manuales</div>
+      </div>
+
+      <div id="kpiCardBaterias" role="button" tabindex="0" class="glass-card rounded-xl p-4 cursor-pointer hover:border-orange-400 transition border-l-4 border-l-orange-500">
+        <div class="flex items-center justify-between text-orange-700 text-xs font-semibold">
+          <span>SALUD DE BATERÍAS</span>
+          <i class="fa-solid fa-battery-three-quarters"></i>
+        </div>
+        <div id="kpiBaterias" class="mp-tabular text-2xl font-extrabold text-orange-700 mt-1.5 mono">—</div>
+        <div id="kpiBateriasSub" class="text-[11px] text-slate-500 mt-1">Sensores sanos (&gt;50%) vs. alerta</div>
+      </div>
+
+      <div id="kpiCardCumplimiento" class="glass-card rounded-xl p-4 border-l-4 border-l-teal-500">
+        <div class="flex items-center justify-between text-teal-700 text-xs font-semibold">
+          <span>CUMPLIMIENTO COLECTA</span>
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <div id="kpiCumplimiento" class="mp-tabular text-2xl font-extrabold text-teal-700 mt-1.5 mono">—</div>
+        <div id="kpiCumplimientoSub" class="text-[11px] text-slate-500 mt-1">Al día (0–7d) vs. Atención (8–15d)</div>
+      </div>
     </section>
 
     <!-- ZONA DRAG & DROP: CARGA DIRECTA EXCEL DYNAMOX -->
@@ -209,6 +251,53 @@
       </div>
     </section>
 
+    <!-- DASHBOARD ESTADÍSTICO + PANEL DE GATEWAYS -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="glass-card rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-layer-group text-blue-600 mr-1.5"></i>Cobertura por Área</h3>
+          <span class="text-[10px] font-semibold text-slate-400">En Línea vs Manual</span>
+        </div>
+        <div class="relative h-52 w-full">
+          <canvas id="chartAreaCoverage"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-battery-three-quarters text-emerald-600 mr-1.5"></i>Salud de Batería</h3>
+          <span class="text-[10px] font-semibold text-slate-400">Distribución flota</span>
+        </div>
+        <div class="relative h-52 w-full">
+          <canvas id="chartBatteryHealth"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-tower-broadcast text-sky-600 mr-1.5"></i>Carga y Estado de Gateways</h3>
+          <span id="gatewaysPanelBadge" class="text-[10px] font-bold text-slate-500 mono">0 GW</span>
+        </div>
+        <div class="relative h-52 w-full">
+          <canvas id="chartGatewaysLoad"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL COMPACTO DE GATEWAYS (SE MUESTRA AL HABER GATEWAYS REGISTRADOS) -->
+    <section id="gatewaysStatusSection" class="hidden glass-card rounded-xl p-4 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+            <i class="fa-solid fa-satellite-dish text-blue-600 mr-1.5"></i>Monitoreo de Gateways MLC
+          </h3>
+          <span id="gatewaysOnlineSummary" class="text-[11px] font-semibold text-slate-500"></span>
+        </div>
+        <span class="text-[11px] text-slate-400">Haz clic en un gateway para filtrar sus sensores</span>
+      </div>
+      <div id="gatewaysCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-2"></div>
+    </section>
+
     <!-- FILTERS & FIELD TOOLS -->
     <section class="glass-card rounded-xl p-4 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 pb-3.5">
@@ -224,7 +313,7 @@
 
           <button id="quickLowBatteryBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:border-rose-400">
             <i class="fa-solid fa-battery-quarter"></i>
-            <span>Batería Baja (&lt; 20%)</span>
+            <span>Batería ≤ 50% / Sin estado</span>
           </button>
 
           <button id="quickCriticosBtn" type="button" class="quick-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 hover:border-rose-300">
@@ -239,7 +328,7 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
         <div class="lg:col-span-2 relative">
           <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
           <input type="text" id="searchInput" placeholder="Buscar por TAG (MH...), equipo, serie Dynamox, punto o gateway..." class="w-full bg-white/90 border border-slate-200 rounded-lg pl-8 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
@@ -248,6 +337,12 @@
         <div>
           <select id="areaFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
             <option value="ALL">Todas las Áreas</option>
+          </select>
+        </div>
+
+        <div>
+          <select id="gatewayFilter" class="w-full bg-white/90 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500">
+            <option value="ALL">Todos los Gateways</option>
           </select>
         </div>
 
@@ -291,9 +386,12 @@
           <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--warn"></span> 8–15 días</span>
           <span class="inline-flex items-center gap-1"><span class="mp-dot mp-dot--crit"></span> &gt; 15 días / Sin fecha</span>
         </div>
-        <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-          <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
-          <span>Conectando con Firebase…</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="lastPackBadge" class="hidden text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 mono"></span>
+          <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-notch fa-spin text-sky-600"></i>
+            <span>Conectando con Firebase…</span>
+          </div>
         </div>
       </div>
 
@@ -567,6 +665,26 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dynamox.js?v=2026-12-07f"></script>
+  <!-- MODAL: BRECHA DE SENSORIZACIÓN (EQUIPOS MH DE CICLOS SIN DYNAMOX) -->
+  <div id="gapModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="gapModalTitle" class="glass-card rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex items-center justify-between pb-3.5 border-b border-slate-200">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700">Planificación de Expansión</p>
+          <h2 id="gapModalTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Brecha vs. Ciclos · Equipos MH sin Dynamox</h2>
+          <p id="gapModalSubtitle" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="gapModal" class="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center transition" aria-label="Cerrar">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="mt-4 space-y-3">
+        <input type="text" id="gapSearchInput" placeholder="Filtrar por área (ej. AREA 52) o TAG (ej. MH2701)..." class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500" />
+        <div id="gapModalBody" class="space-y-3 max-h-[58vh] overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/dynamox.js?v=2026-12-07l"></script>
 </body>
 </html>
