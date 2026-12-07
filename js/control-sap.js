@@ -196,11 +196,12 @@ let deviationsChartInstance = null;
 // ============================================================================
 
 function pmsWeekInfo(date = new Date()) {
-  const year = date.getFullYear();
-  const start = Date.UTC(year, 0, 1);
-  const current = Date.UTC(year, date.getMonth(), date.getDate());
-  const dayOfYear = Math.round((current - start) / 86400000) + 1;
-  const week = Math.floor((dayOfYear - 1) / 7) + 1;
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const year = d.getUTCFullYear();
+  const yearStart = Date.UTC(year, 0, 1);
+  const week = Math.ceil((((d.getTime() - yearStart) / 86400000) + 1) / 7);
   return { week: String(week).padStart(2, '0'), year };
 }
 

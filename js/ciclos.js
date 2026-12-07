@@ -82,13 +82,14 @@ function formatDateDisplay(dateStr) {
   return `${d}-${m}-${y.slice(-2)}`;
 }
 
-// Semana PMS: la semana 1 va del 1 al 7 de enero y reinicia cada año calendario.
+// Semana PMS de lunes a domingo (ISO-8601): lunes 07-12-2026 = primer día de PMS50-2026.
 function pmsWeekInfo(date = new Date()) {
-  const year = date.getFullYear();
-  const start = Date.UTC(year, 0, 1);
-  const current = Date.UTC(year, date.getMonth(), date.getDate());
-  const dayOfYear = Math.round((current - start) / 86400000) + 1;
-  const week = Math.floor((dayOfYear - 1) / 7) + 1;
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const year = d.getUTCFullYear();
+  const yearStart = Date.UTC(year, 0, 1);
+  const week = Math.ceil((((d.getTime() - yearStart) / 86400000) + 1) / 7);
   return { week: String(week).padStart(2, '0'), year };
 }
 
@@ -107,13 +108,37 @@ function pmsCodeForDate(dateStr) {
 
 function updatePmsBadge() {
   const badge = document.getElementById('pmsBadge');
-  if (!badge) return;
   const refInput = document.getElementById('refDateInput');
   const refStr = (refInput && refInput.value) || todayISO();
   const refDate = new Date(refStr + 'T00:00:00');
   const info = pmsWeekInfo(refDate);
   const pref = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.pms) || 'PMS';
-  badge.textContent = `Consolidado ${pref}${info.week}-${info.year}`;
+  if (badge) badge.textContent = `Consolidado ${pref}${info.week}-${info.year}`;
+
+  // Poblar selector de Proyección PMS (por defecto próxima semana = +7 días, ej. PMS51-2026)
+  const nextDate = new Date(refDate.getTime() + 7 * 86400000);
+  const nextInfo = pmsWeekInfo(nextDate);
+  const tabLbl = document.getElementById('tabProyeccionLabel');
+  if (tabLbl) tabLbl.textContent = `${pref}${nextInfo.week}`;
+
+  const sel = document.getElementById('proyeccionWeekSelect');
+  if (sel) {
+    const prev = sel.value;
+    const opts = [];
+    for (let offset = 0; offset <= 4; offset++) {
+      const dt = new Date(refDate.getTime() + offset * 7 * 86400000);
+      const wi = pmsWeekInfo(dt);
+      const code = `${pref}${wi.week}-${wi.year}`;
+      const tag = offset === 0 ? ' (Actual)' : offset === 1 ? ' (Próxima)' : '';
+      opts.push(`<option value="${code}">${code}${tag}</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = `${pref}${nextInfo.week}-${nextInfo.year}`;
+    }
+  }
 }
 
 function isValidMhCode(code) {
@@ -166,6 +191,9 @@ let editingEquipo = null;
 let currentTab = 'consolidado';
 let firebaseSyncStarted = false;
 let urlParamsApplied = false;
+let chartTrendInst = null;
+let chartParetoInst = null;
+let chartAgingInst = null;
 
 function getMhRecords() {
   return records.filter(isMhRecord);
@@ -442,6 +470,9 @@ function bindUiListeners() {
   document.getElementById('sortFilter')?.addEventListener('change', renderAll);
   document.getElementById('semanaFilter')?.addEventListener('change', renderHistorial);
   document.getElementById('realizadoFilter')?.addEventListener('change', renderHistorial);
+  document.getElementById('proyeccionWeekSelect')?.addEventListener('change', () => renderProyeccionPms());
+  document.getElementById('proyeccionIncludeOverdue')?.addEventListener('change', () => renderProyeccionPms());
+  document.getElementById('proyeccionMaxInput')?.addEventListener('input', () => renderProyeccionPms());
   document.getElementById('excelFileInput')?.addEventListener('change', handleExcelUpload);
 
   const nmEq = document.getElementById('nmEquipo');
@@ -801,8 +832,146 @@ function renderAll() {
   setText('histCountBadge', mhRecordsCount);
 
   renderAreaComplianceCards(areasResumen, allEquipments);
+  renderCiclosAnalytics(allEquipments);
   renderConsolidadoTable(allEquipments);
   if (currentTab === 'historial') renderHistorial();
+  if (currentTab === 'proyeccion') renderProyeccionPms(allEquipments);
+}
+
+function ciclosUiScale() {
+  return document.documentElement.classList.contains('tv-mode') ? 1.5 : 1;
+}
+
+function renderCiclosAnalytics(allEquipments) {
+  const active = allEquipments.filter((e) => !e.isStandBy);
+  const vencidos = active.filter((e) => e.status === 'VENCIDO');
+  const cap = 40;
+  const weeks = (vencidos.length / cap).toFixed(1);
+
+  const elBacklog = document.getElementById('kpiBacklogWeeks');
+  const elBacklogSub = document.getElementById('kpiBacklogSub');
+  if (elBacklog) elBacklog.textContent = `${weeks} sem`;
+  if (elBacklogSub) elBacklogSub.textContent = `${vencidos.length} vencidos activos ÷ ${cap} eq./sem`;
+
+  const segList = active.filter((e) => e.cycleDays < 30 || e.findingCount > 0 || Boolean(e.findingId));
+  const segOk = segList.filter((e) => e.status !== 'VENCIDO').length;
+  const elSeg = document.getElementById('kpiSegCompliance');
+  const elSegSub = document.getElementById('kpiSegSub');
+  if (elSeg) elSeg.textContent = segList.length ? `${Math.round((segOk / segList.length) * 100)}%` : '—';
+  if (elSegSub) elSegSub.textContent = segList.length ? `${segOk} de ${segList.length} equipos en seguimiento al día` : 'Sin equipos en seguimiento acortado';
+
+  if (!window.Chart) return;
+  const scale = ciclosUiScale();
+  const dpr = Math.max(2, window.devicePixelRatio || 1);
+
+  // 1. Tendencia Semanal (últimas 10 semanas con registros)
+  const trendCanvas = document.getElementById('chartCiclosTrend');
+  if (trendCanvas) {
+    if (chartTrendInst) { chartTrendInst.destroy(); chartTrendInst = null; }
+    const byWeek = new Map();
+    records.forEach((r) => {
+      if (!r || !isMhRecord(r)) return;
+      const wk = String(r.s || '').trim();
+      if (!wk) return;
+      if (!byWeek.has(wk)) byWeek.set(wk, { ok: 0, fail: 0 });
+      if (Number(r.r) === 1) byWeek.get(wk).ok += 1;
+      else byWeek.get(wk).fail += 1;
+    });
+    const sortedWeeks = Array.from(byWeek.entries())
+      .sort((a, b) => (Number(a[0]) || 0) - (Number(b[0]) || 0))
+      .slice(-10);
+
+    chartTrendInst = new window.Chart(trendCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: sortedWeeks.map(([w]) => `S${w}`),
+        datasets: [
+          { label: 'Realizados', data: sortedWeeks.map(([, v]) => v.ok), backgroundColor: '#10b981', borderRadius: 3 },
+          { label: 'No Realiz.', data: sortedWeeks.map(([, v]) => v.fail), backgroundColor: '#e11d48', borderRadius: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: dpr,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 * scale } } } },
+        scales: {
+          x: { stacked: true, ticks: { font: { size: 10 * scale } } },
+          y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } }
+        }
+      }
+    });
+  }
+
+  // 2. Pareto Motivos de No Realizado
+  const paretoCanvas = document.getElementById('chartCiclosPareto');
+  if (paretoCanvas) {
+    if (chartParetoInst) { chartParetoInst.destroy(); chartParetoInst = null; }
+    const reasons = new Map();
+    records.forEach((r) => {
+      if (!r || !isMhRecord(r) || Number(r.r) === 1) return;
+      const rawM = String(r.m || '').trim();
+      const label = rawM ? rawM.slice(0, 28) : 'Sin motivo registrado';
+      reasons.set(label, (reasons.get(label) || 0) + 1);
+    });
+    const topReasons = Array.from(reasons.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+    chartParetoInst = new window.Chart(paretoCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: topReasons.map(([m]) => m),
+        datasets: [{ label: 'Ocurrencias', data: topReasons.map(([, c]) => c), backgroundColor: '#f59e0b', borderRadius: 4 }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: dpr,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } },
+          y: { ticks: { font: { size: 10 * scale } } }
+        }
+      }
+    });
+  }
+
+  // 3. Envejecimiento del Atraso (Aging)
+  const agingCanvas = document.getElementById('chartCiclosAging');
+  if (agingCanvas) {
+    if (chartAgingInst) { chartAgingInst.destroy(); chartAgingInst = null; }
+    const buckets = { '1-15d': 0, '16-30d': 0, '31-60d': 0, '> 60d': 0 };
+    vencidos.forEach((e) => {
+      const over = e.diasRestantes !== null ? Math.abs(Math.min(0, e.diasRestantes)) : 999;
+      if (over <= 15) buckets['1-15d'] += 1;
+      else if (over <= 30) buckets['16-30d'] += 1;
+      else if (over <= 60) buckets['31-60d'] += 1;
+      else buckets['> 60d'] += 1;
+    });
+
+    chartAgingInst = new window.Chart(agingCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(buckets),
+        datasets: [{
+          label: 'Equipos vencidos',
+          data: Object.values(buckets),
+          backgroundColor: ['#fbbf24', '#f97316', '#e11d48', '#881337'],
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        devicePixelRatio: dpr,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font: { size: 10 * scale } } },
+          y: { beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } }
+        }
+      }
+    });
+  }
 }
 
 function formatSourceBadgeLabel(src) {
@@ -955,49 +1124,49 @@ function renderConsolidadoTable(allEquipments) {
 
     return `
       <tr class="${rowTint} transition">
-        <td class="py-2.5 px-3.5 whitespace-nowrap">
+        <td class="py-2 px-2 whitespace-nowrap">
           <div class="flex flex-col items-start gap-1">
             ${cycleBadge}
             <div>${badge}</div>
           </div>
         </td>
-        <td class="py-2.5 px-3 font-semibold ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'} mono" title="${escapeHtml(item.reglasArea ? item.reglasArea.proceso : item.area)}">
+        <td class="py-2 px-2 whitespace-nowrap font-semibold ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'} mono" title="${escapeHtml(item.reglasArea ? item.reglasArea.proceso : item.area)}">
           ${escapeHtml(item.area)}
           ${item.enActivosCriticos ? '<span class="block text-[9px] text-sky-700 font-sans font-bold">activos_criticos</span>' : ''}
         </td>
-        <td class="py-2.5 px-3 whitespace-nowrap">
+        <td class="py-2 px-2 whitespace-nowrap">
           <button onclick="openEqDetail(${jsArg(item.equipo)})" class="font-bold ${item.isStandBy ? 'text-slate-500' : 'text-slate-900 hover:text-blue-600'} mono underline decoration-slate-300 underline-offset-2">
             ${escapeHtml(item.equipo)}
           </button>
           ${critIcon}
           ${hallazgoTag}
         </td>
-        <td class="py-2.5 px-3 max-w-[240px] truncate text-slate-500" title="${escapeHtml(item.lastEjecAct)}">
+        <td class="py-2 px-2 max-w-[165px] truncate text-slate-500" title="${escapeHtml(item.lastEjecAct)}">
           ${escapeHtml(item.lastEjecAct || '—')}
           ${syncedSourceTag}
         </td>
-        <td class="py-2.5 px-3 whitespace-nowrap mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'}">
+        <td class="py-2 px-2 whitespace-nowrap mono ${item.isStandBy ? 'text-slate-500' : 'text-slate-700'}">
           ${item.effectiveLastDate ? formatDateDisplay(item.effectiveLastDate) : '<span class="text-slate-500">Sin registro</span>'}
           ${item.lastEjecSem ? `<span class="text-[10px] text-slate-500 ml-1">(S${escapeHtml(item.lastEjecSem)})</span>` : ''}
         </td>
-        <td class="py-2.5 px-3 text-center mono text-slate-500">
+        <td class="py-2 px-2 text-center whitespace-nowrap mono text-slate-500">
           ${item.diasTranscurridos !== null ? `${item.diasTranscurridos} d` : '—'}
         </td>
-        <td class="py-2.5 px-3 text-center">
+        <td class="py-2 px-2 text-center whitespace-nowrap">
           <div class="inline-flex flex-col items-center">
             ${cycleCellContent}
             ${segTag}
           </div>
         </td>
-        <td class="py-2.5 px-3 text-center whitespace-nowrap">${restBadge}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap mono text-slate-500">${item.isStandBy ? '—' : formatDateDisplay(item.nextDateStr)}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap">
+        <td class="py-2 px-2 text-center whitespace-nowrap">${restBadge}</td>
+        <td class="py-2 px-2 whitespace-nowrap mono text-slate-500">${item.isStandBy ? '—' : formatDateDisplay(item.nextDateStr)}</td>
+        <td class="py-2 px-2 whitespace-nowrap">
           ${item.isStandBy || !item.projectedPms
             ? '<span class="text-slate-500">—</span>'
             : `<div class="text-[11px] font-bold ${item.status === 'VENCIDO' ? 'text-rose-700' : (item.status === 'PROXIMO' ? 'text-amber-700' : 'text-sky-700')}">${escapeHtml(item.projectedPms)}</div>
                <div class="text-[10px] text-slate-500 mono">${escapeHtml(formatDateDisplay(item.projectedDateStr))}</div>`}
         </td>
-        <td class="py-2.5 px-3 max-w-[230px] truncate" title="${escapeHtml(effectiveReason)}">${noteText}</td>
+        <td class="py-2 px-2 max-w-[140px] truncate" title="${escapeHtml(effectiveReason)}">${noteText}</td>
         ${actionsCell}
       </tr>
     `;
@@ -1702,25 +1871,170 @@ function exportConsolidatedCSV() {
 // PESTAÑAS, SELECTORES Y CIERRE DE MODALES
 // ============================================================================
 
+function getProyeccionPmsItems(allEquipments) {
+  const list = Array.isArray(allEquipments) ? allEquipments : getConsolidatedEquipments();
+  const targetPms = document.getElementById('proyeccionWeekSelect')?.value || '';
+  const includeOverdue = document.getElementById('proyeccionIncludeOverdue')?.checked !== false;
+  const areaVal = document.getElementById('areaFilter')?.value || 'ALL';
+  const q = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+
+  const items = [];
+  list.forEach((item) => {
+    if (item.isStandBy) return;
+    if (areaVal !== 'ALL' && item.area !== areaVal) return;
+    if (q && !`${item.equipo} ${item.area} ${item.note || ''} ${item.lastEjecAct || ''}`.toLowerCase().includes(q)) return;
+
+    const exactMatch = item.projectedPms === targetPms;
+    const isShortCycle = item.cycleDays < 30;
+    const isOverdue = item.status === 'VENCIDO';
+
+    let motivo = null;
+    let rank = 9;
+    if (exactMatch && isShortCycle) {
+      motivo = 'SEGUIMIENTO';
+      rank = 1;
+    } else if (exactMatch) {
+      motivo = 'PROGRAMADO';
+      rank = 2;
+    } else if (includeOverdue && isOverdue) {
+      motivo = 'ARRASTRE';
+      rank = 3;
+    }
+    if (!motivo) return;
+    items.push({ ...item, motivoProyeccion: motivo, proyRank: rank });
+  });
+
+  // Priorizar: 1° Seguimiento acortado, 2° Corresponde en PMS, 3° Arrastre (más vencidos y críticos primero)
+  const maxCapRaw = Number(document.getElementById('proyeccionMaxInput')?.value);
+  const maxCap = Number.isFinite(maxCapRaw) && maxCapRaw > 0 ? Math.floor(maxCapRaw) : 40;
+  items.sort((a, b) =>
+    a.proyRank - b.proyRank ||
+    (b.isCritico ? 1 : 0) - (a.isCritico ? 1 : 0) ||
+    (b.diasTranscurridos || 0) - (a.diasTranscurridos || 0) ||
+    a.area.localeCompare(b.area) ||
+    a.equipo.localeCompare(b.equipo)
+  );
+  items.forEach((it, idx) => {
+    it.proyOrder = idx + 1;
+    it.enCupo = idx < maxCap;
+  });
+  return { targetPms, maxCap, items };
+}
+
+function renderProyeccionPms(allEquipments) {
+  const tbody = document.getElementById('proyeccionBody');
+  const chipsEl = document.getElementById('proyeccionAreaChips');
+  const summaryEl = document.getElementById('proyeccionSummary');
+  if (!tbody) return;
+
+  const { targetPms, maxCap, items } = getProyeccionPmsItems(allEquipments);
+  const inQuota = items.filter((i) => i.enCupo);
+  const backlog = items.length - inQuota.length;
+  const cProg = inQuota.filter((i) => i.motivoProyeccion === 'PROGRAMADO').length;
+  const cSeg = inQuota.filter((i) => i.motivoProyeccion === 'SEGUIMIENTO').length;
+  const cArr = inQuota.filter((i) => i.motivoProyeccion === 'ARRASTRE').length;
+
+  if (summaryEl) {
+    summaryEl.textContent = `${inQuota.length} en programa ${targetPms} (máx. ${maxCap}: ${cSeg} seg. · ${cProg} ciclo · ${cArr} arrastre) · ${backlog} en backlog`;
+  }
+
+  if (chipsEl) {
+    const byArea = new Map();
+    inQuota.forEach((i) => byArea.set(i.area, (byArea.get(i.area) || 0) + 1));
+    const areas = Array.from(byArea.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    chipsEl.innerHTML = areas.length
+      ? areas.map(([a, cnt]) => `<span class="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-[11px] font-bold mono">${escapeHtml(a)}: ${cnt}</span>`).join('')
+      : '<span class="text-xs text-slate-400">Sin equipos proyectados para los filtros actuales.</span>';
+  }
+
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-500">No hay equipos proyectados para <strong>${escapeHtml(targetPms)}</strong> con los filtros actuales.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = items.map((item) => {
+    const cupoBadge = item.enCupo
+      ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-bold mono">#${item.proyOrder} EN PROGRAMA</span>`
+      : `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold mono">#${item.proyOrder} BACKLOG</span>`;
+    const rowCls = item.enCupo ? 'hover:bg-slate-50 transition' : 'bg-slate-50/60 text-slate-400 hover:bg-slate-100/60 transition';
+    const motBadge = item.motivoProyeccion === 'SEGUIMIENTO'
+      ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200 text-[10px] font-bold">Seguimiento Acortado</span>'
+      : item.motivoProyeccion === 'PROGRAMADO'
+        ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-bold">Corresponde ${escapeHtml(targetPms)}</span>`
+        : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-bold">Arrastre Vencido</span>';
+
+    return `
+      <tr class="${rowCls}">
+        <td class="py-2 px-2.5 whitespace-nowrap">${cupoBadge}</td>
+        <td class="py-2 px-2.5 whitespace-nowrap">${motBadge}</td>
+        <td class="py-2 px-2.5 whitespace-nowrap font-semibold text-slate-700 mono">${escapeHtml(item.area)}</td>
+        <td class="py-2 px-2.5 whitespace-nowrap">
+          <button onclick="openEqDetail(${jsArg(item.equipo)})" class="font-bold text-slate-900 hover:text-blue-600 mono underline decoration-slate-300 underline-offset-2">${escapeHtml(item.equipo)}</button>
+        </td>
+        <td class="py-2 px-2.5 whitespace-nowrap mono text-slate-600">${item.effectiveLastDate ? formatDateDisplay(item.effectiveLastDate) : 'Sin registro'}</td>
+        <td class="py-2 px-2.5 text-center mono font-bold text-slate-700">${item.cycleDays} d</td>
+        <td class="py-2 px-2.5 whitespace-nowrap mono text-slate-600">${item.projectedDateStr ? formatDateDisplay(item.projectedDateStr) : '—'}</td>
+        <td class="py-2 px-2.5 whitespace-nowrap font-bold text-indigo-700 mono">${escapeHtml(item.projectedPms || '—')}</td>
+        <td class="py-2 px-2.5 max-w-[220px] truncate text-slate-600" title="${escapeHtml(item.note || item.lastReason || '')}">${escapeHtml(item.note || item.lastReason || '—')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function exportProyeccionPmsCsv() {
+  const { targetPms, items } = getProyeccionPmsItems();
+  if (!items.length) {
+    toast('No hay equipos proyectados para exportar.', 'warning');
+    return;
+  }
+  const headers = ['Ranking', 'Estado_Cupo', 'PMS_Objetivo', 'Motivo_Inclusion', 'Area', 'Equipo', 'Ultima_Medicion', 'Ciclo_Dias', 'Fecha_Proyectada', 'Proyeccion_PMS', 'Nota'];
+  const csvRows = [headers.join(',')];
+  items.forEach((i) => {
+    const vals = [
+      String(i.proyOrder),
+      i.enCupo ? 'EN_PROGRAMA' : 'BACKLOG',
+      targetPms,
+      i.motivoProyeccion,
+      i.area,
+      i.equipo,
+      i.effectiveLastDate ? formatDateDisplay(i.effectiveLastDate) : '',
+      String(i.cycleDays),
+      i.projectedDateStr ? formatDateDisplay(i.projectedDateStr) : '',
+      i.projectedPms || '',
+      (i.note || i.lastReason || '').replace(/"/g, '""')
+    ];
+    csvRows.push(vals.map((v) => `"${v}"`).join(','));
+  });
+  const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Proyeccion_${targetPms}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function switchTab(tab) {
   currentTab = tab;
   const vCons = document.getElementById('viewConsolidado');
   const vHist = document.getElementById('viewHistorial');
+  const vProy = document.getElementById('viewProyeccion');
   const bCons = document.getElementById('tabConsolidadoBtn');
   const bHist = document.getElementById('tabHistorialBtn');
+  const bProy = document.getElementById('tabProyeccionBtn');
 
-  if (tab === 'consolidado') {
-    vCons?.classList.remove('hidden');
-    vHist?.classList.add('hidden');
-    if (bCons) bCons.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
-    if (bHist) bHist.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
-  } else {
-    vCons?.classList.add('hidden');
-    vHist?.classList.remove('hidden');
-    if (bHist) bHist.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
-    if (bCons) bCons.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
-    renderHistorial();
-  }
+  const activeCls = 'px-4 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition flex items-center gap-2';
+  const idleCls = 'px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2';
+
+  vCons?.classList.toggle('hidden', tab !== 'consolidado');
+  vHist?.classList.toggle('hidden', tab !== 'historial');
+  vProy?.classList.toggle('hidden', tab !== 'proyeccion');
+  if (bCons) bCons.className = tab === 'consolidado' ? activeCls : idleCls;
+  if (bHist) bHist.className = tab === 'historial' ? activeCls : idleCls;
+  if (bProy) bProy.className = tab === 'proyeccion' ? activeCls : idleCls;
+
+  if (tab === 'historial') renderHistorial();
+  if (tab === 'proyeccion') renderProyeccionPms();
 }
 
 function setQuickStatus(status) {
@@ -1797,6 +2111,7 @@ Object.assign(window, {
   exportPdfReport,
   openWhatsappModal,
   exportConsolidatedCSV,
+  exportProyeccionPmsCsv,
   resetToBaseHistory,
   setQuickStatus,
   filterByAreaCard,
@@ -1824,7 +2139,7 @@ if (document.readyState === 'loading') {
   bindUiListeners();
 }
 
-if (window.MonconAuth && window.MonconAuth.ready) {
+if (window.MonconAuth && window.MonconAuth.user) {
   initFirebaseSync();
 } else {
   document.addEventListener('moncon-auth-ready', initFirebaseSync, { once: true });

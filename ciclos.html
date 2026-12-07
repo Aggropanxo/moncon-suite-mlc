@@ -9,6 +9,7 @@
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script>
@@ -215,6 +216,55 @@
       </div>
     </section>
 
+    <!-- ANALÍTICA DE GESTIÓN: BACKLOG, SEGUIMIENTO Y 3 GRÁFICOS -->
+    <section class="space-y-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-rose-500 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700"><i class="fa-solid fa-layer-group mr-1.5"></i>Semanas de Backlog (Base 40 eq./sem)</div>
+            <div id="kpiBacklogWeeks" class="text-xl font-extrabold text-rose-700 mono mt-0.5">—</div>
+            <div id="kpiBacklogSub" class="text-[11px] text-slate-500">Vencidos activos ÷ capacidad semanal</div>
+          </div>
+          <i class="fa-solid fa-hourglass-half text-2xl text-rose-300"></i>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 border-l-4 border-l-purple-600 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-purple-700"><i class="fa-solid fa-shield-halved mr-1.5"></i>Cumplimiento en Seguimiento / Hallazgos</div>
+            <div id="kpiSegCompliance" class="text-xl font-extrabold text-purple-700 mono mt-0.5">—</div>
+            <div id="kpiSegSub" class="text-[11px] text-slate-500">Equipos con ciclo &lt; 30d o hallazgo activo</div>
+          </div>
+          <i class="fa-solid fa-bullseye text-2xl text-purple-300"></i>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+        <div class="glass-card rounded-xl p-3.5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Tendencia Semanal</h3>
+            <span class="text-[10px] font-semibold text-slate-400">Últimas 10 semanas</span>
+          </div>
+          <div class="relative h-48 w-full"><canvas id="chartCiclosTrend"></canvas></div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-chart-bar text-amber-600 mr-1.5"></i>Pareto No Realizados</h3>
+            <span class="text-[10px] font-semibold text-slate-400">Top causas</span>
+          </div>
+          <div class="relative h-48 w-full"><canvas id="chartCiclosPareto"></canvas></div>
+        </div>
+
+        <div class="glass-card rounded-xl p-3.5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-clock-rotate-left text-rose-600 mr-1.5"></i>Envejecimiento Atraso (Aging)</h3>
+            <span class="text-[10px] font-semibold text-slate-400">Equipos vencidos</span>
+          </div>
+          <div class="relative h-48 w-full"><canvas id="chartCiclosAging"></canvas></div>
+        </div>
+      </div>
+    </section>
+
     <!-- NAVIGATION TABS + FILTERS -->
     <section class="glass-card rounded-xl p-4 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3.5">
@@ -226,6 +276,10 @@
           <button id="tabHistorialBtn" onclick="switchTab('historial')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
             <i class="fa-solid fa-list-check"></i>
             <span>Historial Completo Semanas (<span id="histCountBadge">1380</span>)</span>
+          </button>
+          <button id="tabProyeccionBtn" onclick="switchTab('proyeccion')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500 hover:bg-slate-200 transition flex items-center gap-2">
+            <i class="fa-solid fa-calendar-week text-indigo-600"></i>
+            <span>Proyección <span id="tabProyeccionLabel">PMS51</span></span>
           </button>
         </div>
 
@@ -305,20 +359,20 @@
 
       <div class="overflow-x-auto max-h-[640px]">
         <table class="w-full text-left border-collapse">
-          <thead class="bg-white/95 sticky top-0 z-10 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+          <thead class="bg-white/95 sticky top-0 z-10 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
-              <th class="py-3 px-3.5">Estado Ciclo</th>
-              <th class="py-3 px-3">Área</th>
-              <th class="py-3 px-3">Equipo</th>
-              <th class="py-3 px-3">Última Actividad / SAP</th>
-              <th class="py-3 px-3">Última Medición</th>
-              <th class="py-3 px-3 text-center">Días Transc.</th>
-              <th class="py-3 px-3 text-center">Ciclo Objetivo (Días)</th>
-              <th class="py-3 px-3 text-center">Días Restantes</th>
-              <th class="py-3 px-3">Próxima Fecha</th>
-              <th class="py-3 px-3" title="Semana calendario PMS proyectada de la próxima medición. Si está vencido, se proyecta a la siguiente ocurrencia del ciclo.">Proyección PMS</th>
-              <th class="py-3 px-3">Nota Seguimiento / Últ. Motivo</th>
-              <th class="py-3 px-3 text-right" data-roles="administrador,analista">Acciones</th>
+              <th class="py-2.5 px-2">Estado Ciclo</th>
+              <th class="py-2.5 px-2">Área</th>
+              <th class="py-2.5 px-2">Equipo</th>
+              <th class="py-2.5 px-2">Últ. Actividad / SAP</th>
+              <th class="py-2.5 px-2">Últ. Medición</th>
+              <th class="py-2.5 px-2 text-center">Transc.</th>
+              <th class="py-2.5 px-2 text-center">Ciclo (d)</th>
+              <th class="py-2.5 px-2 text-center">Rest.</th>
+              <th class="py-2.5 px-2">Próx. Fecha</th>
+              <th class="py-2.5 px-2" title="Semana calendario PMS proyectada de la próxima medición. Si está vencido, se proyecta a la siguiente ocurrencia del ciclo.">Proy. PMS</th>
+              <th class="py-2.5 px-2">Nota / Motivo</th>
+              <th class="py-2.5 px-2 text-right sticky right-0 bg-white/95 shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]" data-roles="administrador,analista">Acciones</th>
             </tr>
           </thead>
           <tbody id="consolidadoBody" class="divide-y divide-slate-200 text-xs">
@@ -363,6 +417,51 @@
           </thead>
           <tbody id="historialBody" class="divide-y divide-slate-200 text-xs">
           </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 3: PROYECCIÓN PRÓXIMO PMS (COMPARACIÓN CON PLANIFICADORES) -->
+    <section id="viewProyeccion" class="hidden glass-card rounded-xl overflow-hidden">
+      <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-calendar-week text-indigo-600 mr-1.5"></i>Programa Proyectado:</span>
+          <select id="proyeccionWeekSelect" class="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold text-indigo-700 mono focus:outline-none focus:border-indigo-500"></select>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+            <span>Cupo máx.:</span>
+            <input id="proyeccionMaxInput" type="number" min="1" max="500" value="40" class="w-16 bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-slate-800 mono text-center focus:outline-none focus:border-indigo-500" />
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+            <input id="proyeccionIncludeOverdue" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>Incluir arrastre vencido</span>
+          </label>
+          <span id="proyeccionSummary" class="text-xs text-slate-500 font-medium"></span>
+        </div>
+        <button type="button" onclick="exportProyeccionPmsCsv()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-file-csv"></i>
+          <span>Exportar CSV Proyección</span>
+        </button>
+      </div>
+
+      <!-- Resumen por Área para el PMS elegido -->
+      <div id="proyeccionAreaChips" class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap gap-2"></div>
+
+      <div class="overflow-x-auto max-h-[640px]">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-white/95 sticky top-0 z-10 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-2.5">Cupo Semanal</th>
+              <th class="py-2.5 px-2.5">Motivo Inclusión</th>
+              <th class="py-2.5 px-2.5">Área</th>
+              <th class="py-2.5 px-2.5">Equipo</th>
+              <th class="py-2.5 px-2.5">Últ. Medición</th>
+              <th class="py-2.5 px-2.5 text-center">Ciclo (d)</th>
+              <th class="py-2.5 px-2.5">Fecha Proyectada</th>
+              <th class="py-2.5 px-2.5">Proyección PMS</th>
+              <th class="py-2.5 px-2.5">Nota / Hallazgo</th>
+            </tr>
+          </thead>
+          <tbody id="proyeccionBody" class="divide-y divide-slate-200 text-xs"></tbody>
         </table>
       </div>
     </section>
@@ -571,6 +670,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/ciclos.js?v=2026-12-06g"></script>
+  <script type="module" src="./js/ciclos.js?v=2026-12-07g"></script>
 </body>
 </html>
