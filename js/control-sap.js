@@ -186,6 +186,7 @@ let metaKpi = loadSavedMetaKpi();
 let classificationRules = loadClassificationRules();
 let firebaseSubscribed = false;
 let initialWeekApplied = false;
+let pendingUploadedWeek = '';
 let initialMonthApplied = false;
 let activeExcelImport = null;
 let adherenceChartInstance = null;
@@ -977,6 +978,11 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
   const updates = rows.filter((r) => r.isUpdate).length;
 
   try {
+    const uploadedWeeks = Array.from(new Set(rows.map((r) => r.payload && r.payload.semanaPlanificada).filter(Boolean)))
+      .sort((a, b) => weekSortValue(b) - weekSortValue(a));
+    if (uploadedWeeks.length > 0) {
+      pendingUploadedWeek = uploadedWeeks[0];
+    }
     await update(ref(db, COLLECTION_PATH), batch);
     logAudit('importar_sap', fileName, `Upsert ${rows.length} órdenes (${updates} actualizadas, ${nuevos} nuevas, ${skipped} omitidas)`);
     const prefix = isAutomatic ? 'Carga automática SAP completada' : 'Reporte SAP importado';
@@ -1104,7 +1110,11 @@ function populateDynamicSelectors() {
     weekFilter.innerHTML = '<option value="ALL">Todas las Semanas</option>' +
       weeks.map((w) => `<option value="${escapeHtml(w)}">${escapeHtml(w)}</option>`).join('');
 
-    if (!initialWeekApplied && weeks.length > 0) {
+    if (pendingUploadedWeek && weeks.includes(pendingUploadedWeek)) {
+      weekFilter.value = pendingUploadedWeek;
+      pendingUploadedWeek = '';
+      initialWeekApplied = true;
+    } else if (!initialWeekApplied && weeks.length > 0) {
       weekFilter.value = weeks[0]; // Selecciona automáticamente la semana más reciente al entrar
       initialWeekApplied = true;
     } else if (prev === 'ALL' || weeks.includes(prev)) {
@@ -2119,6 +2129,11 @@ async function confirmCloseWeek() {
   });
 
   try {
+    const uploadedWeeks = Array.from(new Set(rows.map((r) => r.payload && r.payload.semanaPlanificada).filter(Boolean)))
+      .sort((a, b) => weekSortValue(b) - weekSortValue(a));
+    if (uploadedWeeks.length > 0) {
+      pendingUploadedWeek = uploadedWeeks[0];
+    }
     await update(ref(db, COLLECTION_PATH), batch);
     logAudit('cierre_semanal', pInfo.label, `${selectedItems.length} PMS pendientes pasadas a REPROG`);
     closeModal('closeWeekModal');
@@ -2585,14 +2600,35 @@ async function exportExecutiveSapPdf() {
     });
   }
 
+  // Detalle operativo completo de órdenes del período hasta la fecha
+  sections.push({
+    heading: `Detalle Operativo de Órdenes del Período (${period.length})`,
+    note: 'Incluye estado SAP (PENDIENTE / NOTI / CTEC), respaldo adjunto y motivo de desviación o reprogramación.',
+    table: {
+      headers: ['Orden', 'Fecha', 'Área / Equipo', 'Descripción', 'Tipo', 'Estado', 'Adj.', 'Motivo / Obs.'],
+      widths: [0.95, 0.85, 1.25, 2.35, 0.75, 0.75, 0.5, 1.4],
+      rows: period.map((o) => [
+        o.numeroOrden,
+        formatDateCL(getOrderDateYMD(o)),
+        `${o.tagEquipo} (${o.area})`,
+        o.descripcionTrabajo || '—',
+        o.tipoOrden === 'EMERGENTE' ? 'Emerg.' : o.tipoOrden === 'CORRECTIVO' ? 'Corr.' : 'PMS',
+        o.estadoSAP,
+        o.tieneAdjunto ? 'SI' : 'NO',
+        o.motivoDesviacion || (o.reprogramado ? 'Reprogramado' : '—')
+      ]),
+      highlight: period.map((o) => (o.estadoSAP === 'PENDIENTE' || o.reprogramado ? 'warning' : null))
+    }
+  });
+
   const prefix = (CONFIG_PLANTA.operativo && CONFIG_PLANTA.operativo.prefijos && CONFIG_PLANTA.operativo.prefijos.sap) || 'SAP-';
   const identidad = CONFIG_PLANTA.identidad || {};
 
   try {
     await generateCorporatePdf({
-      title: 'Resumen Ejecutivo Gestión SAP · Cierre de Período',
+      title: `Informe Consolidado Gestión SAP · Al ${dd}-${mm}-${yy}`,
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${pInfo.label}`,
-      reference: `${prefix}EJ-${dd}${mm}${yy}`,
+      reference: `${prefix}CON-${dd}${mm}${yy}`,
       status: statusPill,
       meta: [
         { label: 'Período Consolidado', value: pInfo.label },
@@ -2802,9 +2838,95 @@ function bindEvents() {
   document.getElementById('btnConfirmCloseWeek')?.addEventListener('click', confirmCloseWeek);
 
   // Botones header
+function buildWhatsappDailyMessage(dateYmd) {
+  const ymd = dateYmd || formatDateLocal(new Date());
+  const dateCl = formatDateCL(ymd);
+  const pms = currentPmsCode(new Date(ymd + 'T00:00:00'));
+  const period = getPeriodOrders();
+  const k = computeKpis(period);
+
+  const dayOrders = ordersList.filter((o) => getOrderDateYMD(o) === ymd);
+  const dayExec = dayOrders.filter((o) => o.estadoSAP === 'NOTI' || o.estadoSAP === 'CTEC');
+  const dayEmerg = dayOrders.filter((o) => o.tipoOrden === 'EMERGENTE');
+  const dayPend = dayOrders.filter((o) => o.estadoSAP === 'PENDIENTE');
+
+  const lines = [
+    `*REPORTE DIARIO GESTIÓN SAP · MONCON*`,
+    `📅 Fecha: *${dateCl}* (${pms})`,
+    `🏭 Planta: ${(CONFIG_PLANTA.identidad && CONFIG_PLANTA.identidad.planta) || 'Mina Los Colorados'}`,
+    ``,
+    `*📊 AVANCE ACUMULADO DEL PERÍODO*`,
+    `• Adherencia PMS: *${k.pmsTotal > 0 ? k.adherenciaPct.toFixed(1) + '%' : '—'}* (${k.pmsExec}/${k.pmsTotal})`,
+    `• Adjuntos Técnicos: *${k.notifiedTotal > 0 ? k.adjuntosPct.toFixed(1) + '%' : '—'}* (${k.withAttachment} OK · ${k.withoutAttachment} pendientes)`,
+    `• Cierres CTEC: *${k.ctecCount}* · Emergentes: *${k.emergCount}* · Reprog.: *${k.reprogCount}*`,
+    ``,
+    `*✅ REALIZADO HOY (${dayExec.length})*`
+  ];
+
+  if (!dayExec.length) {
+    lines.push(`• Sin órdenes notificadas/cerradas con fecha ${dateCl}.`);
+  } else {
+    dayExec.forEach((o) => {
+      const adj = o.tieneAdjunto ? '📎OK' : '⚠️Sin Adj.';
+      const tag = o.tipoOrden === 'EMERGENTE' ? ' ⚡EMERG' : '';
+      lines.push(`• *${o.area}* · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || 'Actividad SAP'} [${o.estadoSAP} ${adj}${tag}]`);
+    });
+  }
+
+  if (dayEmerg.length) {
+    lines.push(``, `*⚡ EMERGENTES DEL DÍA (${dayEmerg.length})*`);
+    dayEmerg.forEach((o) => {
+      lines.push(`• ${o.area} · ${o.tagEquipo} (OM ${o.numeroOrden}) — ${o.descripcionTrabajo || '—'} [${o.estadoSAP}]`);
+    });
+  }
+
+  if (dayPend.length) {
+    lines.push(``, `*⏳ PENDIENTES DEL DÍA (${dayPend.length})*`);
+    dayPend.forEach((o) => {
+      const mot = o.motivoDesviacion ? ` — ${o.motivoDesviacion}` : '';
+      lines.push(`• ${o.area} · ${o.tagEquipo} (OM ${o.numeroOrden})${mot}`);
+    });
+  }
+
+  return { text: lines.join('\n'), count: dayExec.length, totalDay: dayOrders.length };
+}
+
+function updateWhatsappPreview() {
+  const input = document.getElementById('waDateInput');
+  const ymd = (input && input.value) || formatDateLocal(new Date());
+  const { text, count, totalDay } = buildWhatsappDailyMessage(ymd);
+  const ta = document.getElementById('waPreviewText');
+  if (ta) ta.value = text;
+  const badge = document.getElementById('waCountBadge');
+  if (badge) badge.textContent = `${count} realizadas de ${totalDay} órdenes con fecha ${formatDateCL(ymd)}`;
+}
+
+function openWhatsappModal() {
+  const input = document.getElementById('waDateInput');
+  if (input && !input.value) input.value = formatDateLocal(new Date());
+  updateWhatsappPreview();
+  document.getElementById('whatsappModal')?.classList.remove('hidden');
+}
+
   document.getElementById('btnNuevaOrden')?.addEventListener('click', () => openOrderModal(null));
-  document.getElementById('btnExportPdfOperativo')?.addEventListener('click', exportOperationalSapPdf);
-  document.getElementById('btnExportPdfEjecutivo')?.addEventListener('click', exportExecutiveSapPdf);
+  document.getElementById('btnWhatsappReport')?.addEventListener('click', openWhatsappModal);
+  document.getElementById('waDateInput')?.addEventListener('change', updateWhatsappPreview);
+  document.getElementById('btnCopyWhatsapp')?.addEventListener('click', async () => {
+    const txt = document.getElementById('waPreviewText')?.value || '';
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('Reporte WhatsApp copiado al portapapeles.', 'success');
+    } catch (e) {
+      toast('No se pudo copiar automáticamente; selecciona el texto y presiona Ctrl+C.', 'warning');
+    }
+  });
+  document.getElementById('btnOpenWhatsappWeb')?.addEventListener('click', () => {
+    const txt = document.getElementById('waPreviewText')?.value || '';
+    if (!txt) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+  });
+  document.getElementById('btnExportPdfConsolidado')?.addEventListener('click', exportExecutiveSapPdf);
   document.getElementById('btnExportCsv')?.addEventListener('click', exportFilteredCsv);
 
   // Filtros píldora y barra secundaria
@@ -2893,7 +3015,7 @@ function bindEvents() {
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
     btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
   });
-  ['orderModal', 'mappingModal', 'closeWeekModal'].forEach((id) => {
+  ['orderModal', 'mappingModal', 'closeWeekModal', 'whatsappModal'].forEach((id) => {
     const modal = document.getElementById(id);
     modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(id); });
   });
@@ -2902,6 +3024,7 @@ function bindEvents() {
       closeModal('orderModal');
       closeModal('mappingModal');
       closeModal('closeWeekModal');
+      closeModal('whatsappModal');
     }
   });
 
