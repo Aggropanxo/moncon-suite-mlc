@@ -510,20 +510,43 @@ function normalizeExcelDate(val) {
   return s;
 }
 
+function nextNonEmpty(row, startIdx, maxOffset = 4) {
+  for (let k = 1; k <= maxOffset; k++) {
+    const v = row[startIdx + k];
+    if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
+  }
+  return '';
+}
+
 async function handleCsvImport(e) {
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;
+
+  // Si no hay MH seleccionado aún, intentar extraerlo del nombre del archivo
   if (!currentMh || !MH_RE.test(currentMh)) {
-    notify('Primero ingresa el código MH del equipo (ej. MH2705) antes de importar su Excel/CSV.', 'warning');
-    return;
+    const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
+    if (mFile) {
+      currentMh = mFile[0];
+      $('mtEquipoInput').value = currentMh;
+    } else {
+      const mNum = file.name.match(/\b(\d{3,6})\b/);
+      if (mNum) {
+        currentMh = `MH${mNum[1]}`;
+        $('mtEquipoInput').value = currentMh;
+      }
+    }
   }
 
   let rows = [];
   try {
-    if (/\.(xlsx|xls)$/i.test(file.name) && typeof window.XLSX !== 'undefined') {
+    if (/\.(xlsx|xls)$/i.test(file.name)) {
+      if (typeof window.XLSX === 'undefined') {
+        notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
+        return;
+      }
       const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: 'array' });
+      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
       wb.SheetNames.forEach((sheetName) => {
         const sheetRows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
         rows = rows.concat(sheetRows);
@@ -533,69 +556,151 @@ async function handleCsvImport(e) {
       rows = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
     }
   } catch (err) {
-    notify('No se pudo leer el archivo Excel/CSV.', 'error');
+    console.error('Error leyendo Excel/CSV:', err);
+    notify('No se pudo leer el archivo Excel/CSV: ' + (err.message || ''), 'error');
     return;
   }
 
   const blocks = [];
   let cur = null;
+  let lastComp = 'Motor';
 
   for (let i = 0; i < rows.length; i++) {
-    const row = (rows[i] || []).map((c) => String(c ?? '').trim());
+    const row = (rows[i] || []).map((c) => (c === null || c === undefined ? '' : String(c).trim()));
     const joined = row.join(' ');
-    if (/REGISTROS VIBRACIONES Y TEMPERATURAS/i.test(joined)) {
-      if (cur && cur.fecha) blocks.push(cur);
-      cur = createBlankRecord(currentMh);
+    if (!joined.trim()) continue;
+
+    if (/REGISTROS?\s+VIBRACIONES/i.test(joined)) {
+      if (cur && (cur.fecha || cur.pulleys.length || cur.points.length)) blocks.push(cur);
+      cur = createBlankRecord(currentMh || 'MH0000');
       cur.id = `IMP-${Date.now()}-${blocks.length}`;
       cur.pulleys = [];
       cur.points = [];
+      lastComp = 'Motor';
       continue;
     }
+
     if (!cur) continue;
-    if (/Fecha Medición:/i.test(joined)) {
-      const fIdx = row.findIndex((c) => /Fecha Medición:/i.test(c));
-      if (fIdx >= 0 && row[fIdx + 1]) cur.fecha = normalizeExcelDate(row[fIdx + 1]);
-      const pIdx = row.findIndex((c) => /Programa:/i.test(c));
-      if (pIdx >= 0 && row[pIdx + 1]) cur.programa = row[pIdx + 1];
-    } else if (/Orden de Mantenimiento:/i.test(joined)) {
-      const oIdx = row.findIndex((c) => /Orden de Mantenimiento:/i.test(c));
-      if (oIdx >= 0 && row[oIdx + 1]) cur.om = row[oIdx + 1];
-      if (oIdx >= 0 && row[oIdx + 3]) cur.evento = row[oIdx + 3];
-    } else if (/Medido por:/i.test(joined)) {
-      const mIdx = row.findIndex((c) => /Medido por:/i.test(c));
-      if (mIdx >= 0 && row[mIdx + 1]) cur.medidoPor = row[mIdx + 1];
-    } else if (/^[1-9]$/.test(row[4] || '') && row[5]) {
+
+    if (/Fecha\s+Medici[oó]n/i.test(joined)) {
+      const fIdx = row.findIndex((c) => /Fecha\s+Medici[oó]n/i.test(c));
+      if (fIdx >= 0) {
+        const rawF = nextNonEmpty(row, fIdx, 3);
+        if (rawF) cur.fecha = normalizeExcelDate(rawF);
+      }
+      const pIdx = row.findIndex((c) => /Programa/i.test(c));
+      if (pIdx >= 0) {
+        const rawP = nextNonEmpty(row, pIdx, 3);
+        if (rawP) cur.programa = rawP;
+      }
+      continue;
+    }
+
+    if (/Orden\s+de\s+Mantenimiento/i.test(joined)) {
+      const oIdx = row.findIndex((c) => /Orden\s+de\s+Mantenimiento/i.test(c));
+      if (oIdx >= 0) {
+        const rawOm = nextNonEmpty(row, oIdx, 3);
+        if (rawOm) cur.om = rawOm;
+      }
+      continue;
+    }
+
+    if (/Medido\s+por/i.test(joined)) {
+      const mIdx = row.findIndex((c) => /Medido\s+por/i.test(c));
+      if (mIdx >= 0) cur.medidoPor = nextNonEmpty(row, mIdx, 3);
+      continue;
+    }
+
+    // Detectar fila de Pulley: columna con dígito 1..9 seguida de nombre de elemento
+    let pulleyCol = -1;
+    for (let c = 1; c <= 6; c++) {
+      if (/^[1-9]$/.test(row[c] || '') && row[c + 1] && /[A-Za-zÁÉÍÓÚáéíóú]/.test(row[c + 1])) {
+        pulleyCol = c;
+        break;
+      }
+    }
+    if (pulleyCol >= 0) {
+      // Si aún no tenemos MH, intentar tomarlo de las columnas previas (ej: Área=52, Equipo=2705)
+      if ((!currentMh || !MH_RE.test(currentMh)) && /^\d{3,6}$/.test(row[pulleyCol - 2] || '')) {
+        currentMh = `MH${row[pulleyCol - 2]}`;
+        $('mtEquipoInput').value = currentMh;
+        cur.equipo = currentMh;
+      }
       cur.pulleys.push({
-        item: Number(row[4]),
-        elemento: row[5],
-        laVib: row[6] || '', laTemp: row[7] || '', laCf: row[8] || '',
-        lbVib: row[9] || '', lbTemp: row[10] || '', lbCf: row[11] || '',
-        aviso: row[12] || '', obs: row[13] || ''
+        item: Number(row[pulleyCol]),
+        elemento: row[pulleyCol + 1],
+        laVib: row[pulleyCol + 2] || '',
+        laTemp: row[pulleyCol + 3] || '',
+        laCf: row[pulleyCol + 4] || '',
+        lbVib: row[pulleyCol + 5] || '',
+        lbTemp: row[pulleyCol + 6] || '',
+        lbCf: row[pulleyCol + 7] || '',
+        aviso: row[pulleyCol + 8] || '',
+        obs: row[pulleyCol + 9] || ''
       });
-    } else if (/^[MG]\d[HVA]?$/i.test(row[2] || '')) {
-      const comp = row[1] || (String(row[2]).toUpperCase().startsWith('M') ? 'Motor' : 'Reductor');
+      continue;
+    }
+
+    // Detectar fila de Punto Motor / Reductor (ej. M1H, G2V, G1..G6)
+    let ptCol = -1;
+    for (let c = 0; c <= 4; c++) {
+      if (/^[MG]\d{1,2}[HVA]?$/i.test(row[c] || '')) {
+        ptCol = c;
+        break;
+      }
+    }
+    if (ptCol >= 0) {
+      const ptCode = row[ptCol].toUpperCase();
+      const maybeComp = ptCol > 0 && row[ptCol - 1] ? row[ptCol - 1] : '';
+      if (maybeComp) lastComp = maybeComp;
+      else lastComp = ptCode.startsWith('M') ? 'Motor' : 'Reductor';
+
+      // Soporta tanto formato con columna Esquema vacía (ptCol+2) como sin Esquema (ptCol+1)
+      const offset = row[ptCol + 1] === '' ? 2 : 1;
       cur.points.push({
-        componente: comp,
-        punto: row[2].toUpperCase(),
-        vib: row[4] || '',
-        temp: row[5] || '',
-        aviso: row[6] || '',
-        obs: row[7] || ''
+        componente: lastComp,
+        punto: ptCode,
+        vib: row[ptCol + offset] || '',
+        temp: row[ptCol + offset + 1] || '',
+        aviso: row[ptCol + offset + 2] || '',
+        obs: row[ptCol + offset + 3] || ''
       });
     }
   }
-  if (cur && cur.fecha) blocks.push(cur);
+  if (cur && (cur.fecha || cur.pulleys.length || cur.points.length)) blocks.push(cur);
 
   if (!blocks.length) {
-    notify('No se detectaron bloques de medición válidos en el Excel/CSV.', 'warning');
+    notify('No se detectaron bloques "REGISTROS VIBRACIONES" válidos en el archivo.', 'warning');
     return;
   }
 
-  for (const b of blocks) {
-    await set(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`), b);
+  if (!currentMh || !MH_RE.test(currentMh)) {
+    notify('Ingresa el código MH (ej. MH2705) en el campo Equipo y vuelve a subir el Excel.', 'warning');
+    return;
   }
-  notify(`Se importaron ${blocks.length} mediciones históricas para ${currentMh}.`, 'success');
-  await selectEquipo(currentMh);
+
+  blocks.forEach((b) => { b.equipo = currentMh; });
+
+  try {
+    for (const b of blocks) {
+      await set(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`), b);
+    }
+    notify(`Se importaron ${blocks.length} mediciones históricas para ${currentMh}.`, 'success');
+    await selectEquipo(currentMh);
+  } catch (err) {
+    console.error('Error guardando historial en Firebase:', err);
+    // Mostrar igual en pantalla aunque Firebase rechace por reglas
+    historyList = blocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    refreshHistorySelect();
+    loadRecordIntoForm(historyList[0]);
+    const denied = /permission/i.test(String(err && err.message || ''));
+    notify(
+      denied
+        ? `Excel leído (${blocks.length} registros), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json en Firebase Console.`
+        : `Excel leído (${blocks.length} registros), pero hubo un error al guardar en Firebase.`,
+      'warning'
+    );
+  }
 }
 
 function initModule() {
