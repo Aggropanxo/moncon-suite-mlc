@@ -229,7 +229,7 @@ function calcDaysElapsed(isoStr) {
 }
 
 function classifySyncStatus(daysElapsed) {
-  if (daysElapsed === null || daysElapsed > 15) {
+  if (daysElapsed === null || daysElapsed >= 30) {
     return {
       code: 'ROJO',
       label: daysElapsed === null ? 'Sin fecha' : `${daysElapsed}d atraso`,
@@ -239,7 +239,7 @@ function classifySyncStatus(daysElapsed) {
       dotClass: 'mp-dot mp-dot--crit'
     };
   }
-  if (daysElapsed >= 8) {
+  if (daysElapsed >= 15) {
     return {
       code: 'AMBAR',
       label: `${daysElapsed}d · Atención`,
@@ -251,7 +251,7 @@ function classifySyncStatus(daysElapsed) {
   }
   return {
     code: 'VERDE',
-    label: daysElapsed === 0 ? 'Hoy (0d)' : `${daysElapsed}d · Al día`,
+    label: daysElapsed === 0 ? 'Hoy (0d)' : (daysElapsed <= 7 ? `${daysElapsed}d · Al día` : `${daysElapsed}d · En ciclo`),
     severity: 'ok',
     pdfTone: 'normal',
     chipClass: 'mp-chip mp-chip--ok',
@@ -1502,9 +1502,9 @@ function updateKpis() {
   setText('kpiEnLinea', enLinea);
   setText('kpiEnLineaSub', total ? `${Math.round((enLinea / total) * 100)}% con telemetría vía Gateway` : 'Sincronización automática vía Gateway');
   setText('kpiSinGateway', sinGateway);
-  setText('kpiSinGatewaySub', `${sinGwCriticos} de ellos con > 15 días sin descarga`);
+  setText('kpiSinGatewaySub', `${sinGwCriticos} de ellos con ≥ 30 días sin descarga`);
   setText('kpiCriticos', criticos);
-  setText('kpiCriticosSub', '> 15 días sin sincronizar o sin fecha');
+  setText('kpiCriticosSub', '≥ 30 días sin sincronizar o sin fecha');
   setText('totalCount', total);
 
   // 5. Avance de planta: cruce equipos MH con Dynamox vs catálogo de equipos de ciclos (CONFIG_PLANTA.areaPorEquipo)
