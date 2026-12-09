@@ -161,8 +161,9 @@ function updateMigrateButtonVisibility() {
   const migBtn = document.getElementById('tmMigrateBtn');
   const migLbl = document.getElementById('tmMigrateLabel');
   if (!migBtn) return;
+  const isSparkFree = ((CONFIG_PLANTA.terreno && CONFIG_PLANTA.terreno.modoStorage) || 'spark_free') === 'spark_free';
   const isAdmin = window.MonconAuth && window.MonconAuth.role === 'administrador';
-  if (!isAdmin) {
+  if (!isAdmin || isSparkFree) {
     migBtn.classList.add('hidden');
     return;
   }
@@ -243,6 +244,26 @@ export function openTerrenoMediaModal(finding) {
     html += `<div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-sm text-slate-200">${escapeHtml(finding.descripcion)}</div>`;
   }
 
+  // Control Valor MONCON: Falla Evitada (visible para analistas y administradores)
+  const canEditMoncon = window.MonconAuth && (window.MonconAuth.role === 'administrador' || window.MonconAuth.role === 'analista');
+  if (canEditMoncon && finding.id) {
+    const checked = finding.fallaEvitada === true ? 'checked' : '';
+    const hrs = Number(finding.horasEvitadas) || (String(finding.criticidad || '').toUpperCase() === 'CRITICO' ? 8 : 4);
+    html += `
+      <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <label class="inline-flex items-center gap-2 font-semibold text-emerald-200 cursor-pointer">
+          <input id="tmAvoidedCheck" type="checkbox" ${checked} class="rounded border-emerald-400" />
+          <span><i class="fa-solid fa-shield-halved mr-1"></i>Marcar como Falla Evitada (Valor MONCON)</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <span class="text-slate-300">Horas prevenidas:</span>
+          <input id="tmAvoidedHours" type="number" min="1" max="500" value="${hrs}" class="w-16 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs text-white text-center" />
+          <button id="tmAvoidedSave" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">Guardar</button>
+        </div>
+      </div>
+    `;
+  }
+
   if (mediaList.length) {
     const photos = mediaList.filter((m) => m.tipo === 'image');
     const videos = mediaList.filter((m) => m.tipo === 'video');
@@ -290,6 +311,28 @@ export function openTerrenoMediaModal(finding) {
   }
 
   body.innerHTML = html;
+
+  const saveAvoidedBtn = document.getElementById('tmAvoidedSave');
+  if (saveAvoidedBtn && finding.id) {
+    saveAvoidedBtn.addEventListener('click', async () => {
+      const isAvoided = Boolean(document.getElementById('tmAvoidedCheck')?.checked);
+      const hours = Math.max(0, Number(document.getElementById('tmAvoidedHours')?.value || 0));
+      try {
+        await update(ref(db, `${NODE_HALLAZGOS}/${finding.id}`), {
+          fallaEvitada: isAvoided,
+          horasEvitadas: isAvoided ? hours : 0
+        });
+        if (window.MonconUI && window.MonconUI.toast) {
+          window.MonconUI.toast(isAvoided ? `Falla evitada registrada (${hours} h prevenidas).` : 'Marca de falla evitada removida.', 'success');
+        }
+      } catch (e) {
+        if (window.MonconUI && window.MonconUI.toast) {
+          window.MonconUI.toast('No se pudo guardar el valor de falla evitada.', 'error');
+        }
+      }
+    });
+  }
+
   modal.classList.remove('hidden');
 }
 

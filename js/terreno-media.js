@@ -124,10 +124,83 @@ function extractVideoMetaAndPoster(file) {
   });
 }
 
+async function compressVideoBlob(file, maxBytes) {
+  if (file.size <= maxBytes) return file;
+  if (typeof MediaRecorder === 'undefined') return file;
+
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.src = url;
+    video.muted = true;
+    video.playsInline = true;
+
+    const cleanup = (out) => {
+      URL.revokeObjectURL(url);
+      resolve(out);
+    };
+
+    video.onloadedmetadata = () => {
+      try {
+        const maxH = 320;
+        const scale = Math.min(1, maxH / (video.videoHeight || 320));
+        const w = Math.max(160, Math.round((video.videoWidth || 640) * scale));
+        const h = Math.max(160, Math.round((video.videoHeight || 320) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        if (!canvas.captureStream) return cleanup(file);
+        const stream = canvas.captureStream(15);
+        const candidates = [
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4;codecs=avc1',
+          'video/mp4'
+        ];
+        const mime = candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        if (!mime) return cleanup(file);
+
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 280000 });
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = () => {
+          const outMime = mime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
+          const out = new Blob(chunks, { type: outMime });
+          cleanup(out.size > 0 && out.size < file.size ? out : file);
+        };
+
+        let rafId = 0;
+        const draw = () => {
+          if (video.paused || video.ended) return;
+          ctx.drawImage(video, 0, 0, w, h);
+          rafId = requestAnimationFrame(draw);
+        };
+
+        video.onended = () => {
+          cancelAnimationFrame(rafId);
+          if (rec.state !== 'inactive') rec.stop();
+        };
+
+        rec.start();
+        video.play().then(draw).catch(() => {
+          if (rec.state !== 'inactive') rec.stop();
+          cleanup(file);
+        });
+      } catch (e) {
+        cleanup(file);
+      }
+    };
+
+    video.onerror = () => cleanup(file);
+  });
+}
+
 export async function processVideoFile(file) {
   const maxBytes = (CFG.maxVideoMB || 25) * 1024 * 1024;
   if (file.size > maxBytes) {
-    throw new Error(`El video pesa ${formatBytes(file.size)} y supera el límite de ${CFG.maxVideoMB || 25} MB. Graba un clip más corto (máx. ${CFG.maxVideoSeg || 45} s).`);
+    throw new Error(`El video pesa ${formatBytes(file.size)} y supera el límite de ${CFG.maxVideoMB || 25} MB.`);
   }
 
   let meta = { duration: 0, thumbBlob: null, thumbDataUrl: '' };
@@ -137,21 +210,31 @@ export async function processVideoFile(file) {
     console.warn('No se pudo extraer poster del video:', err);
   }
 
-  const maxSeg = CFG.maxVideoSeg || 45;
+  const maxSeg = CFG.maxVideoSeg || 10;
   if (meta.duration && meta.duration > maxSeg + 2) {
-    throw new Error(`El video dura ${Math.round(meta.duration)} s y supera el límite de ${maxSeg} s para no saturar la red en planta.`);
+    throw new Error(`El video dura ${Math.round(meta.duration)} s. Graba un clip corto de máx. ${maxSeg} s para comprimirlo y enviarlo sin servicios externos.`);
+  }
+
+  const targetRtdbBytes = (CFG.maxVideoRtdbMB || 2.2) * 1024 * 1024;
+  let finalBlob = file;
+  if (finalBlob.size > targetRtdbBytes) {
+    finalBlob = await compressVideoBlob(file, targetRtdbBytes);
+  }
+  if (finalBlob.size > targetRtdbBytes * 1.15) {
+    throw new Error(`Tras comprimir, el video pesa ${formatBytes(finalBlob.size)} (máx. ${CFG.maxVideoRtdbMB || 2.2} MB). Graba un clip un poco más corto (8–12 s).`);
   }
 
   const id = `vid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const ext = (file.type && file.type.includes('webm')) ? 'webm' : 'mp4';
+  const mimeType = finalBlob.type || file.type || 'video/mp4';
+  const ext = mimeType.includes('webm') ? 'webm' : 'mp4';
   return {
     id,
     tipo: 'video',
-    mimeType: file.type || 'video/mp4',
+    mimeType,
     fileName: `${id}.${ext}`,
-    sizeBytes: file.size,
+    sizeBytes: finalBlob.size,
     durationSec: meta.duration ? Math.round(meta.duration) : null,
-    blob: file,
+    blob: finalBlob,
     thumbBlob: meta.thumbBlob,
     thumbDataUrl: meta.thumbDataUrl
   };

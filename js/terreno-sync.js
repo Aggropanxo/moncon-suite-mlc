@@ -26,6 +26,52 @@ import {
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
 const SANITIZE_RE = CONFIG_PLANTA.firebase.saneamientoId || /[.#$\[\]\/]/g;
+const TERRENO_CFG = CONFIG_PLANTA.terreno || {};
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function uploadToCloudinary(blob, fileName, resourceType, onProgress) {
+  const cld = TERRENO_CFG.cloudinary || {};
+  if (!cld.cloudName || !cld.uploadPreset) {
+    return Promise.reject(new Error('CLOUDINARY_NOT_CONFIGURED'));
+  }
+  return new Promise((resolve, reject) => {
+    const url = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cld.cloudName)}/${resourceType}/upload`;
+    const form = new FormData();
+    form.append('file', blob, fileName);
+    form.append('upload_preset', cld.uploadPreset);
+    form.append('folder', 'cpf_terreno_hallazgos');
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const json = JSON.parse(xhr.responseText);
+          resolve(json.secure_url || json.url);
+        } catch (e) {
+          reject(new Error('Respuesta inválida de Cloudinary'));
+        }
+      } else {
+        reject(new Error(`Error Cloudinary (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Error de red al subir a Cloudinary'));
+    xhr.send(form);
+  });
+}
 
 let isSyncing = false;
 const listeners = new Set();
@@ -88,28 +134,51 @@ export async function syncSingleReport(reportId) {
     const uploadedMedia = [];
     const totalFiles = mediaRecords.length;
 
+    const useSparkFree = (TERRENO_CFG.modoStorage || 'spark_free') === 'spark_free';
+    const hasCloudinary = Boolean(TERRENO_CFG.cloudinary && TERRENO_CFG.cloudinary.cloudName && TERRENO_CFG.cloudinary.uploadPreset);
+
     for (let i = 0; i < totalFiles; i++) {
       const m = mediaRecords[i];
       const basePct = 10 + Math.round((i / Math.max(1, totalFiles)) * 75);
       const slicePct = Math.round(75 / Math.max(1, totalFiles));
-
-      const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;
-      const url = await uploadBlobWithProgress(mainPath, m.blob, m.mimeType, async (filePct) => {
+      const reportProgress = (filePct) => {
         const totalPct = Math.min(88, basePct + Math.round((filePct / 100) * slicePct));
         report.progress = totalPct;
         emitChange({ type: 'progress', reportId: report.id, status: 'syncing', progress: totalPct });
-      });
+      };
 
-      let thumbUrl = '';
-      if (m.thumbBlob) {
-        const thumbPath = `${STORAGE_ROOT}/${cleanId}/thumb-${m.id}.jpg`;
-        try {
-          thumbUrl = await uploadBlobWithProgress(thumbPath, m.thumbBlob, 'image/jpeg');
-        } catch (e) {
-          thumbUrl = m.tipo === 'image' ? url : '';
+      let url = '';
+      let thumbUrl = m.thumbDataUrl || '';
+
+      if (useSparkFree) {
+        if (hasCloudinary) {
+          const resType = m.tipo === 'video' ? 'video' : 'image';
+          url = await uploadToCloudinary(m.blob, m.fileName, resType, reportProgress);
+          if (!thumbUrl && m.tipo === 'image') thumbUrl = url;
+        } else if (m.tipo === 'image') {
+          // Plan Spark gratis sin servicios externos: foto comprimida directo en RTDB
+          url = await blobToDataUrl(m.blob);
+          thumbUrl = m.thumbDataUrl || url;
+          reportProgress(100);
+        } else {
+          // Plan Spark gratis sin servicios externos: video corto comprimido directo en RTDB
+          url = await blobToDataUrl(m.blob);
+          thumbUrl = m.thumbDataUrl || '';
+          reportProgress(100);
         }
-      } else if (m.tipo === 'image') {
-        thumbUrl = url;
+      } else {
+        const mainPath = `${STORAGE_ROOT}/${cleanId}/${m.fileName}`;
+        url = await uploadBlobWithProgress(mainPath, m.blob, m.mimeType, reportProgress);
+        if (m.thumbBlob) {
+          const thumbPath = `${STORAGE_ROOT}/${cleanId}/thumb-${m.id}.jpg`;
+          try {
+            thumbUrl = await uploadBlobWithProgress(thumbPath, m.thumbBlob, 'image/jpeg');
+          } catch (e) {
+            thumbUrl = m.tipo === 'image' ? url : '';
+          }
+        } else if (m.tipo === 'image') {
+          thumbUrl = url;
+        }
       }
 
       uploadedMedia.push({

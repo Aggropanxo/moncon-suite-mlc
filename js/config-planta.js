@@ -677,12 +677,18 @@ export const CONFIG_PLANTA = {
   // Configuración PWA Terreno (offline-first, multimedia, atajos y tips)
   // ---------------------------------------------------------------------------
   terreno: {
+    modoStorage: 'spark_free', // 'spark_free' (Plan Spark gratis: fotos en RTDB + Cloudinary gratis para videos)
+    cloudinary: {
+      cloudName: '',     // Opcional (gratis en cloudinary.com): pega tu Cloud Name para subir videos
+      uploadPreset: ''   // Opcional: pega tu Upload Preset (Unsigned)
+    },
     maxAdjuntos: 5,
-    maxFotoPx: 1600,
-    fotoCalidad: 0.80,
+    maxFotoPx: 1280,
+    fotoCalidad: 0.72,
     thumbPx: 320,
-    maxVideoMB: 25,
-    maxVideoSeg: 45,
+    maxVideoMB: 80,
+    maxVideoRtdbMB: 2.2,
+    maxVideoSeg: 10,
     atajosSintomas: [
       'Ruido anormal en rodamiento',
       'Vibración elevada perceptible',

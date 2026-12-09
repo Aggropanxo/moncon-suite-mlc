@@ -32,6 +32,8 @@ let activosMap = {};
 let deferredInstallPrompt = null;
 let speechRecognition = null;
 let isRecordingVoice = false;
+let terrenoMap = null;
+let leafletLoadingPromise = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -97,14 +99,111 @@ function updateNetworkBadge() {
 }
 
 function populateAreas() {
-  const sel = $('tArea');
-  if (!sel) return;
-  sel.innerHTML = '<option value="">Seleccionar área...</option>';
-  (CONFIG_PLANTA.areas || []).forEach((a) => {
-    const opt = document.createElement('option');
-    opt.value = a.codigo;
-    opt.textContent = `${a.etiqueta} — ${a.proceso}`;
-    sel.appendChild(opt);
+  const targets = [$('tArea'), $('tRouteArea')].filter(Boolean);
+  targets.forEach((sel) => {
+    sel.innerHTML = '<option value="">Seleccionar área...</option>';
+    (CONFIG_PLANTA.areas || []).forEach((a) => {
+      const opt = document.createElement('option');
+      opt.value = a.codigo;
+      opt.textContent = `${a.etiqueta} — ${a.proceso}`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+async function saveQuickOkInspection(mh, area, tipoEquipo) {
+  const now = new Date();
+  const authApi = window.MonconAuth || {};
+  const user = authApi.user || {};
+  const profile = authApi.profile || {};
+  const report = {
+    id: `TER-${now.getTime()}-${mh}`,
+    equipo: mh,
+    tipoEquipo: tipoEquipo || '',
+    area,
+    tecnica: 'Inspección Visual',
+    componente: 'Conjunto completo',
+    criticidad: 'NORMAL',
+    condicion: 'ACTIVO',
+    fecha: formatLocalDateDDMMYY(now),
+    hora: formatLocalTimeHHMM(now),
+    descripcion: 'Inspección de ruta en terreno: equipo operando en condición NORMAL, sin novedad.',
+    ubicacion: currentGps,
+    autor: profile.nombre || user.displayName || user.email || 'Técnico Terreno',
+    autorEmail: user.email || profile.email || '',
+    autorUid: user.uid || '',
+    mediaCount: 0,
+    status: 'offline',
+    progress: 0,
+    retries: 0,
+    lastError: '',
+    createdAt: now.getTime()
+  };
+  await saveReportWithMedia(report, []);
+  await renderQueue();
+  registerBackgroundSync();
+  if (navigator.onLine) {
+    syncPendingQueue();
+    notify(`Ruta OK registrada para ${mh}. Sincronizando...`, 'success');
+  } else {
+    notify(`Ruta OK guardada sin conexión para ${mh}.`, 'success');
+  }
+}
+
+function renderRouteEquipos() {
+  const listEl = $('tRouteList');
+  const selArea = $('tRouteArea') ? $('tRouteArea').value : '';
+  if (!listEl) return;
+  if (!selArea) {
+    listEl.innerHTML = '<div class="terreno-card rounded-2xl border border-slate-700/70 p-5 text-center text-xs text-slate-400">Elige un área arriba para ver sus equipos MH de ruta.</div>';
+    return;
+  }
+
+  const mhs = Object.keys(activosMap)
+    .filter((mh) => {
+      if (!MH_REGEX.test(mh)) return false;
+      const act = activosMap[mh] || {};
+      const areaNorm = normalizeAreaCode(act.area || act.areaReal || '');
+      return areaNorm === selArea;
+    })
+    .sort();
+
+  if (!mhs.length) {
+    listEl.innerHTML = '<div class="terreno-card rounded-2xl border border-slate-700/70 p-5 text-center text-xs text-slate-400">No hay equipos MH registrados en esta área en el catálogo.</div>';
+    return;
+  }
+
+  listEl.innerHTML = '';
+  mhs.forEach((mh) => {
+    const act = activosMap[mh] || {};
+    const tipo = getEquipoTipo(act);
+    const card = document.createElement('div');
+    card.className = 'terreno-card rounded-2xl border border-slate-700/70 p-3 flex items-center justify-between gap-2';
+    card.innerHTML = `
+      <div class="min-w-0">
+        <div class="font-bold text-sm text-white">${mh}</div>
+        <div class="text-[11px] text-slate-300 truncate">${tipo || 'Equipo MH'}</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" data-route-ok class="px-2.5 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-xs font-bold">
+          <i class="fa-solid fa-check mr-1"></i>OK
+        </button>
+        <button type="button" data-route-find class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-500/40 text-xs font-bold">
+          <i class="fa-solid fa-triangle-exclamation mr-1"></i>Hallazgo
+        </button>
+      </div>
+    `;
+    card.querySelector('[data-route-ok]').addEventListener('click', async (ev) => {
+      ev.currentTarget.disabled = true;
+      ev.currentTarget.innerHTML = '<i class="fa-solid fa-check-double mr-1"></i>Listo';
+      await saveQuickOkInspection(mh, selArea, tipo);
+    });
+    card.querySelector('[data-route-find]').addEventListener('click', () => {
+      selectActivo(mh);
+      switchTab('new');
+      $('tDescripcion').focus();
+    });
+    listEl.appendChild(card);
   });
 }
 
@@ -489,15 +588,20 @@ async function renderQueue() {
 
 function switchTab(tab) {
   const isNew = tab === 'new';
+  const isRoute = tab === 'route';
+  const isQueue = tab === 'queue';
   $('viewNewReport').classList.toggle('hidden', !isNew);
-  $('viewQueue').classList.toggle('hidden', isNew);
-  $('tabBtnNew').className = isNew
-    ? 'py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white'
-    : 'py-2.5 text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800';
-  $('tabBtnQueue').className = !isNew
-    ? 'py-2.5 text-sm font-semibold rounded-lg bg-blue-600 text-white relative'
-    : 'py-2.5 text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800 relative';
-  if (!isNew) renderQueue();
+  if ($('viewRoute')) $('viewRoute').classList.toggle('hidden', !isRoute);
+  $('viewQueue').classList.toggle('hidden', !isQueue);
+
+  const activeCls = 'py-2.5 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 text-white';
+  const idleCls = 'py-2.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:bg-slate-800';
+  $('tabBtnNew').className = isNew ? activeCls : idleCls;
+  if ($('tabBtnRoute')) $('tabBtnRoute').className = isRoute ? activeCls : idleCls;
+  $('tabBtnQueue').className = (isQueue ? activeCls : idleCls) + ' relative';
+
+  if (isRoute) renderRouteEquipos();
+  if (isQueue) renderQueue();
 }
 
 async function handleSubmit(e) {
@@ -585,9 +689,91 @@ async function handleSubmit(e) {
   }
 }
 
+function loadLeafletOnDemand() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletLoadingPromise) return leafletLoadingPromise;
+  leafletLoadingPromise = new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(css);
+
+    const js = document.createElement('script');
+    js.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    js.onload = () => resolve(window.L);
+    js.onerror = () => reject(new Error('No se pudo cargar el mapa (requiere conexión).'));
+    document.head.appendChild(js);
+  });
+  return leafletLoadingPromise;
+}
+
+async function openEquipoMapModal() {
+  const modal = $('tMapModal');
+  if (!modal) return;
+  const mh = ($('tEquipo').value || '').trim().toUpperCase();
+  const act = activosMap[mh] || {};
+  const ub = act.ubicacion || {};
+  const rawLat = Number(ub.lat ?? act.lat);
+  const rawLng = Number(ub.lng ?? ub.lon ?? act.lng ?? act.lon);
+  const hasExact = Number.isFinite(rawLat) && Number.isFinite(rawLng) && rawLat !== 0 && rawLng !== 0;
+
+  const defaultCenter = (CONFIG_PLANTA.mapa && Array.isArray(CONFIG_PLANTA.mapa.centro))
+    ? CONFIG_PLANTA.mapa.centro
+    : [-28.29083, -70.81222];
+  const lat = hasExact ? rawLat : Number(defaultCenter[0]);
+  const lng = hasExact ? rawLng : Number(defaultCenter[1]);
+
+  $('tMapTitle').textContent = mh ? `${mh} — ${getEquipoTipo(act) || 'Equipo'}` : 'Mapa Mina Los Colorados';
+  $('tMapSub').textContent = hasExact
+    ? `${act.area || 'Planta'}${ub.nivel != null ? ` · Nivel ${ub.nivel}` : ''} (coordenada exacta)`
+    : `${act.area || 'Centro de Planta'} (sin coordenada exacta cargada en catálogo)`;
+  $('tMapCoordText').textContent = `Lat ${lat.toFixed(5)} · Lng ${lng.toFixed(5)}`;
+  $('tMapGmapsLink').href = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
+  modal.classList.remove('hidden');
+
+  if (!navigator.onLine) {
+    $('tMapCanvas').innerHTML = '<div class="h-full flex items-center justify-center p-4 text-center text-xs text-slate-400">El mapa satelital requiere conexión a internet. Coordenadas: ' + lat.toFixed(5) + ', ' + lng.toFixed(5) + '</div>';
+    return;
+  }
+
+  try {
+    const L = await loadLeafletOnDemand();
+    if (terrenoMap) {
+      terrenoMap.remove();
+      terrenoMap = null;
+    }
+    $('tMapCanvas').innerHTML = '';
+    terrenoMap = L.map('tMapCanvas').setView([lat, lng], hasExact ? 18 : 16);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Esri Satellite'
+    }).addTo(terrenoMap);
+
+    L.marker([lat, lng]).addTo(terrenoMap)
+      .bindPopup(`<strong>${mh || 'Mina Los Colorados'}</strong><br/>${act.area || ''}`)
+      .openPopup();
+
+    if (currentGps && currentGps.lat && currentGps.lng) {
+      L.circleMarker([currentGps.lat, currentGps.lng], {
+        radius: 7,
+        color: '#10b981',
+        fillColor: '#34d399',
+        fillOpacity: 0.9
+      }).addTo(terrenoMap).bindPopup('Tu ubicación GPS');
+    }
+
+    setTimeout(() => { if (terrenoMap) terrenoMap.invalidateSize(); }, 120);
+  } catch (err) {
+    notify(err.message || 'No se pudo abrir el mapa.', 'warning');
+  }
+}
+
 function bindEvents() {
   $('tabBtnNew').addEventListener('click', () => switchTab('new'));
+  if ($('tabBtnRoute')) $('tabBtnRoute').addEventListener('click', () => switchTab('route'));
   $('tabBtnQueue').addEventListener('click', () => switchTab('queue'));
+  if ($('tRouteArea')) $('tRouteArea').addEventListener('change', renderRouteEquipos);
   $('terrenoForm').addEventListener('submit', handleSubmit);
 
   $('tInputPhotoCam').addEventListener('change', (e) => handleFileInput(e));
@@ -596,6 +782,9 @@ function bindEvents() {
   if ($('tInputPlacaMotor')) $('tInputPlacaMotor').addEventListener('change', (e) => handleFileInput(e, 'Placa Motor'));
   if ($('tInputPlacaReductor')) $('tInputPlacaReductor').addEventListener('change', (e) => handleFileInput(e, 'Placa Reductor'));
   if ($('tInputPlacaRodamiento')) $('tInputPlacaRodamiento').addEventListener('change', (e) => handleFileInput(e, 'Placa Caja Rodam.'));
+  if ($('tOpenMapBtn')) $('tOpenMapBtn').addEventListener('click', openEquipoMapModal);
+  if ($('tMapCloseBtn')) $('tMapCloseBtn').addEventListener('click', () => $('tMapModal').classList.add('hidden'));
+  if ($('tMapModal')) $('tMapModal').addEventListener('click', () => $('tMapModal').classList.add('hidden'));
   $('tGpsBtn').addEventListener('click', captureGps);
 
   $('tSyncNowBtn').addEventListener('click', () => syncPendingQueue());
