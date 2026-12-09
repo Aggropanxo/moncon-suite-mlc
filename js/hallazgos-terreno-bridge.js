@@ -4,10 +4,20 @@
 // y provee galería de fotos + reproductor de video con carga bajo demanda.
 // ============================================================================
 
-import { db, ref, onValue } from './firebase-config.js';
+import {
+  db,
+  ref,
+  onValue,
+  update,
+  storage,
+  storageRef,
+  uploadBytesResumable,
+  getDownloadURL
+} from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
+const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';
 const MUTE_KEY = 'moncon_terreno_notif_mute';
 
 let latestFindingsMap = {};
@@ -96,6 +106,9 @@ function mountUiElements() {
   dock.id = 'terrenoNotifDock';
   dock.className = 'fixed bottom-4 right-4 z-40 flex items-center gap-2';
   dock.innerHTML = `
+    <button id="tmMigrateBtn" type="button" class="hidden text-xs font-semibold px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 shadow-lg" title="Migrar fotos Base64 antiguas a Firebase Storage para acelerar la carga">
+      <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i><span id="tmMigrateLabel">Optimizar fotos</span>
+    </button>
     <button id="tmSoundBtn" type="button" class="text-xs px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 shadow-lg" title="Activar/silenciar sonido de alertas de terreno">
       <i class="fa-solid ${soundMuted ? 'fa-volume-xmark text-slate-400' : 'fa-volume-high text-emerald-400'}"></i>
     </button>
@@ -127,6 +140,86 @@ function mountUiElements() {
         }
       }
     });
+  }
+
+  const migBtn = document.getElementById('tmMigrateBtn');
+  if (migBtn) {
+    migBtn.addEventListener('click', migrateLegacyBase64Photos);
+  }
+}
+
+function dataUrlToBlob(dataUrl) {
+  const parts = dataUrl.split(',');
+  const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+  const bin = atob(parts[1]);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+function updateMigrateButtonVisibility() {
+  const migBtn = document.getElementById('tmMigrateBtn');
+  const migLbl = document.getElementById('tmMigrateLabel');
+  if (!migBtn) return;
+  const isAdmin = window.MonconAuth && window.MonconAuth.role === 'administrador';
+  if (!isAdmin) {
+    migBtn.classList.add('hidden');
+    return;
+  }
+  const legacyIds = Object.keys(latestFindingsMap).filter((id) => {
+    const f = latestFindingsMap[id];
+    return f && typeof f.foto === 'string' && f.foto.startsWith('data:image/');
+  });
+  if (legacyIds.length > 0) {
+    migBtn.classList.remove('hidden');
+    if (migLbl) migLbl.textContent = `Optimizar ${legacyIds.length} foto${legacyIds.length > 1 ? 's' : ''} Base64`;
+  } else {
+    migBtn.classList.add('hidden');
+  }
+}
+
+async function migrateLegacyBase64Photos() {
+  const legacyIds = Object.keys(latestFindingsMap).filter((id) => {
+    const f = latestFindingsMap[id];
+    return f && typeof f.foto === 'string' && f.foto.startsWith('data:image/');
+  });
+  if (!legacyIds.length) return;
+
+  const ok = window.MonconUI && typeof window.MonconUI.confirm === 'function'
+    ? await window.MonconUI.confirm(
+        `Se migrarán ${legacyIds.length} fotos antiguas en Base64 a Firebase Storage para acelerar la carga de la página. No se perderá ninguna foto.`,
+        { title: 'Optimizar fotos históricas', confirmText: 'Migrar ahora' }
+      )
+    : true;
+  if (!ok) return;
+
+  const migBtn = document.getElementById('tmMigrateBtn');
+  const migLbl = document.getElementById('tmMigrateLabel');
+  if (migBtn) migBtn.disabled = true;
+
+  let done = 0;
+  for (let i = 0; i < legacyIds.length; i++) {
+    const id = legacyIds[i];
+    const f = latestFindingsMap[id];
+    if (migLbl) migLbl.textContent = `Migrando ${i + 1}/${legacyIds.length}...`;
+    try {
+      const blob = dataUrlToBlob(f.foto);
+      const sRef = storageRef(storage, `${STORAGE_ROOT}/${id}/legacy.jpg`);
+      await new Promise((resolve, reject) => {
+        const task = uploadBytesResumable(sRef, blob, { contentType: blob.type || 'image/jpeg', cacheControl: 'public, max-age=31536000' });
+        task.on('state_changed', null, reject, resolve);
+      });
+      const url = await getDownloadURL(sRef);
+      await update(ref(db, `${NODE_HALLAZGOS}/${id}`), { foto: url });
+      done++;
+    } catch (err) {
+      console.error('Error migrando foto', id, err);
+    }
+  }
+  if (migBtn) migBtn.disabled = false;
+  updateMigrateButtonVisibility();
+  if (window.MonconUI && window.MonconUI.toast) {
+    window.MonconUI.toast(`Optimización completada: ${done}/${legacyIds.length} fotos movidas a Firebase Storage.`, 'success');
   }
 }
 
@@ -222,6 +315,7 @@ function startRealtimeBridge() {
   onValue(ref(db, NODE_HALLAZGOS), (snap) => {
     const data = snap.val() || {};
     latestFindingsMap = data;
+    updateMigrateButtonVisibility();
     const ids = Object.keys(data);
 
     if (!initialized) {

@@ -80,7 +80,7 @@
       border-color: rgba(248, 113, 113, 0.68);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09e" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -92,7 +92,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-09d"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-09d"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -173,6 +173,9 @@
             <span id="welcomeTime" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums" title="Hora local">
               <i class="fa-regular fa-clock text-[10px]"></i> --:--
             </span>
+            <button id="btnTurnoSummary" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer" title="Generar resumen de turno para WhatsApp o PDF">
+              <i class="fa-solid fa-file-lines text-[10px]"></i> Resumen Turno
+            </button>
             <div class="relative group inline-block">
               <span id="welcomeWeather" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 mono tabular-nums cursor-pointer" title="Clima Mina Los Colorados (pasa el puntero para ver 5 días)">
                 <i class="fa-solid fa-sun text-[10px]"></i> --°C
@@ -1382,6 +1385,76 @@
         if (document.visibilityState === 'hidden') return;
         updateClock();
       }, 30000);
+
+      // Resumen de Turno (1 clic: copiar WhatsApp/Correo o imprimir)
+      var turnoBtn = document.getElementById('btnTurnoSummary');
+      if (turnoBtn) {
+        turnoBtn.addEventListener('click', function () {
+          var getTxt = function (id) {
+            var el = document.getElementById(id);
+            return el ? el.textContent.trim().replace(/\s+/g, ' ') : '—';
+          };
+          var pms = getTxt('welcomeWeekBadge');
+          var fecha = getTxt('welcomeDate');
+          var hora = getTxt('welcomeTime');
+          var clima = getTxt('welcomeWeather');
+          var criticos = getTxt('kpiCriticosVal');
+          var criticosSub = getTxt('kpiCriticosSub');
+          var hallazgos = getTxt('kpiHallazgosVal');
+          var hallazgosSub = getTxt('kpiHallazgosSub');
+          var ciclos = getTxt('kpiCiclosVal');
+          var ciclosSub = getTxt('kpiCiclosSub');
+          var dynamox = getTxt('kpiDynamoxVal');
+          var sapAdh = getTxt('kpiSapAdherenciaVal');
+          var sapAdhSub = getTxt('kpiSapAdherenciaSub');
+          var sapReprog = getTxt('kpiSapReprogVal');
+          var sapEmerg = getTxt('kpiSapEmergentesVal');
+
+          var text = [
+            '*RESUMEN DE TURNO — MONCON SUITE (MINA LOS COLORADOS)*',
+            'Fecha: ' + fecha + ' | Hora: ' + hora + ' | ' + pms + ' | Clima: ' + clima,
+            '',
+            '*Salud y Condición de Planta:*',
+            '- Críticos activos: ' + criticos + ' (' + criticosSub + ')',
+            '- Hallazgos activos: ' + hallazgos + ' (' + hallazgosSub + ')',
+            '- Equipos MH / Ciclos: ' + ciclos + ' (' + ciclosSub + ')',
+            '- Sensores Dynamox alerta: ' + dynamox,
+            '',
+            '*Gestión SAP y Respaldos OM:*',
+            '- Adherencia PMS Semanal: ' + sapAdh + ' (' + sapAdhSub + ')',
+            '- Para reprogramar (REPROG): ' + sapReprog,
+            '- Emergentes semana: ' + sapEmerg
+          ].join('\n');
+
+          var existing = document.getElementById('turnoSummaryModal');
+          if (existing) existing.remove();
+          var modal = document.createElement('div');
+          modal.id = 'turnoSummaryModal';
+          modal.className = 'fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+          modal.innerHTML =
+            '<div class="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl" onclick="event.stopPropagation()">'
+            + '<div class="flex items-center justify-between border-b border-slate-800 pb-2.5">'
+            + '<h3 class="text-sm font-bold text-emerald-300"><i class="fa-solid fa-file-lines mr-1.5"></i>Resumen de Turno</h3>'
+            + '<button type="button" id="tsClose" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>'
+            + '</div>'
+            + '<textarea id="tsText" rows="12" class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-xs text-slate-200 font-mono leading-relaxed"></textarea>'
+            + '<div class="flex items-center justify-end gap-2">'
+            + '<button type="button" id="tsCopy" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-regular fa-copy mr-1.5"></i>Copiar para WhatsApp / Correo</button>'
+            + '</div></div>';
+          modal.addEventListener('click', function () { modal.remove(); });
+          document.body.appendChild(modal);
+          document.getElementById('tsText').value = text;
+          document.getElementById('tsClose').addEventListener('click', function () { modal.remove(); });
+          document.getElementById('tsCopy').addEventListener('click', function () {
+            var val = document.getElementById('tsText').value;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(val).then(function () {
+                if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast('Resumen copiado al portapapeles.', 'success');
+              });
+            }
+          });
+        });
+      }
     })();
   </script>
 </body>

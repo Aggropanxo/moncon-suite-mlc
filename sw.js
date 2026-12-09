@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-09e';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-09g';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',
@@ -16,7 +16,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-09a',
   './js/auth.js?v=2026-12-09d',
-  './js/ui.js?v=2026-12-09d',
+  './js/ui.js?v=2026-12-09g',
   './js/audit.js?v=2026-04-06a',
   './js/terreno-db.js?v=2026-12-09a',
   './js/terreno-media.js?v=2026-12-09a',

@@ -983,3 +983,10 @@ tbody tr {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   View Transitions API nativa (navegación fluida entre módulos sin librerías)
+   ============================================================================ */
+@view-transition {
+  navigation: auto;
+}

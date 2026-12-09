@@ -1012,3 +1012,149 @@ window.MonconUI = {
   obtenerConectados: () => aggregateUsersForHeader(getActiveSessions()),
   navegacion: CONFIG_PLANTA.navegacion
 };
+
+// ============================================================================
+// Paginación progresiva automática para tablas extensas (rendimiento DOM)
+// Oculta filas excedentes (> 60) con botón "Mostrar 50 más" sin romper filtros
+// ============================================================================
+(function initAutoTablePagination() {
+  const PAGE_SIZE = 50;
+  const THRESHOLD = 60;
+  const tableLimits = new WeakMap();
+  let scanTimer = null;
+
+  function applyPaginationToTable(table) {
+    if (!table || table.dataset.noAutoPaginate === 'true') return;
+    const tbody = table.tBodies && table.tBodies[0];
+    if (!tbody) return;
+    const rows = Array.from(tbody.rows || []);
+    const total = rows.length;
+
+    let bar = table.nextElementSibling && table.nextElementSibling.classList && table.nextElementSibling.classList.contains('moncon-table-pager')
+      ? table.nextElementSibling
+      : null;
+
+    if (total <= THRESHOLD) {
+      rows.forEach((tr) => {
+        if (tr.dataset.monconPagedHidden === '1') {
+          tr.style.display = '';
+          delete tr.dataset.monconPagedHidden;
+        }
+      });
+      if (bar) bar.remove();
+      return;
+    }
+
+    const limit = tableLimits.get(table) || PAGE_SIZE;
+    rows.forEach((tr, idx) => {
+      if (idx < limit) {
+        if (tr.dataset.monconPagedHidden === '1') {
+          tr.style.display = '';
+          delete tr.dataset.monconPagedHidden;
+        }
+      } else {
+        tr.style.display = 'none';
+        tr.dataset.monconPagedHidden = '1';
+      }
+    });
+
+    if (limit >= total) {
+      if (bar) bar.remove();
+      return;
+    }
+
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'moncon-table-pager flex items-center justify-center gap-2 py-2.5 text-xs';
+      table.insertAdjacentElement('afterend', bar);
+    }
+
+    const shown = Math.min(limit, total);
+    bar.innerHTML = `
+      <span class="text-slate-400">Mostrando ${shown} de ${total}</span>
+      <button type="button" data-pager-more class="px-3 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 font-semibold">Mostrar ${PAGE_SIZE} más</button>
+      <button type="button" data-pager-all class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Ver todas</button>
+    `;
+    bar.querySelector('[data-pager-more]').onclick = () => {
+      tableLimits.set(table, limit + PAGE_SIZE);
+      applyPaginationToTable(table);
+    };
+    bar.querySelector('[data-pager-all]').onclick = () => {
+      tableLimits.set(table, total + 10000);
+      applyPaginationToTable(table);
+    };
+  }
+
+  function scanTables() {
+    document.querySelectorAll('table').forEach(applyPaginationToTable);
+  }
+
+  function scheduleScan() {
+    if (scanTimer) clearTimeout(scanTimer);
+    scanTimer = setTimeout(scanTables, 180);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      scanTables();
+      const obs = new MutationObserver(scheduleScan);
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+  } else {
+    scanTables();
+    const obs = new MutationObserver(scheduleScan);
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+})();
+
+// ============================================================================
+// Preconnect a Firebase/CDNs + Prefetch inteligente al pasar el puntero
+// Hace que el cambio entre módulos de la suite se sienta casi instantáneo
+// ============================================================================
+(function initModernNavPerformance() {
+  const preconnectHosts = [
+    'https://www.gstatic.com',
+    'https://dashboard-vulnerabilidades-mlc-default-rtdb.firebaseio.com',
+    'https://cdnjs.cloudflare.com'
+  ];
+  preconnectHosts.forEach((origin) => {
+    if (document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'preconnect';
+    link.href = origin;
+    link.crossOrigin = 'anonymous';
+    document.head.appendChild(link);
+  });
+
+  // Respetar modo ahorro de datos en móviles
+  if (navigator.connection && navigator.connection.saveData) return;
+
+  const prefetched = new Set();
+  function prefetchLink(el) {
+    const a = el && el.closest ? el.closest('a[href]') : null;
+    if (!a) return;
+    const rawHref = a.getAttribute('href') || '';
+    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:')) return;
+    let url;
+    try {
+      url = new URL(a.href, window.location.href);
+    } catch (e) {
+      return;
+    }
+    if (url.origin !== window.location.origin) return;
+    if (url.pathname === window.location.pathname) return;
+    if (!/\.html$/i.test(url.pathname) && !url.pathname.endsWith('/')) return;
+    const key = url.pathname;
+    if (prefetched.has(key)) return;
+    prefetched.add(key);
+
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = url.href;
+    link.as = 'document';
+    document.head.appendChild(link);
+  }
+
+  document.addEventListener('pointerenter', (e) => prefetchLink(e.target), true);
+  document.addEventListener('touchstart', (e) => prefetchLink(e.target), { passive: true, capture: true });
+})();
