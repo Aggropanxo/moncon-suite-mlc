@@ -14,7 +14,7 @@ import {
   uploadBytesResumable,
   getDownloadURL
 } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 
 const NODE_HALLAZGOS = CONFIG_PLANTA.firebase.colecciones.hallazgos || 'moncon_hallazgos_v4';
 const STORAGE_ROOT = CONFIG_PLANTA.firebase.colecciones.hallazgosMediaStorage || 'hallazgos_media';

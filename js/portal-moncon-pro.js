@@ -6,7 +6,7 @@
 // ============================================================================
 
 import { db, ref, onValue } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -40,53 +40,53 @@ function mountPortalWidgets() {
   section.innerHTML = `
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <!-- 1. Buscador 360° Hoja de Vida -->
-      <div class="rounded-2xl bg-slate-900/90 border border-slate-700/80 p-4 text-slate-100 shadow-lg flex flex-col justify-between gap-3">
+      <div class="glass-card mp-card rounded-2xl bg-white border border-slate-200 p-4 text-slate-800 shadow-sm flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-blue-700">
               <i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Hoja de Vida 360° del Equipo
             </h3>
-            <span class="text-[10px] text-slate-400">Vista unificada</span>
+            <span class="text-[10px] text-slate-500">Vista unificada</span>
           </div>
-          <p class="text-[11px] text-slate-400 mb-2.5">Busca un equipo MH para ver en un clic su ciclo, hallazgos, sensores Dynamox e informes OM.</p>
+          <p class="text-[11px] text-slate-500 mb-2.5">Busca un equipo MH para ver en un clic su ciclo, hallazgos, sensores Dynamox e informes OM.</p>
           <div class="relative">
             <input id="proMhSearch" type="text" autocomplete="off" placeholder="Buscar MH (ej. 5101 o 09)..."
-              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs font-bold uppercase text-white focus:outline-none focus:border-sky-500" />
-            <div id="proMhResults" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-slate-900 border border-sky-500/50 shadow-2xl divide-y divide-slate-800"></div>
+              class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
+            <div id="proMhResults" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
           </div>
         </div>
       </div>
 
       <!-- 2. Top Bad Actors (Equipos Reincidentes) -->
-      <div class="rounded-2xl bg-slate-900/90 border border-rose-500/30 p-4 text-slate-100 shadow-lg">
+      <div class="glass-card mp-card rounded-2xl bg-white border border-rose-200 p-4 text-slate-800 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-2">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-300">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-700">
             <i class="fa-solid fa-fire-flame-curved mr-1.5"></i>Bad Actors (Reincidentes)
           </h3>
-          <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">0 equipos</span>
+          <span id="proBadActorsCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">0 equipos</span>
         </div>
-        <div id="proBadActorsList" class="space-y-1.5 text-xs text-slate-300">Analizando reincidencia...</div>
+        <div id="proBadActorsList" class="space-y-1.5 text-xs text-slate-600">Analizando reincidencia...</div>
       </div>
 
       <!-- 3. Valor MONCON: Fallas Evitadas -->
-      <div class="rounded-2xl bg-slate-900/90 border border-emerald-500/30 p-4 text-slate-100 shadow-lg flex flex-col justify-between">
+      <div class="glass-card mp-card rounded-2xl bg-white border border-emerald-200 p-4 text-slate-800 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2 mb-1">
-          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-700">
             <i class="fa-solid fa-shield-halved mr-1.5"></i>Valor MONCON · Fallas Evitadas
           </h3>
-          <span class="text-[10px] text-emerald-300/80">Confiabilidad</span>
+          <span class="text-[10px] text-emerald-700 font-semibold">Confiabilidad</span>
         </div>
         <div class="flex items-baseline gap-4 my-1">
           <div>
-            <div id="proAvoidedCount" class="text-2xl font-extrabold text-white tabular-nums">0</div>
-            <div class="text-[11px] text-slate-400">Intervenciones planificadas</div>
+            <div id="proAvoidedCount" class="text-2xl font-extrabold text-slate-900 tabular-nums">0</div>
+            <div class="text-[11px] text-slate-500">Intervenciones planificadas</div>
           </div>
-          <div class="border-l border-slate-700 pl-4">
-            <div id="proAvoidedHours" class="text-2xl font-extrabold text-emerald-300 tabular-nums">0 h</div>
-            <div class="text-[11px] text-slate-400">Detención estimada evitada</div>
+          <div class="border-l border-slate-200 pl-4">
+            <div id="proAvoidedHours" class="text-2xl font-extrabold text-emerald-600 tabular-nums">0 h</div>
+            <div class="text-[11px] text-slate-500">Detención estimada evitada</div>
           </div>
         </div>
-        <p class="text-[11px] text-slate-400 mt-1">Calculado desde hallazgos críticos/alerta cerrados y marcados como falla evitada.</p>
+        <p class="text-[11px] text-slate-500 mt-1">Calculado desde hallazgos críticos/alerta cerrados y marcados como falla evitada.</p>
       </div>
     </div>
   `;

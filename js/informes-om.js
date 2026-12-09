@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { db, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';

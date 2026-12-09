@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es" class="auth-pending">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mediciones por TAG — MONCON Suite</title>
+  <style>
+    html.auth-pending body { visibility: hidden; }
+    .glass-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #f8fafc;
+    }
+    .val-input {
+      width: 68px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .sev-bueno { background: #ecfdf5 !important; color: #047857 !important; border-color: #6ee7b7 !important; }
+    .sev-satisfactorio { background: #f0f9ff !important; color: #0369a1 !important; border-color: #7dd3fc !important; }
+    .sev-insatisfactorio { background: #fffbeb !important; color: #b45309 !important; border-color: #fcd34d !important; font-weight: 700; }
+    .sev-inaceptable { background: #fff1f2 !important; color: #be123c !important; border-color: #fda4af !important; font-weight: 800; }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/tv.js?v=2026-04-06a"></script>
+  <script type="module" src="./js/audit.js?v=2026-04-06a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col bg-slate-100 text-slate-800 pb-16">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="syncStatusBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-check text-emerald-600"></i> Sincronizado con Firebase
+    </div>
+  </div>
+
+  <!-- Cabecera oficial estilo Control SAP -->
+  <header class="glass-header px-4 sm:px-6 lg:px-8 py-4 shadow-md mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white uppercase">
+            MEDICIONES POR TAG (VIBRACIONES &amp; TEMPERATURA)
+          </h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-400/20 text-sky-200 border border-sky-400/30">MINA LOS COLORADOS</span>
+        </div>
+        <p class="text-xs text-blue-100/80 mt-0.5">
+          CPF Ingeniería Ltda · L/A = Lado Derecho · L/B = Lado Izquierdo · Avisos SAP: A1 (Insatisfactorio/Alerta) y A2 (Inaceptable/Detención)
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label data-roles="administrador,analista" class="cursor-pointer px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-file-excel mr-1.5"></i>Cargar Excel / CSV
+          <input id="mtImportCsv" type="file" accept=".xlsx,.xls,.csv,text/csv" class="hidden" />
+        </label>
+        <button id="mtBtnNewFromPrev" data-roles="administrador,analista" type="button" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold">
+          <i class="fa-solid fa-plus mr-1.5"></i>Nueva Medición
+        </button>
+        <button id="mtBtnSave" data-roles="administrador,analista" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar
+        </button>
+        <button id="mtBtnPdf" type="button" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-file-pdf mr-1.5"></i>PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
+
+    <!-- Selector de Equipo MH + Grupo ISO + Veredicto -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div class="relative">
+          <label for="mtEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Equipo / TAG (MH)</label>
+          <input id="mtEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o escribe 27..."
+            class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
+          <div id="mtEquipoSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="mtGrupoIso" class="block text-xs font-bold text-slate-700 mb-1">Grupo ISO</label>
+            <select id="mtGrupoIso" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800">
+              <option value="G2">Grupo II Rígido</option>
+              <option value="G1">Grupo I Rígido</option>
+            </select>
+          </div>
+          <div>
+            <label for="mtArea" class="block text-xs font-bold text-slate-700 mb-1">Área</label>
+            <select id="mtArea" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800"></select>
+          </div>
+        </div>
+
+        <div>
+          <label for="mtHistorySelect" class="block text-xs font-bold text-slate-700 mb-1">Mediciones Históricas del Equipo</label>
+          <select id="mtHistorySelect" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800"></select>
+        </div>
+
+        <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px]">
+          <summary class="cursor-pointer font-bold text-blue-700 select-none">
+            <i class="fa-solid fa-table mr-1.5"></i>Ver Tabla de Severidad (Grupo I / II · A1 / A2)
+          </summary>
+          <div id="mtSeverityRef" class="mt-2 space-y-1.5 text-slate-600"></div>
+        </details>
+      </div>
+
+      <!-- Veredicto automático: ¿Amerita Informe? + Metadatos -->
+      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div id="mtVerdictBanner" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Evaluación Automática</div>
+            <div id="mtVerdictTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Selecciona o ingresa un equipo MH</div>
+            <p id="mtVerdictSub" class="text-xs text-slate-500 mt-0.5">Los umbrales ISO, CF+, temperatura y tendencia se evalúan en tiempo real.</p>
+          </div>
+          <span id="mtVerdictBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN DATOS</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label for="mtFecha" class="block text-[11px] font-bold text-slate-600 mb-1">Fecha Medición</label>
+            <input id="mtFecha" type="date" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="mtPrograma" class="block text-[11px] font-bold text-slate-600 mb-1">N° Programa (PMS)</label>
+            <input id="mtPrograma" type="text" placeholder="Ej: 50" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="mtOm" class="block text-[11px] font-bold text-slate-600 mb-1">Orden Mant. (OM)</label>
+            <input id="mtOm" type="text" placeholder="Ej: 31737680" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="mtInstrumento" class="block text-[11px] font-bold text-slate-600 mb-1">Instrumento</label>
+            <input id="mtInstrumento" type="text" value="Fluke 805 FC / HIKMICRO G31" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+          <div class="col-span-2">
+            <label for="mtMedidoPor" class="block text-[11px] font-bold text-slate-600 mb-1">Medido por</label>
+            <input id="mtMedidoPor" type="text" placeholder="Técnico(s) en terreno" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+          <div class="col-span-2">
+            <label for="mtEvento" class="block text-[11px] font-bold text-slate-600 mb-1">Evento / Intervención (opcional)</label>
+            <input id="mtEvento" type="text" placeholder="Ej: Post cambio conjunto motriz, post lubricación..." class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLA 1: PULLEYS / DESCANSOS -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-circle-nodes text-blue-600 mr-1.5"></i>Registro Vibraciones y Temperaturas — Pulleys / Descansos</h2>
+          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>. L/A = Lado Derecho · L/B = Lado Izquierdo. Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> comparan contra la medición anterior.</p>
+        </div>
+        <button id="mtAddPulleyBtn" data-roles="administrador,analista" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
+          <i class="fa-solid fa-plus mr-1"></i>Agregar Pulley
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50">
+              <th class="py-2 px-2">Elemento</th>
+              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>mm/s</th>
+              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>°C</th>
+              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>CF+</th>
+              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>mm/s</th>
+              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>°C</th>
+              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>CF+</th>
+              <th class="py-2 px-2 text-center">Aviso SAP</th>
+              <th class="py-2 px-2">Observaciones</th>
+            </tr>
+          </thead>
+          <tbody id="mtPulleysBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TABLA 2: MOTOR Y REDUCTOR POR PUNTOS -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-gears text-amber-600 mr-1.5"></i>Registro por Puntos — Motor y Reductor</h2>
+          <p class="text-[11px] text-slate-500">Evaluación automática ISO + tendencia vs. medición anterior y sugerencia de aviso <strong>A1 / A2</strong>.</p>
+        </div>
+        <button id="mtAddPointBtn" data-roles="administrador,analista" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
+          <i class="fa-solid fa-plus mr-1"></i>Agregar Punto
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50">
+              <th class="py-2 px-2">Componente</th>
+              <th class="py-2 px-2">Punto</th>
+              <th class="py-2 px-2 text-center">Valor Global (mm/s)</th>
+              <th class="py-2 px-2 text-center">Tendencia</th>
+              <th class="py-2 px-2 text-center">Temperatura (°C)</th>
+              <th class="py-2 px-2 text-center">Estado / Aviso SAP</th>
+              <th class="py-2 px-2">Observaciones</th>
+            </tr>
+          </thead>
+          <tbody id="mtPointsBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- GRÁFICO DE TENDENCIA HISTÓRICA POR PUNTO -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>Gráfico de Tendencia Histórica por Punto</h2>
+          <p class="text-[11px] text-slate-500">Selecciona un punto y métrica para analizar su evolución en el tiempo con líneas de límite ISO (A1 / A2).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="mtChartPoint" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-800"></select>
+          <select id="mtChartMetric" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-800">
+            <option value="vib">Vibración (mm/s RMS)</option>
+            <option value="temp">Temperatura (°C)</option>
+            <option value="cf">CF+ (Cojinetes)</option>
+          </select>
+        </div>
+      </div>
+      <div class="h-72 w-full">
+        <canvas id="mtTrendChart"></canvas>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./js/mediciones-tag.js?v=2026-12-09n"></script>
+</body>
+</html>

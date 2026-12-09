@@ -157,29 +157,20 @@ function gateShell(content) {
               Confiabilidad operacional,<br />con visión de punta a punta.
             </h2>
 
-            <p class="mt-5 max-w-lg text-sm leading-relaxed text-slate-100">
-              Plataforma de monitoreo de condiciones que integra control de ciclos, bitácora de hallazgos
-              y análisis RUF/RUL para anticipar fallas, priorizar intervenciones y sostener la
-              disponibilidad de los activos.
+            <p class="mt-4 max-w-lg text-sm leading-relaxed text-slate-100">
+              Suite integral de monitoreo de condiciones y confiabilidad de Mina Los Colorados.
+              Conecta la captura en terreno (App móvil offline) con la Sala de Monitoreo, análisis predictivo,
+              telemetría y control de gestión SAP para anticipar fallas y sostener la disponibilidad de planta.
             </p>
 
-            <ul class="mt-8 max-w-lg space-y-4">
+            <ul class="mt-6 max-w-lg space-y-3">
               <li class="flex gap-3">
                 <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
-                  <i class="fa-solid fa-gauge-high"></i>
+                  <i class="fa-solid fa-mobile-screen-button"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">Control de ciclos y cumplimiento SAP</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Consolidado por equipo, proyección PMS y seguimiento de vencimientos.</p>
-                </div>
-              </li>
-              <li class="flex gap-3">
-                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
-                  <i class="fa-solid fa-clipboard-check"></i>
-                </span>
-                <div>
-                  <p class="text-sm font-semibold text-white">Bitácora de hallazgos y seguimiento</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Registro en terreno, evidencia fotográfica, memoria de controles y cierre auditado.</p>
+                  <p class="text-sm font-semibold text-white">App Terreno PWA Offline &amp; Hallazgos en Tiempo Real</p>
+                  <p class="text-xs text-blue-50 mt-0.5">Reporte sin señal con fotos, videos cortos, placas, voz, GPS, ruta por área y alertas inmediatas en Sala.</p>
                 </div>
               </li>
               <li class="flex gap-3">
@@ -187,8 +178,26 @@ function gateShell(content) {
                   <i class="fa-solid fa-wave-square"></i>
                 </span>
                 <div>
-                  <p class="text-sm font-semibold text-white">Análisis RUF/RUL y reportes ejecutivos</p>
-                  <p class="text-xs text-blue-50 mt-0.5">Severidad ISO 20816-3, tendencia de aceite y prognosis para decidir a tiempo.</p>
+                  <p class="text-sm font-semibold text-white">Mediciones por TAG, RUF/RUL &amp; Espectros IA</p>
+                  <p class="text-xs text-blue-50 mt-0.5">Historial de vibraciones, °C y CF+ por punto (L/A Der · L/B Izq), severidad ISO (A1/A2), tendencias y diagnóstico espectral IA.</p>
+                </div>
+              </li>
+              <li class="flex gap-3">
+                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+                  <i class="fa-solid fa-gauge-high"></i>
+                </span>
+                <div>
+                  <p class="text-sm font-semibold text-white">Ciclos PMS, Control SAP &amp; Informes OM</p>
+                  <p class="text-xs text-blue-50 mt-0.5">Cumplimiento de ciclos por área, adherencia semanal PMS, cierres CTEC, respaldos PDF y hoja de vida 360°.</p>
+                </div>
+              </li>
+              <li class="flex gap-3">
+                <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-sky-300">
+                  <i class="fa-solid fa-tower-broadcast"></i>
+                </span>
+                <div>
+                  <p class="text-sm font-semibold text-white">Sensores Dynamox, Mapa de Planta &amp; Biblioteca</p>
+                  <p class="text-xs text-blue-50 mt-0.5">Telemetría inalámbrica, mapa satelital multi-nivel de criticidad, bad actors, fallas evitadas y fichas técnicas.</p>
                 </div>
               </li>
             </ul>
