@@ -966,3 +966,20 @@ html[data-theme="dark"] .mp-chip--neutral {
     transform: none;
   }
 }
+
+/* ============================================================================
+   Optimización de rendimiento (Oleada 2): renderizado diferido de filas/cards
+   Evita calcular layout y pintar filas fuera de pantalla en tablas extensas
+   ============================================================================ */
+tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -80,7 +80,7 @@
       border-color: rgba(248, 113, 113, 0.68);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06h" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09e" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -91,8 +91,8 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-06l"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06h"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-09d"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09d"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -151,8 +151,12 @@
             </h2>
 
             <p class="mt-2.5 text-sm leading-relaxed text-blue-100/85">
-              Supervisa en tiempo real el cumplimiento de ciclos, hallazgos de terreno, análisis predictivo RUF/RUL,
-              telemetría Dynamox, adherencia de gestión SAP, emisión de informes técnicos OM y el mapa interactivo multi-nivel de planta.
+              Plataforma integral de <strong class="text-white">Monitoreo de Condiciones y Confiabilidad</strong> de Mina Los Colorados.
+              Conecta el reporte en terreno (App móvil offline con fotos, videos y voz) con la Sala de Monitoreo,
+              control de ciclos PMS, telemetría Dynamox, análisis predictivo RUF/RUL, espectros IA, gestión SAP, informes OM y mapa interactivo de planta.
+            </p>
+            <p id="welcomeSummaryHallazgos" class="mt-2 text-xs font-medium text-sky-200/90">
+              <i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Cargando resumen de hallazgos encontrados...
             </p>
           </div>
 
@@ -166,9 +170,21 @@
             <span id="welcomeDate" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums">
               <i class="fa-regular fa-calendar text-[10px]"></i> —
             </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10">
-              <i class="fa-solid fa-lock text-[10px]"></i> Sesión Firebase
+            <span id="welcomeTime" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 text-blue-100/80 border border-white/10 mono tabular-nums" title="Hora local">
+              <i class="fa-regular fa-clock text-[10px]"></i> --:--
             </span>
+            <div class="relative group inline-block">
+              <span id="welcomeWeather" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/30 mono tabular-nums cursor-pointer" title="Clima Mina Los Colorados (pasa el puntero para ver 5 días)">
+                <i class="fa-solid fa-sun text-[10px]"></i> --°C
+              </span>
+              <div id="welcomeWeatherPopup" class="hidden group-hover:block absolute right-0 top-full mt-2 z-50 w-64 rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl p-3 text-left text-xs text-slate-200">
+                <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+                  <span class="font-bold text-amber-300"><i class="fa-solid fa-cloud-sun mr-1.5"></i>Mina Los Colorados</span>
+                  <span class="text-[10px] text-slate-400">5 días</span>
+                </div>
+                <div id="welcomeWeatherDays" class="space-y-1.5 text-[11px] text-slate-300">Cargando pronóstico...</div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -628,7 +644,7 @@
 
   <script type="module">
     import { db, ref, onValue } from './js/firebase-config.js';
-    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-06h';
+    import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-09a';
     import {
       construirIndiceCiclosPorEquipo,
       obtenerInfoSemanaPms,
@@ -1173,10 +1189,48 @@
         markOk(nodeHallazgos);
         state.hallazgosRaw = snap.val() || {};
         renderPlantHealthKpis();
+        try {
+          const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
+          const totalH = allH.length;
+          const activosH = allH.filter((h) => {
+            const st = String(h.estado || h.condicion || 'ACTIVO').toUpperCase();
+            return st !== 'RESUELTO' && st !== 'CERRADO';
+          }).length;
+          const resueltosH = Math.max(0, totalH - activosH);
+          const sumEl = document.getElementById('welcomeSummaryHallazgos');
+          if (sumEl) {
+            sumEl.innerHTML = `<i class="fa-solid fa-clipboard-check text-amber-300 mr-1.5"></i>Resumen de hallazgos: <strong class="text-white">${totalH} encontrados</strong> en total (<strong class="text-amber-200">${activosH} activos</strong> en seguimiento · ${resueltosH} cerrados).`;
+          }
+        } catch (e) {}
       }, (err) => markError(nodeHallazgos, err));
 
       onValue(ref(db, nodeCiclosRec), (snap) => {
         markOk(nodeCiclosRec);
+        try {
+          const raw = snap.val();
+          const list = Array.isArray(raw) ? raw : Object.values(raw || {});
+          let bestCode = '';
+          let bestSort = -1;
+          for (let i = 0; i < list.length; i++) {
+            const rec = list[i];
+            if (!rec) continue;
+            const rawSem = rec.s || rec.semana || rec.pms || rec.semanaPms || rec.semanaPlanificada || '';
+            if (!rawSem) continue;
+            const yearFromFp = (rec.fp && /^\d{4}/.test(String(rec.fp))) ? String(rec.fp).slice(0, 4) : '';
+            const norm = /^\d{1,2}$/.test(String(rawSem).trim()) && yearFromFp
+              ? `PMS${String(Number(rawSem)).padStart(2, '0')}-${yearFromFp}`
+              : normalizeSapWeek(rawSem);
+            const sv = weekSortValue(norm);
+            if (sv > bestSort) {
+              bestSort = sv;
+              bestCode = norm;
+            }
+          }
+          if (bestCode) {
+            const wb = document.getElementById('welcomeWeekBadge');
+            if (wb) wb.innerHTML = `<i class="fa-solid fa-calendar-week text-[10px]"></i> ${bestCode}`;
+          }
+        } catch (e) {}
         const val = snap.val();
         state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
         renderPlantHealthKpis();
@@ -1227,6 +1281,108 @@
         boot(event.detail);
       }, { once: true });
     }
+  </script>
+  <script>
+    (function initPortalClockAndWeather() {
+      function updateClock() {
+        var now = new Date();
+        var timeEl = document.getElementById('welcomeTime');
+        if (timeEl) {
+          var hh = String(now.getHours()).padStart(2, '0');
+          var mm = String(now.getMinutes()).padStart(2, '0');
+          timeEl.innerHTML = '<i class="fa-regular fa-clock text-[10px]"></i> ' + hh + ':' + mm;
+        }
+        var dateEl = document.getElementById('welcomeDate');
+        if (dateEl) {
+          var dd = String(now.getDate()).padStart(2, '0');
+          var mo = String(now.getMonth() + 1).padStart(2, '0');
+          var yyyy = now.getFullYear();
+          dateEl.innerHTML = '<i class="fa-regular fa-calendar text-[10px]"></i> ' + dd + '-' + mo + '-' + yyyy;
+        }
+      }
+
+      function weatherIconForCode(code) {
+        if (code === 0) return 'fa-sun text-amber-300';
+        if (code <= 3) return 'fa-cloud-sun text-amber-200';
+        if (code <= 48) return 'fa-smog text-slate-300';
+        if (code <= 67) return 'fa-cloud-rain text-sky-300';
+        if (code <= 77) return 'fa-snowflake text-cyan-200';
+        if (code <= 82) return 'fa-cloud-showers-heavy text-sky-300';
+        return 'fa-cloud-bolt text-amber-300';
+      }
+
+      function formatDayLabel(isoDate, idx) {
+        if (idx === 0) return 'Hoy';
+        if (idx === 1) return 'Mañana';
+        var parts = String(isoDate).split('-');
+        if (parts.length !== 3) return isoDate;
+        var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        var dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+        return dias[d.getDay()] + ' ' + parts[2] + '/' + parts[1];
+      }
+
+      function renderWeather(data) {
+        var el = document.getElementById('welcomeWeather');
+        var daysEl = document.getElementById('welcomeWeatherDays');
+        if (el && data && typeof data.temp === 'number') {
+          el.innerHTML = '<i class="fa-solid ' + weatherIconForCode(data.code) + ' text-[10px]"></i> ' + data.temp + '°C';
+        }
+        if (daysEl && data && Array.isArray(data.days) && data.days.length) {
+          daysEl.innerHTML = data.days.map(function (d, idx) {
+            return '<div class="flex items-center justify-between gap-2">'
+              + '<span class="text-slate-300 w-20">' + formatDayLabel(d.date, idx) + '</span>'
+              + '<i class="fa-solid ' + weatherIconForCode(d.code) + ' text-xs"></i>'
+              + '<span class="mono tabular-nums text-right text-slate-200">' + d.min + '° / <strong>' + d.max + '°</strong></span>'
+              + '</div>';
+          }).join('');
+        }
+      }
+
+      function loadPlantWeather() {
+        var CACHE_KEY = 'moncon_mlc_weather_5d_v1';
+        try {
+          var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && (Date.now() - cached.ts) < 15 * 60 * 1000) {
+            renderWeather(cached);
+            return;
+          }
+        } catch (e) {}
+
+        if (!navigator.onLine) return;
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=-28.29&longitude=-70.82&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=America/Santiago')
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (json) {
+            if (!json || !json.current) return;
+            var days = [];
+            if (json.daily && Array.isArray(json.daily.time)) {
+              for (var i = 0; i < Math.min(5, json.daily.time.length); i++) {
+                days.push({
+                  date: json.daily.time[i],
+                  code: Number((json.daily.weather_code || [])[i] || 0),
+                  max: Math.round((json.daily.temperature_2m_max || [])[i] || 0),
+                  min: Math.round((json.daily.temperature_2m_min || [])[i] || 0)
+                });
+              }
+            }
+            var payload = {
+              temp: Math.round(json.current.temperature_2m),
+              code: Number(json.current.weather_code || 0),
+              days: days,
+              ts: Date.now()
+            };
+            renderWeather(payload);
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify(payload)); } catch (e) {}
+          })
+          .catch(function () {});
+      }
+
+      updateClock();
+      loadPlantWeather();
+      setInterval(function () {
+        if (document.visibilityState === 'hidden') return;
+        updateClock();
+      }, 30000);
+    })();
   </script>
 </body>
 </html>

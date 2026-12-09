@@ -67,6 +67,7 @@
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
       "$findingId": {
+        ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (!data.exists() || root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
         ".validate": "newData.hasChild('equipo') && newData.child('equipo').isString() && newData.child('equipo').val().toUpperCase().matches(/^MH[0-9]{3,6}[A-Z]?$/)"
       }
     },

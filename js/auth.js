@@ -49,24 +49,27 @@ let lastLoginError = '';
 let signupFlow = false;
 
 const SESSION_CACHE_KEY = 'moncon_session_cache_v1';
+const OFFLINE_AUTH_KEY = 'moncon_offline_auth_v1';
 let readyUid = null;
 let readyRole = null;
+let offlineRevalidateBound = false;
 
 function saveSessionCache(user, profile, role) {
-  try {
-    sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({
-      uid: user.uid,
-      email: user.email || '',
-      displayName: user.displayName || '',
-      profile,
-      role
-    }));
-  } catch (e) {}
+  const payload = JSON.stringify({
+    uid: user.uid,
+    email: user.email || '',
+    displayName: user.displayName || '',
+    profile,
+    role,
+    savedAt: Date.now()
+  });
+  try { sessionStorage.setItem(SESSION_CACHE_KEY, payload); } catch (e) {}
+  try { localStorage.setItem(OFFLINE_AUTH_KEY, payload); } catch (e) {}
 }
 
 function readSessionCache() {
   try {
-    const raw = sessionStorage.getItem(SESSION_CACHE_KEY);
+    const raw = sessionStorage.getItem(SESSION_CACHE_KEY) || localStorage.getItem(OFFLINE_AUTH_KEY);
     if (!raw) return null;
     const cache = JSON.parse(raw);
     return cache && cache.uid && cache.profile && cache.role ? cache : null;
@@ -75,8 +78,22 @@ function readSessionCache() {
   }
 }
 
+function readOfflineAuthCache(uid) {
+  try {
+    const raw = localStorage.getItem(OFFLINE_AUTH_KEY);
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    if (!cache || !cache.uid || !cache.profile || !cache.role) return null;
+    if (uid && cache.uid !== uid) return null;
+    return cache;
+  } catch (e) {
+    return null;
+  }
+}
+
 function clearSessionCache() {
   try { sessionStorage.removeItem(SESSION_CACHE_KEY); } catch (e) {}
+  try { localStorage.removeItem(OFFLINE_AUTH_KEY); } catch (e) {}
 }
 
 function isLoginPage() {
@@ -937,12 +954,28 @@ function applyRoleGuards() {
 
 function scheduleGuards() {
   if (guardsTimer) clearTimeout(guardsTimer);
-  guardsTimer = setTimeout(applyRoleGuards, 30);
+  guardsTimer = setTimeout(applyRoleGuards, 120);
+}
+
+function hasRoleGuardNodes(mutations) {
+  for (let i = 0; i < mutations.length; i++) {
+    const added = mutations[i].addedNodes;
+    for (let j = 0; j < added.length; j++) {
+      const node = added[j];
+      if (node.nodeType !== 1) continue;
+      if ((node.hasAttribute && node.hasAttribute('data-roles')) || (node.querySelector && node.querySelector('[data-roles]'))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function startGuardsObserver() {
   if (guardsObserver) return;
-  guardsObserver = new MutationObserver(scheduleGuards);
+  guardsObserver = new MutationObserver((mutations) => {
+    if (hasRoleGuardNodes(mutations)) scheduleGuards();
+  });
   guardsObserver.observe(document.body, { childList: true, subtree: true });
 }
 
@@ -1011,13 +1044,24 @@ function activateSession(user, profile, role) {
   lastLoginError = '';
   pendingLoginMessage = '';
 
+  saveSessionCache(user, profile, role);
+
+  if (isLoginPage()) {
+    try {
+      const nextUrl = sessionStorage.getItem('moncon_auth_next');
+      if (nextUrl && /^\.?\/?[a-zA-Z0-9_\-\/.?=&%]+$/.test(nextUrl) && !/(?:^|\/)index\.html(?:$|\?)/.test(nextUrl)) {
+        sessionStorage.removeItem('moncon_auth_next');
+        window.location.replace(nextUrl);
+        return;
+      }
+    } catch (e) {}
+  }
+
   removeGate();
   document.documentElement.classList.remove('auth-pending');
   addAccessUi();
   applyRoleGuards();
   startGuardsObserver();
-
-  saveSessionCache(user, profile, role);
 
   const changed = readyUid !== user.uid || readyRole !== role;
   readyUid = user.uid;
@@ -1044,6 +1088,13 @@ function handleNoUser() {
     mountLoginGate(message);
     return;
   }
+
+  try {
+    const ret = window.location.pathname + window.location.search;
+    if (ret && !/(?:^|\/)index\.html(?:$|\?)/.test(ret)) {
+      sessionStorage.setItem('moncon_auth_next', ret);
+    }
+  } catch (e) {}
 
   const suffix = message ? `?auth_error=${encodeURIComponent(message)}` : '';
   window.location.replace(`./index.html${suffix}`);
@@ -1073,11 +1124,33 @@ function initAuth() {
       return;
     }
 
+    if (!navigator.onLine) {
+      const offlineCache = readOfflineAuthCache(user.uid);
+      if (offlineCache && offlineCache.profile && offlineCache.profile.activo === true) {
+        activateSession(user, offlineCache.profile, offlineCache.role);
+        if (!offlineRevalidateBound) {
+          offlineRevalidateBound = true;
+          window.addEventListener('online', () => {
+            offlineRevalidateBound = false;
+            if (auth.currentUser) loadAccess(auth.currentUser).catch(() => {});
+          }, { once: true });
+        }
+        return;
+      }
+    }
+
     try {
       await loadAccess(user);
     } catch (err) {
       console.error('Error cargando perfil/rol:', err);
       const denied = /permission/i.test(String(err && err.message || ''));
+      if (!denied) {
+        const offlineCache = readOfflineAuthCache(user.uid);
+        if (offlineCache && offlineCache.profile && offlineCache.profile.activo === true) {
+          activateSession(user, offlineCache.profile, offlineCache.role);
+          return;
+        }
+      }
       pendingLoginMessage = denied
         ? 'No se pudo leer tu perfil por permisos de Firebase. Contacta al administrador.'
         : 'No fue posible cargar tu perfil. Intenta nuevamente.';

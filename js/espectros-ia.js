@@ -11,7 +11,7 @@
 
 import { db, auth, ref, onValue, set, update, get } from './firebase-config.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06h';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';

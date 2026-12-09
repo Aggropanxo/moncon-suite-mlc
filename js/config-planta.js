@@ -17,7 +17,7 @@
 // ============================================================================
 
 export const CONFIG_PLANTA = {
-  version: '2026-12-06h',
+  version: '2026-12-09a',
 
   // ---------------------------------------------------------------------------
   // Identidad del sitio
@@ -44,6 +44,7 @@ export const CONFIG_PLANTA = {
     { id: 'portal', href: './index.html', etiqueta: 'Portal', icono: 'fa-gauge-high', roles: [] },
     { id: 'ciclos', href: './ciclos.html', etiqueta: 'Ciclos', icono: 'fa-gauge-dial', roles: [] },
     { id: 'hallazgos', href: './hallazgos.html', etiqueta: 'Hallazgos', icono: 'fa-clipboard-check', roles: [] },
+    { id: 'terreno', href: './terreno.html', etiqueta: 'Terreno PWA', icono: 'fa-mobile-screen-button', roles: [] },
     { id: 'ruf-rul', href: './ruf-rul.html', etiqueta: 'RUF / RUL', icono: 'fa-chart-line', roles: [] },
     { id: 'dynamox', href: './sensores-dynamox.html', etiqueta: 'Sensores Dynamox', icono: 'fa-tower-broadcast', roles: [] },
     { id: 'control-sap', href: './control-sap.html', etiqueta: 'Control SAP', icono: 'fa-clipboard-list', roles: [] },
@@ -635,6 +636,7 @@ export const CONFIG_PLANTA = {
   firebase: {
     colecciones: {
       hallazgos: 'moncon_hallazgos_v4',
+      hallazgosMediaStorage: 'hallazgos_media',
       hallazgosLegacy: 'moncon_hallazgos_v3',
       hallazgosMeta: 'moncon_hallazgos_meta_v4',
       ciclosRecords: 'moncon_ciclos_records_v3',
@@ -669,6 +671,42 @@ export const CONFIG_PLANTA = {
       descripcion: 'MH + 3 a 6 dígitos + letra opcional'
     },
     saneamientoId: /[.#$\[\]\/]/g
+  },
+
+  // ---------------------------------------------------------------------------
+  // Configuración PWA Terreno (offline-first, multimedia, atajos y tips)
+  // ---------------------------------------------------------------------------
+  terreno: {
+    maxAdjuntos: 5,
+    maxFotoPx: 1600,
+    fotoCalidad: 0.80,
+    thumbPx: 320,
+    maxVideoMB: 25,
+    maxVideoSeg: 45,
+    atajosSintomas: [
+      'Ruido anormal en rodamiento',
+      'Vibración elevada perceptible',
+      'Temperatura elevada / punto caliente',
+      'Fuga de aceite o lubricante',
+      'Soltura mecánica / pernos flojos',
+      'Desalineamiento visible',
+      'Daño o desgaste en correa / polín',
+      'Fuga de material o polvo excesivo',
+      'Corrosión / daño estructural'
+    ],
+    tipsCriticidad: {
+      CRITICO: 'Hallazgo CRÍTICO: toma una foto panorámica + una de detalle, agrega video corto si hay ruido/vibración y avisa de inmediato a Sala de Monitoreo.',
+      ALERTA: 'Hallazgo en ALERTA: registra componente afectado, síntoma observable y evidencia clara para planificar seguimiento en próximo ciclo.',
+      NORMAL: 'Condición NORMAL / Observación preventiva: ideal para dejar trazabilidad de inspección en terreno.',
+      DETENIDO: 'Equipo DETENIDO: indica si la detención es programada o por falla para actualizar seguimiento en sala.'
+    },
+    tipsTecnica: {
+      'Termografía': 'Tip Termografía: incluye una foto de contexto del componente y menciona si hay referencia de temperatura o diferencia térmica.',
+      'Vibraciones': 'Tip Vibraciones: indica el punto/lado (motor, acople, reductor, lado libre/carga) y si el ruido es continuo o intermitente.',
+      'Ultrasonido': 'Tip Ultrasonido: señala si escuchas golpe seco, fricción continua o fuga de aire/presión.',
+      'Inspección Visual': 'Tip Inspección Visual: toma una foto general para ubicar el equipo y otra cercana al daño o fuga.',
+      'Análisis de Aceite': 'Tip Lubricación: describe color/aspecto del aceite, nivel en visor o presencia de agua/contaminación.'
+    }
   },
 
   // ---------------------------------------------------------------------------

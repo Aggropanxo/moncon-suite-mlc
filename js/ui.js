@@ -8,7 +8,7 @@
 // Reemplaza alert() y confirm() nativos y los showToast locales de cada módulo.
 // ============================================================================
 
-import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-06h';
+import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09a';
 import { auth, db, ref, onValue, set, update, remove, onDisconnect } from './firebase-config.js';
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
@@ -673,14 +673,23 @@ function tryStartPresence() {
     console.warn('Lectura de presencia no disponible:', err && err.message ? err.message : err);
   });
 
-  // Latido cada 25 segundos + barrido de inactivos (> 60s)
+  // Latido cada 25 segundos + barrido de inactivos (> 60s), pausado si la pestaña está oculta
   heartbeatTimer = setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
     publishPresence();
   }, HEARTBEAT_MS);
 
   sweepTimer = setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
     renderPresenceUI();
   }, SWEEP_MS);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      publishPresence();
+      renderPresenceUI();
+    }
+  });
 }
 
 function syncRemoteClockTracker(tree) {

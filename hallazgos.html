@@ -53,7 +53,7 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-06h" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09e" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js" integrity="sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ" crossorigin="anonymous"></script>
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
@@ -65,8 +65,8 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <script type="module" src="./js/auth.js?v=2026-12-06k"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-06h"></script>
+  <script type="module" src="./js/auth.js?v=2026-12-09d"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09d"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
@@ -1408,7 +1408,7 @@ function openFindingDetail(id) {
     : '<p class="text-[11px] text-slate-500">Sin seguimientos registrados aún.</p>';
 
   const photoHtml = f.foto
-    ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
+    ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-full max-h-64 object-cover rounded-xl border border-slate-200 cursor-pointer hover:opacity-95" alt="Evidencia ${escapeHtml(f.equipo)}" />`
     : `<div class="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-camera mr-1.5"></i>Sin foto referencial</div>`;
 
   const actions = f.estado === 'ACTIVO'
@@ -1517,7 +1517,7 @@ function renderHistoricoTable(resueltos) {
     <tr class="hover:bg-slate-100 transition">
       <td class="py-2.5 px-3.5">
         ${f.foto
-          ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
+          ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-12 h-10 object-cover rounded border border-slate-200 cursor-pointer hover:scale-110 transition" />`
           : '<span class="text-slate-500 text-[10px]">Sin foto</span>'}
       </td>
       <td class="py-2.5 px-3 font-semibold text-slate-500 mono">${escapeHtml(f.area)}</td>
@@ -2408,7 +2408,7 @@ function openEquipmentHistory(equipo) {
 
   document.getElementById('eqHistList').innerHTML = eqItems.map(f => `
     <div class="bg-white/90 border ${f.estado === 'ACTIVO' ? 'border-amber-300' : 'border-emerald-200'} rounded-xl p-3.5 flex gap-3.5 items-start">
-      ${f.foto ? `<img src="${escapeHtml(f.foto)}" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
+      ${f.foto ? `<img src="${escapeHtml(f.foto)}" loading="lazy" decoding="async" onclick="openPhotoViewer(${jsArg(f.id)})" class="w-20 h-20 object-cover rounded-lg border border-slate-200 cursor-pointer flex-shrink-0" />` : ''}
       <div class="flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-xs text-amber-700">${escapeHtml(f.componente)} · ${escapeHtml(f.tecnica)}</span>
@@ -3163,5 +3163,6 @@ Object.assign(window, {
   copyWaText
 });
 </script>
+  <script type="module" src="./js/hallazgos-terreno-bridge.js?v=2026-12-09b"></script>
 </body>
 </html>
