@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es" class="auth-pending">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Centro de Operaciones 360° MH — MONCON Suite</title>
+  <style>
+    html.auth-pending body { visibility: hidden; }
+    .glass-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #f8fafc;
+    }
+    .score-ring {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/tv.js?v=2026-04-06a"></script>
+  <script type="module" src="./js/audit.js?v=2026-04-06a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col bg-slate-100 text-slate-800 pb-16">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="coSyncBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-check text-emerald-600"></i> Conectado a todos los módulos Firebase
+    </div>
+  </div>
+
+  <header class="glass-header px-4 sm:px-6 lg:px-8 py-4 shadow-md mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white uppercase">
+            <i class="fa-solid fa-satellite-dish mr-2 text-sky-400"></i>CENTRO DE OPERACIONES 360° POR EQUIPO (MH)
+          </h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-400/20 text-sky-200 border border-sky-400/30">MINA LOS COLORADOS</span>
+        </div>
+        <p class="text-xs text-blue-100/80 mt-0.5">
+          Cruce integral de Ciclos · Hallazgos · Gestión SAP · Vibraciones &amp; Temperaturas · Análisis de Aceite · Motor de Decisiones
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="coBtnCopySummary" type="button" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-brands fa-whatsapp mr-1.5"></i>Copiar Resumen Jefatura
+        </button>
+        <button id="coBtnPdf" type="button" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-file-pdf mr-1.5"></i>Imprimir / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
+
+    <!-- Buscador MH + Salud Integral + Motor de Decisiones -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Buscador + Ficha del Activo -->
+      <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div class="relative">
+          <label for="coEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Consultar Equipo / TAG (MH)</label>
+          <div class="flex gap-2">
+            <input id="coEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o escribe 27..."
+              class="flex-1 rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-extrabold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
+            <button id="coBtnLoad" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+          </div>
+          <div id="coEquipoSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-60 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+        </div>
+
+        <div id="coAssetCard" class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1 text-xs text-slate-600">
+          <div class="flex items-center justify-between">
+            <span id="coAssetMh" class="text-base font-extrabold text-slate-900">—</span>
+            <span id="coAssetArea" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Área —</span>
+          </div>
+          <div id="coAssetDesc" class="text-xs text-slate-600">Ingresa o selecciona un equipo MH para cruzar toda su información.</div>
+          <div id="coAssetLinks" class="pt-2 flex flex-wrap gap-1.5 text-[10px]">
+            <a href="./ciclos.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Ciclos</a>
+            <a href="./hallazgos.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Hallazgos</a>
+            <a href="./control-sap.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">SAP</a>
+            <a href="./mediciones-tag.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Vibraciones</a>
+            <a href="./analisis-aceite.html" class="px-2 py-1 rounded bg-white border border-slate-200 hover:border-blue-400 text-slate-700 font-semibold">Aceite</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Salud Integral + Correlación y Recomendaciones -->
+      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div id="coDecisionBanner" class="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div id="coHealthScore" class="score-ring w-14 h-14 rounded-2xl bg-slate-200 text-slate-700 flex flex-col items-center justify-center font-extrabold text-xl shrink-0">
+              —
+            </div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Motor de Correlación y Decisiones</div>
+              <div id="coDecisionTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Selecciona un equipo MH para iniciar el análisis 360°</div>
+              <p id="coDecisionSub" class="text-xs text-slate-500 mt-0.5">Cruza automáticamente vibraciones, temperaturas, tribología (aceite), hallazgos, ciclos y órdenes SAP.</p>
+            </div>
+          </div>
+          <span id="coDecisionBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN EQUIPO</span>
+        </div>
+
+        <div id="coRecsContainer" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+              <i class="fa-solid fa-diagram-project text-blue-600 mr-1.5"></i>Correlación Detectada entre Técnicas
+            </div>
+            <ul id="coCorrelationsList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
+          </div>
+          <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-3 space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800">
+              <i class="fa-solid fa-lightbulb text-amber-500 mr-1.5"></i>Recomendaciones Accionables
+            </div>
+            <ul id="coActionsList" class="text-xs text-slate-800 space-y-1 list-disc pl-4"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 TARJETAS DE ESTADO POR TÉCNICA -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-rotate text-sky-600 mr-1"></i>Ciclo Monitoreo</span>
+          <span id="kpiCicloBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">—</span>
+        </div>
+        <div id="kpiCicloVal" class="text-lg font-extrabold text-slate-900">—</div>
+        <div id="kpiCicloSub" class="text-[11px] text-slate-500">Sin datos de ciclo</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1"></i>Hallazgos</span>
+          <span id="kpiHallBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">—</span>
+        </div>
+        <div id="kpiHallVal" class="text-lg font-extrabold text-slate-900">—</div>
+        <div id="kpiHallSub" class="text-[11px] text-slate-500">Sin hallazgos activos</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-clipboard-check text-indigo-600 mr-1"></i>Gestión SAP</span>
+          <span id="kpiSapBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">—</span>
+        </div>
+        <div id="kpiSapVal" class="text-lg font-extrabold text-slate-900">—</div>
+        <div id="kpiSapSub" class="text-[11px] text-slate-500">Sin órdenes SAP</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-wave-square text-blue-600 mr-1"></i>Vibraciones / °C</span>
+          <span id="kpiVibBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">—</span>
+        </div>
+        <div id="kpiVibVal" class="text-lg font-extrabold text-slate-900">—</div>
+        <div id="kpiVibSub" class="text-[11px] text-slate-500">Sin mediciones TAG</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-3.5 space-y-1">
+        <div class="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+          <span><i class="fa-solid fa-oil-can text-emerald-600 mr-1"></i>Análisis Aceite</span>
+          <span id="kpiOilBadge" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">—</span>
+        </div>
+        <div id="kpiOilVal" class="text-lg font-extrabold text-slate-900">—</div>
+        <div id="kpiOilSub" class="text-[11px] text-slate-500">Sin muestras de aceite</div>
+      </div>
+    </section>
+
+    <!-- GRÁFICO CRUZADO MULTI-TÉCNICA (DOBLE EJE Y) -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid fa-chart-line text-blue-600 mr-1.5"></i>Gráfico Cruzado Multi-Técnica (Doble Eje)
+          </h2>
+          <p class="text-[11px] text-slate-500">Superpone cualquier variable de Vibraciones/Temperatura con cualquier variable de Análisis de Aceite en la misma línea de tiempo.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-600 inline-block"></span>
+            <select id="coSeriesA" class="rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800 max-w-[260px]"></select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block"></span>
+            <select id="coSeriesB" class="rounded-xl bg-white border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-800 max-w-[260px]"></select>
+          </div>
+        </div>
+      </div>
+      <div class="h-80 w-full">
+        <canvas id="coCrossChart"></canvas>
+      </div>
+    </section>
+
+    <!-- DETALLE CONSOLIDADO: HALLAZGOS + ÓRDENES SAP + RESUMEN ACEITE/VIBRACIONES -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-triangle-exclamation text-amber-600 mr-1.5"></i>Hallazgos del Equipo</h2>
+          <a href="./hallazgos.html" class="text-[11px] font-bold text-blue-600 hover:underline">Abrir Hallazgos →</a>
+        </div>
+        <div id="coHallazgosTable" class="overflow-x-auto text-xs text-slate-600">Sin equipo seleccionado.</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-clipboard-list text-indigo-600 mr-1.5"></i>Órdenes SAP Asociadas</h2>
+          <a href="./control-sap.html" class="text-[11px] font-bold text-blue-600 hover:underline">Abrir Control SAP →</a>
+        </div>
+        <div id="coSapTable" class="overflow-x-auto text-xs text-slate-600">Sin equipo seleccionado.</div>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./js/centro-operaciones.js?v=2026-12-10a"></script>
+</body>
+</html>

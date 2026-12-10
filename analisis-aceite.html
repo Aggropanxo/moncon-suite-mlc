@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es" class="auth-pending">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Análisis de Aceite — MONCON Suite</title>
+  <style>
+    html.auth-pending body { visibility: hidden; }
+    .glass-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+      color: #f8fafc;
+    }
+    .val-input {
+      width: 78px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .sev-normal { background: #ecfdf5 !important; color: #047857 !important; border-color: #6ee7b7 !important; }
+    .sev-precaucion { background: #f0f9ff !important; color: #0369a1 !important; border-color: #7dd3fc !important; }
+    .sev-alerta { background: #fffbeb !important; color: #b45309 !important; border-color: #fcd34d !important; font-weight: 700; }
+    .sev-critico { background: #fff1f2 !important; color: #be123c !important; border-color: #fda4af !important; font-weight: 800; }
+  </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/tv.js?v=2026-04-06a"></script>
+  <script type="module" src="./js/audit.js?v=2026-04-06a"></script>
+</head>
+<body class="mp-module min-h-screen flex flex-col bg-slate-100 text-slate-800 pb-16">
+
+  <div class="max-w-[1600px] mx-auto px-4 pt-3 flex items-center justify-between w-full">
+    <a href="./index.html" class="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition">
+      <i class="fa-solid fa-arrow-left"></i> Volver al Portal Principal
+    </a>
+    <div id="oilSyncBadge" class="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+      <i class="fa-solid fa-circle-check text-emerald-600"></i> Sincronizado con Firebase
+    </div>
+  </div>
+
+  <header class="glass-header px-4 sm:px-6 lg:px-8 py-4 shadow-md mt-2">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white uppercase">
+            <i class="fa-solid fa-oil-can mr-2 text-amber-400"></i>ANÁLISIS DE ACEITE — TRIBOLOGÍA Y TENDENCIAS
+          </h1>
+          <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-400/20 text-amber-200 border border-amber-400/30">MINA LOS COLORADOS</span>
+        </div>
+        <p class="text-xs text-blue-100/80 mt-0.5">
+          Desgaste PPM · Contaminación · Aditivos · Partículas (p/ml) · ISO 4406 · Viscosidad @100°C · Ferrocheck · Diagnóstico Automático
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <label data-roles="administrador,analista" class="cursor-pointer px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-file-excel mr-1.5"></i>Cargar Excel Histórico
+          <input id="oilImportFile" type="file" accept=".xlsx,.xls" class="hidden" />
+        </label>
+        <button id="oilBtnNewSample" data-roles="administrador,analista" type="button" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold">
+          <i class="fa-solid fa-plus mr-1.5"></i>Nueva Muestra
+        </button>
+        <button id="oilBtnSave" data-roles="administrador,analista" type="button" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>Guardar
+        </button>
+        <button id="oilBtnPdf" type="button" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm">
+          <i class="fa-solid fa-file-pdf mr-1.5"></i>PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-5">
+
+    <!-- Selector de Equipo, Componente y Muestra + Diagnóstico Automático -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div class="relative">
+          <label for="oilEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Equipo / TAG (MH)</label>
+          <input id="oilEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o sube un Excel..."
+            class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
+          <div id="oilEquipoSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
+        </div>
+
+        <div>
+          <label for="oilCompSelect" class="block text-xs font-bold text-slate-700 mb-1">Componente (Hoja Excel)</label>
+          <select id="oilCompSelect" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-800">
+            <option value="">Sube un Excel o selecciona un equipo...</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="oilSampleSelect" class="block text-xs font-bold text-slate-700 mb-1">Muestra Histórica (Fecha / N° Muestra)</label>
+          <select id="oilSampleSelect" class="w-full rounded-xl bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800">
+            <option value="">Sin muestras cargadas</option>
+          </select>
+        </div>
+
+        <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="oilWindowPreset" class="text-[11px] font-extrabold text-blue-900">
+              <i class="fa-solid fa-calendar-days mr-1 text-blue-600"></i>Ventana de Análisis
+            </label>
+            <span id="oilWindowCount" class="text-[10px] font-bold text-blue-700">—</span>
+          </div>
+          <select id="oilWindowPreset" class="w-full rounded-lg bg-white border border-blue-200 px-2 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="6m" selected>Últimos 6 meses (recomendado)</option>
+            <option value="12m">Último año (12 meses)</option>
+            <option value="24m">Últimos 2 años</option>
+            <option value="all">Todo el historial</option>
+            <option value="custom">Rango personalizado (ej. post cambio comp.)</option>
+          </select>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label for="oilDateFrom" class="block text-[10px] font-bold text-slate-500">Desde</label>
+              <input id="oilDateFrom" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+            </div>
+            <div>
+              <label for="oilDateTo" class="block text-[10px] font-bold text-slate-500">Hasta</label>
+              <input id="oilDateTo" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+            </div>
+          </div>
+        </div>
+
+        <div id="oilCompMeta" class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600 space-y-1">
+          <div><strong>Lubricante:</strong> <span id="oilMetaLub">—</span> · <strong>Litros:</strong> <span id="oilMetaLitros">—</span></div>
+          <div><strong>Área:</strong> <span id="oilMetaArea">—</span> · <strong>Equipo:</strong> <span id="oilMetaTagEq">—</span></div>
+        </div>
+      </div>
+
+      <!-- Diagnóstico Automático Tribología -->
+      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+        <div id="oilVerdictBanner" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Diagnóstico Automático de Tribología</div>
+            <div id="oilVerdictTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Carga un Excel histórico de Análisis de Aceite</div>
+            <p id="oilVerdictSub" class="text-xs text-slate-500 mt-0.5">El sistema detectará automáticamente todas las hojas, fechas, límites y variaciones respecto a la muestra anterior.</p>
+          </div>
+          <span id="oilVerdictBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN DATOS</span>
+        </div>
+
+        <!-- Hallazgos clave del análisis automático -->
+        <div id="oilFindingsBox" class="hidden rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+            <i class="fa-solid fa-magnifying-glass-chart text-blue-600 mr-1.5"></i>Resumen de Hallazgos y Variaciones vs. Muestra Anterior
+          </div>
+          <ul id="oilFindingsList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
+        </div>
+
+        <!-- Metadatos de la muestra activa -->
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          <div>
+            <label for="oilFecha" class="block text-[10px] font-bold text-slate-500 mb-0.5">Fecha Muestra</label>
+            <input id="oilFecha" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="oilMuestraNro" class="block text-[10px] font-bold text-slate-500 mb-0.5">Muestra N°</label>
+            <input id="oilMuestraNro" type="text" placeholder="Ej: 1815" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="oilHorasAceite" class="block text-[10px] font-bold text-slate-500 mb-0.5">Hrs Aceite</label>
+            <input id="oilHorasAceite" type="text" placeholder="SINREG" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="oilHorasComp" class="block text-[10px] font-bold text-slate-500 mb-0.5">Hrs Comp.</label>
+            <input id="oilHorasComp" type="text" placeholder="SINREG" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="oilAvisoSap" class="block text-[10px] font-bold text-slate-500 mb-0.5">Aviso SAP</label>
+            <input id="oilAvisoSap" type="text" placeholder="Ej: 15542335" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+          <div>
+            <label for="oilCondicion" class="block text-[10px] font-bold text-slate-500 mb-0.5">Condición</label>
+            <input id="oilCondicion" type="text" placeholder="Normal / Alerta" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABLAS DE VARIABLES AGRUPADAS (Desgaste, Contaminación, Aditivos, Partículas, ISO, Viscosidad) -->
+    <div id="oilGroupsContainer" class="space-y-4"></div>
+
+    <!-- GRÁFICO DE TENDENCIA HISTÓRICA -->
+    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>Tendencia Histórica por Variable
+          </h2>
+          <p class="text-[11px] text-slate-500">Visualiza la evolución histórica completa y la línea de límite de la variable seleccionada.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="oilChartVar" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800"></select>
+          <select id="oilChartRange" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-800">
+            <option value="20">Últimas 20 muestras</option>
+            <option value="50">Últimas 50 muestras</option>
+            <option value="0">Todo el historial</option>
+          </select>
+        </div>
+      </div>
+      <div class="h-72 w-full">
+        <canvas id="oilTrendChart"></canvas>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-10b"></script>
+</body>
+</html>

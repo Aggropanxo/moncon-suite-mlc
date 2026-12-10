@@ -115,6 +115,14 @@
       }
     },
 
+    "moncon_analisis_aceite_v1": {
+      ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
+      ".write": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true && (root.child('roles').child(auth.uid).child('rol').val() === 'administrador' || root.child('roles').child(auth.uid).child('rol').val() === 'analista')",
+      "$mh": {
+        ".validate": "$mh.matches(/^MH[0-9]{3,6}[A-Z]?$/)"
+      }
+    },
+
     "moncon_presencia_v1": {
       ".read": "auth != null && root.child('usuarios').child(auth.uid).child('activo').val() === true",
       "$uid": {
