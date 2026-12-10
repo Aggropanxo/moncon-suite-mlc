@@ -1246,7 +1246,19 @@ function getFilteredOrders() {
     return true;
   });
 
-  // Orden: Pendientes/Reprog primero, luego NOTI sin adjunto, luego NOTI, luego CTEC
+  // Orden: Semana más reciente primero, luego de Lunes a Viernes (y fin de semana),
+  // luego por prioridad (Pendientes/Reprog -> NOTI -> CTEC), área y TAG
+  const getWeekdayInfo = (ymd) => {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return { order: 99, label: '' };
+    const [y, m, d] = ymd.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    if (Number.isNaN(dt.getTime())) return { order: 99, label: '' };
+    const jsDay = dt.getDay(); // 0=Dom, 1=Lun, ..., 5=Vie, 6=Sáb
+    const order = jsDay === 0 ? 7 : jsDay; // Lun=1, Mar=2, Mié=3, Jue=4, Vie=5, Sáb=6, Dom=7
+    const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    return { order, label: names[jsDay] || '' };
+  };
+
   const priority = (o) => {
     if (o.reprogramado || o.estadoSAP === 'PENDIENTE') return 0;
     if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) return 1;
@@ -1255,12 +1267,18 @@ function getFilteredOrders() {
     return 4;
   };
 
-  list.sort((a, b) =>
-    weekSortValue(b.semanaPlanificada) - weekSortValue(a.semanaPlanificada) ||
-    priority(a) - priority(b) ||
-    a.area.localeCompare(b.area) ||
-    a.tagEquipo.localeCompare(b.tagEquipo)
-  );
+  list.sort((a, b) => {
+    const ymdA = getOrderDateYMD(a);
+    const ymdB = getOrderDateYMD(b);
+    return (
+      weekSortValue(b.semanaPlanificada) - weekSortValue(a.semanaPlanificada) ||
+      getWeekdayInfo(ymdA).order - getWeekdayInfo(ymdB).order ||
+      String(ymdA || '').localeCompare(String(ymdB || '')) ||
+      priority(a) - priority(b) ||
+      a.area.localeCompare(b.area) ||
+      a.tagEquipo.localeCompare(b.tagEquipo)
+    );
+  });
 
   return list;
 }
@@ -1740,7 +1758,15 @@ function renderTable() {
          </button>`
       : `<span class="inline-flex px-2 py-0.5 rounded-md border text-[10px] font-bold ${tipo.badgeClass}" title="${escapeHtml(o.clasificacionAuto || '')}">${escapeHtml(tipo.label)}</span>`;
 
-    const orderDateCl = formatDateCL(getOrderDateYMD(o));
+    const orderYmd = getOrderDateYMD(o);
+    const orderDateCl = formatDateCL(orderYmd);
+    const orderDayName = (() => {
+      if (!orderYmd || !/^\d{4}-\d{2}-\d{2}$/.test(orderYmd)) return '';
+      const [y, m, d] = orderYmd.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      if (Number.isNaN(dt.getTime())) return '';
+      return ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'][dt.getDay()] || '';
+    })();
     const cicloSt = getCicloCrossStatus(o);
     const cicloBadge = cicloSt === 'MEDIDO_FALTA_SAP'
       ? '<div class="mt-0.5"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-bold" title="Equipo/OM ya registrado en Ciclos, falta cierre CTEC en SAP">⚠ En Ciclos · Falta CTEC</span></div>'
@@ -1754,7 +1780,7 @@ function renderTable() {
       <tr class="hover:bg-slate-50 transition" data-severity="${est.severity}">
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-bold text-slate-800 mono">${escapeHtml(o.semanaPlanificada)}</div>
-          <div class="text-[10px] text-slate-400 mono">${escapeHtml(orderDateCl)}</div>
+          <div class="text-[10px] text-slate-500 mono">${orderDayName ? `<span class="font-bold text-blue-700">${orderDayName}</span> · ` : ''}${escapeHtml(orderDateCl)}</div>
         </td>
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-extrabold text-blue-700 mono">${escapeHtml(o.numeroOrden)}</div>
