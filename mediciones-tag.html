@@ -152,65 +152,8 @@
       </div>
     </section>
 
-    <!-- TABLA 1: PULLEYS / DESCANSOS -->
-    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-circle-nodes text-blue-600 mr-1.5"></i>Registro Vibraciones y Temperaturas — Pulleys / Descansos</h2>
-          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>. L/A = Lado Derecho · L/B = Lado Izquierdo. Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> comparan contra la medición anterior.</p>
-        </div>
-        <button id="mtAddPulleyBtn" data-roles="administrador,analista" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
-          <i class="fa-solid fa-plus mr-1"></i>Agregar Pulley
-        </button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
-          <thead>
-            <tr class="border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50">
-              <th class="py-2 px-2">Elemento</th>
-              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>mm/s</th>
-              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>°C</th>
-              <th class="py-2 px-1.5 text-center">L/A (Der)<br/>CF+</th>
-              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>mm/s</th>
-              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>°C</th>
-              <th class="py-2 px-1.5 text-center">L/B (Izq)<br/>CF+</th>
-              <th class="py-2 px-2 text-center">Aviso SAP</th>
-              <th class="py-2 px-2">Observaciones</th>
-            </tr>
-          </thead>
-          <tbody id="mtPulleysBody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- TABLA 2: MOTOR Y REDUCTOR POR PUNTOS -->
-    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-sm font-extrabold text-slate-900"><i class="fa-solid fa-gears text-amber-600 mr-1.5"></i>Registro por Puntos — Motor y Reductor</h2>
-          <p class="text-[11px] text-slate-500">Evaluación automática ISO + tendencia vs. medición anterior y sugerencia de aviso <strong>A1 / A2</strong>.</p>
-        </div>
-        <button id="mtAddPointBtn" data-roles="administrador,analista" type="button" class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
-          <i class="fa-solid fa-plus mr-1"></i>Agregar Punto
-        </button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
-          <thead>
-            <tr class="border-b border-slate-200 text-[11px] text-slate-600 bg-slate-50">
-              <th class="py-2 px-2">Componente</th>
-              <th class="py-2 px-2">Punto</th>
-              <th class="py-2 px-2 text-center">Valor Global (mm/s)</th>
-              <th class="py-2 px-2 text-center">Tendencia</th>
-              <th class="py-2 px-2 text-center">Temperatura (°C)</th>
-              <th class="py-2 px-2 text-center">Estado / Aviso SAP</th>
-              <th class="py-2 px-2">Observaciones</th>
-            </tr>
-          </thead>
-          <tbody id="mtPointsBody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </section>
+    <!-- SECCIONES DINÁMICAS (Mismo diseño de tablas/componentes que el Excel) -->
+    <div id="mtSectionsContainer" class="space-y-5"></div>
 
     <!-- GRÁFICO DE TENDENCIA HISTÓRICA POR PUNTO -->
     <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
@@ -235,6 +178,6 @@
 
   </main>
 
-  <script type="module" src="./js/mediciones-tag.js?v=2026-12-09p"></script>
+  <script type="module" src="./js/mediciones-tag.js?v=2026-12-10a"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // ============================================================================
 // Mediciones por TAG (Vibraciones, Temperatura y CF+) — MONCON Suite
+// Motor dinámico multi-equipo / multi-componente fiel al diseño del Excel
 // L/A = Lado Derecho · L/B = Lado Izquierdo · Avisos SAP: A1 y A2
 // ============================================================================
 
@@ -27,12 +28,12 @@ const SEVERITY_RULES = {
 };
 
 const DEFAULT_PULLEYS = [
-  { item: 1, elemento: 'Motriz' },
-  { item: 2, elemento: 'Defl. Tensor' },
-  { item: 3, elemento: 'Tensora' },
-  { item: 4, elemento: 'Defl. Tensor' },
-  { item: 5, elemento: 'Defl. Cola' },
-  { item: 6, elemento: 'Cola' }
+  { item: '1', elemento: 'Motriz' },
+  { item: '2', elemento: 'Defl. Tensor' },
+  { item: '3', elemento: 'Tensora' },
+  { item: '4', elemento: 'Defl. Tensor' },
+  { item: '5', elemento: 'Defl. Cola' },
+  { item: '6', elemento: 'Cola' }
 ];
 
 const DEFAULT_POINTS = [
@@ -59,18 +60,29 @@ function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
 }
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function parseNum(v) {
   if (v === null || v === undefined) return null;
   const s = String(v).trim().replace(',', '.');
-  if (!s || /^s\/m$/i.test(s) || s === '-') return null;
-  const n = Number(s);
+  if (!s || /^s\/m$/i.test(s) || s === '-' || /^n\/a$/i.test(s)) return null;
+  const cleaned = s.replace(/\s*(mm\/s|°c|c|ge|cf\+?)\s*$/i, '');
+  const n = Number(cleaned);
   return Number.isFinite(n) ? n : null;
 }
 
 function evalMetric(type, val, groupKey = 'G2') {
   const n = parseNum(val);
   if (n === null) return { level: 0, state: 'S/M', sap: 'Sin aviso', cls: '' };
-  const r = (SEVERITY_RULES[groupKey] || SEVERITY_RULES.G2)[type];
+  const rulesGroup = SEVERITY_RULES[groupKey] || SEVERITY_RULES.G2;
+  const r = rulesGroup[type];
+  if (!r) return { level: 0, state: '—', sap: 'Sin aviso', cls: '' };
   if (n <= r.bueno) return { level: 1, state: 'Bueno', sap: 'Sin aviso', cls: 'sev-bueno' };
   if (n <= r.satisf) return { level: 2, state: type === 'temp' ? 'Precaución' : 'Satisfactorio', sap: 'Monitoreo', cls: 'sev-satisfactorio' };
   if (n <= r.insat) return { level: 3, state: type === 'temp' ? 'Alerta' : 'Insatisfactorio', sap: 'A1 (A1-3/4/5)', cls: 'sev-insatisfactorio' };
@@ -80,33 +92,161 @@ function evalMetric(type, val, groupKey = 'G2') {
 function trendBadge(curVal, prevVal) {
   const c = parseNum(curVal);
   const p = parseNum(prevVal);
-  if (c === null || p === null || p === 0) return '<span class="text-slate-500 text-[10px]">—</span>';
+  if (c === null || p === null || p === 0) return '<span class="text-slate-400 text-[10px]">—</span>';
   const pct = Math.round(((c - p) / p) * 100);
-  if (pct >= 15) return `<span class="text-rose-400 font-bold text-[10px]" title="Subió desde ${p}">▲ +${pct}%</span>`;
-  if (pct <= -15) return `<span class="text-emerald-400 font-bold text-[10px]" title="Bajó desde ${p}">▼ ${pct}%</span>`;
-  return `<span class="text-slate-400 text-[10px]" title="Estable vs ${p}">▬ ${pct >= 0 ? '+' : ''}${pct}%</span>`;
+  if (pct >= 15) return `<span class="text-rose-600 font-bold text-[10px]" title="Subió desde ${p}">▲ +${pct}%</span>`;
+  if (pct <= -15) return `<span class="text-emerald-600 font-bold text-[10px]" title="Bajó desde ${p}">▼ ${pct}%</span>`;
+  return `<span class="text-slate-500 text-[10px]" title="Estable vs ${p}">▬ ${pct >= 0 ? '+' : ''}${pct}%</span>`;
 }
 
 function renderSeverityReference() {
   const g = $('mtGrupoIso').value || 'G2';
   const r = SEVERITY_RULES[g] || SEVERITY_RULES.G2;
   $('mtSeverityRef').innerHTML = `
-    <div><strong>${r.label} — Vibración (mm/s):</strong> &lt;${r.vib.bueno} Bueno · ${r.vib.bueno}–${r.vib.satisf} Satisf. · ${r.vib.satisf}–${r.vib.insat} Insat. (<span class="text-amber-300">A1</span>) · &gt;${r.vib.insat} Inacept. (<span class="text-rose-300">A2</span>)</div>
-    <div><strong>CF+ (Cojinetes):</strong> 1–5 Bueno · 6–10 Satisf. · 11–15 Insat. (<span class="text-amber-300">A1</span>) · &gt;15 Inacept. (<span class="text-rose-300">A2</span>)</div>
-    <div><strong>Temperatura (°C):</strong> ≤36 Bueno · 36–46 Precaución · 46–66 Alerta (<span class="text-amber-300">A1</span>) · &gt;66 Detención (<span class="text-rose-300">A2</span>)</div>
+    <div><strong>${r.label} — Vibración (mm/s):</strong> &lt;${r.vib.bueno} Bueno · ${r.vib.bueno}–${r.vib.satisf} Satisf. · ${r.vib.satisf}–${r.vib.insat} Insat. (<span class="text-amber-700 font-bold">A1</span>) · &gt;${r.vib.insat} Inacept. (<span class="text-rose-700 font-bold">A2</span>)</div>
+    <div><strong>CF+ (Cojinetes):</strong> 1–5 Bueno · 6–10 Satisf. · 11–15 Insat. (<span class="text-amber-700 font-bold">A1</span>) · &gt;15 Inacept. (<span class="text-rose-700 font-bold">A2</span>)</div>
+    <div><strong>Temperatura (°C):</strong> ≤36 Bueno · 36–46 Precaución · 46–66 Alerta (<span class="text-amber-700 font-bold">A1</span>) · &gt;66 Detención (<span class="text-rose-700 font-bold">A2</span>)</div>
   `;
+}
+
+// ============================================================================
+// Secciones por defecto y compatibilidad con registros antiguos (pulleys/points)
+// ============================================================================
+function buildDefaultSections() {
+  return [
+    {
+      id: 'sec-pulleys',
+      title: 'Registro Vibraciones y Temperaturas — Pulleys / Descansos',
+      columns: [
+        { key: 'item', group: '', label: 'N°', type: 'text', width: 'w-12' },
+        { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
+        { key: 'laVib', group: 'L/A (Der)', label: 'mm/s', type: 'vib' },
+        { key: 'laTemp', group: 'L/A (Der)', label: '°C', type: 'temp' },
+        { key: 'laCf', group: 'L/A (Der)', label: 'CF+', type: 'cf' },
+        { key: 'lbVib', group: 'L/B (Izq)', label: 'mm/s', type: 'vib' },
+        { key: 'lbTemp', group: 'L/B (Izq)', label: '°C', type: 'temp' },
+        { key: 'lbCf', group: 'L/B (Izq)', label: 'CF+', type: 'cf' },
+        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
+        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
+      ],
+      rows: DEFAULT_PULLEYS.map((p) => ({
+        item: p.item, elemento: p.elemento,
+        laVib: '', laTemp: '', laCf: '',
+        lbVib: '', lbTemp: '', lbCf: '',
+        aviso: '', obs: ''
+      }))
+    },
+    {
+      id: 'sec-points',
+      title: 'Registro por Puntos — Motor y Reductor',
+      columns: [
+        { key: 'componente', group: '', label: 'Componente', type: 'text' },
+        { key: 'punto', group: '', label: 'Punto', type: 'text' },
+        { key: 'vib', group: '', label: 'Valor Global (mm/s)', type: 'vib' },
+        { key: 'temp', group: '', label: 'Temperatura (°C)', type: 'temp' },
+        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
+        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
+      ],
+      rows: DEFAULT_POINTS.map(([componente, punto]) => ({
+        componente, punto, vib: '', temp: '', aviso: '', obs: ''
+      }))
+    }
+  ];
+}
+
+function ensureSections(rec) {
+  if (!rec) return;
+  if (Array.isArray(rec.sections) && rec.sections.length) return;
+
+  const sections = [];
+  if (Array.isArray(rec.pulleys) && rec.pulleys.length) {
+    sections.push({
+      id: 'sec-pulleys',
+      title: 'Registro Vibraciones y Temperaturas — Pulleys / Descansos',
+      columns: [
+        { key: 'item', group: '', label: 'N°', type: 'text', width: 'w-12' },
+        { key: 'elemento', group: '', label: 'Elemento', type: 'text' },
+        { key: 'laVib', group: 'L/A (Der)', label: 'mm/s', type: 'vib' },
+        { key: 'laTemp', group: 'L/A (Der)', label: '°C', type: 'temp' },
+        { key: 'laCf', group: 'L/A (Der)', label: 'CF+', type: 'cf' },
+        { key: 'lbVib', group: 'L/B (Izq)', label: 'mm/s', type: 'vib' },
+        { key: 'lbTemp', group: 'L/B (Izq)', label: '°C', type: 'temp' },
+        { key: 'lbCf', group: 'L/B (Izq)', label: 'CF+', type: 'cf' },
+        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
+        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
+      ],
+      rows: rec.pulleys.map((p, idx) => ({
+        item: String(p.item ?? idx + 1),
+        elemento: p.elemento || '',
+        laVib: p.laVib ?? '', laTemp: p.laTemp ?? '', laCf: p.laCf ?? '',
+        lbVib: p.lbVib ?? '', lbTemp: p.lbTemp ?? '', lbCf: p.lbCf ?? '',
+        aviso: p.aviso || '', obs: p.obs || ''
+      }))
+    });
+  }
+  if (Array.isArray(rec.points) && rec.points.length) {
+    sections.push({
+      id: 'sec-points',
+      title: 'Registro por Puntos — Motor y Reductor',
+      columns: [
+        { key: 'componente', group: '', label: 'Componente', type: 'text' },
+        { key: 'punto', group: '', label: 'Punto', type: 'text' },
+        { key: 'vib', group: '', label: 'Valor Global (mm/s)', type: 'vib' },
+        { key: 'temp', group: '', label: 'Temperatura (°C)', type: 'temp' },
+        { key: 'aviso', group: '', label: 'Aviso SAP', type: 'aviso' },
+        { key: 'obs', group: '', label: 'Observaciones', type: 'obs' }
+      ],
+      rows: rec.points.map((pt) => ({
+        componente: pt.componente || '',
+        punto: pt.punto || '',
+        vib: pt.vib ?? '',
+        temp: pt.temp ?? '',
+        aviso: pt.aviso || '',
+        obs: pt.obs || ''
+      }))
+    });
+  }
+  rec.sections = sections.length ? sections : buildDefaultSections();
+}
+
+function getRowIdentity(sec, row, idx) {
+  const textCols = (sec.columns || []).filter((c) => c.type === 'text');
+  const parts = textCols.map((c) => String(row[c.key] || '').trim()).filter(Boolean);
+  return parts.length ? parts.join(' — ') : `Fila ${idx + 1}`;
+}
+
+function findPrevRow(prevRec, secIdx, sec, row, rowIdx) {
+  if (!prevRec) return null;
+  ensureSections(prevRec);
+  const prevSec = (prevRec.sections || []).find((s) => s.title === sec.title) || (prevRec.sections || [])[secIdx];
+  if (!prevSec || !Array.isArray(prevSec.rows)) return null;
+  const id = getRowIdentity(sec, row, rowIdx).toLowerCase();
+  const byId = prevSec.rows.find((r, i) => getRowIdentity(prevSec, r, i).toLowerCase() === id);
+  return byId || prevSec.rows[rowIdx] || null;
 }
 
 function createBlankRecord(mh, template = null) {
   const today = new Date();
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const pulleys = template && Array.isArray(template.pulleys) && template.pulleys.length
-    ? template.pulleys.map((p, idx) => ({ item: p.item || idx + 1, elemento: p.elemento, laVib: '', laTemp: '', laCf: '', lbVib: '', lbTemp: '', lbCf: '', aviso: '', obs: '' }))
-    : DEFAULT_PULLEYS.map((p) => ({ ...p, laVib: '', laTemp: '', laCf: '', lbVib: '', lbTemp: '', lbCf: '', aviso: '', obs: '' }));
 
-  const points = template && Array.isArray(template.points) && template.points.length
-    ? template.points.map((pt) => ({ componente: pt.componente, punto: pt.punto, vib: '', temp: '', aviso: '', obs: '' }))
-    : DEFAULT_POINTS.map(([componente, punto]) => ({ componente, punto, vib: '', temp: '', aviso: '', obs: '' }));
+  let sections;
+  if (template) {
+    ensureSections(template);
+    sections = (template.sections || []).map((sec, sIdx) => ({
+      id: sec.id || `sec-${sIdx}`,
+      title: sec.title || `Tabla ${sIdx + 1}`,
+      columns: (sec.columns || []).map((c) => ({ ...c })),
+      rows: (sec.rows || []).map((r) => {
+        const blank = {};
+        (sec.columns || []).forEach((c) => {
+          blank[c.key] = c.type === 'text' ? (r[c.key] ?? '') : '';
+        });
+        return blank;
+      })
+    }));
+  } else {
+    sections = buildDefaultSections();
+  }
 
   return {
     id: `M-${Date.now()}`,
@@ -119,46 +259,41 @@ function createBlankRecord(mh, template = null) {
     instrumento: 'Fluke 805 FC / HIKMICRO G31',
     medidoPor: (window.MonconAuth && window.MonconAuth.profile && window.MonconAuth.profile.nombre) || '',
     evento: '',
-    pulleys,
-    points,
+    sections,
     updatedAt: Date.now()
   };
 }
 
+// ============================================================================
+// Evaluación Automática (Veredicto A1 / A2)
+// ============================================================================
 function evaluateVerdict() {
   if (!activeRecord) return;
+  ensureSections(activeRecord);
   const g = $('mtGrupoIso').value || 'G2';
   let maxLevel = 0;
   let a1Count = 0;
   let a2Count = 0;
   let sharpRiseCount = 0;
 
-  const checkVal = (type, cur, prev) => {
-    const ev = evalMetric(type, cur, g);
-    if (ev.level > maxLevel) maxLevel = ev.level;
-    if (ev.level === 3) a1Count++;
-    if (ev.level === 4) a2Count++;
-    const c = parseNum(cur);
-    const p = parseNum(prev);
-    if (c !== null && p !== null && p > 0 && ((c - p) / p) >= 0.30 && ev.level >= 2) {
-      sharpRiseCount++;
-    }
-  };
-
-  (activeRecord.pulleys || []).forEach((p, idx) => {
-    const prevP = prevRecord && prevRecord.pulleys && prevRecord.pulleys[idx];
-    checkVal('vib', p.laVib, prevP && prevP.laVib);
-    checkVal('temp', p.laTemp, prevP && prevP.laTemp);
-    checkVal('cf', p.laCf, prevP && prevP.laCf);
-    checkVal('vib', p.lbVib, prevP && prevP.lbVib);
-    checkVal('temp', p.lbTemp, prevP && prevP.lbTemp);
-    checkVal('cf', p.lbCf, prevP && prevP.lbCf);
-  });
-
-  (activeRecord.points || []).forEach((pt) => {
-    const prevPt = prevRecord && prevRecord.points && prevRecord.points.find((x) => x.punto === pt.punto && x.componente === pt.componente);
-    checkVal('vib', pt.vib, prevPt && prevPt.vib);
-    checkVal('temp', pt.temp, prevPt && prevPt.temp);
+  (activeRecord.sections || []).forEach((sec, sIdx) => {
+    const metricCols = (sec.columns || []).filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
+    (sec.rows || []).forEach((row, rIdx) => {
+      const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+      metricCols.forEach((col) => {
+        const cur = row[col.key];
+        const prev = prevRow ? prevRow[col.key] : null;
+        const ev = evalMetric(col.type, cur, g);
+        if (ev.level > maxLevel) maxLevel = ev.level;
+        if (ev.level === 3) a1Count++;
+        if (ev.level === 4) a2Count++;
+        const c = parseNum(cur);
+        const p = parseNum(prev);
+        if (c !== null && p !== null && p > 0 && ((c - p) / p) >= 0.30 && ev.level >= 2) {
+          sharpRiseCount++;
+        }
+      });
+    });
   });
 
   const banner = $('mtVerdictBanner');
@@ -167,152 +302,259 @@ function evaluateVerdict() {
   const badge = $('mtVerdictBadge');
 
   if (a2Count > 0) {
-    banner.className = 'rounded-xl border border-rose-500/50 bg-rose-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-rose-900 mt-0.5';
     title.textContent = 'AMERITA INFORME URGENTE — Aviso SAP A2';
+    sub.className = 'text-xs text-rose-700 mt-0.5';
     sub.textContent = `${a2Count} medición(es) en nivel Inaceptable/Detención${a1Count ? ` y ${a1Count} en nivel A1` : ''}. Emitir informe técnico OM y aviso A2.`;
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
     badge.textContent = 'INFORME URGENTE · A2';
   } else if (a1Count > 0 || sharpRiseCount > 0) {
-    banner.className = 'rounded-xl border border-amber-500/50 bg-amber-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
     title.textContent = 'AMERITA INFORME / SEGUIMIENTO — Aviso SAP A1';
+    sub.className = 'text-xs text-amber-800 mt-0.5';
     sub.textContent = `${a1Count} punto(s) en Insatisfactorio/Alerta${sharpRiseCount ? ` y ${sharpRiseCount} alza(s) brusca(s) ≥30%` : ''}. Evaluar informe OM y acotar ciclo.`;
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
     badge.textContent = 'AMERITA INFORME · A1';
   } else if (maxLevel > 0) {
-    banner.className = 'rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
     title.textContent = 'NO AMERITA INFORME — Valores en rango normal';
+    sub.className = 'text-xs text-emerald-700 mt-0.5';
     sub.textContent = 'Mantener monitoreo de acuerdo a ciclo normal de medición (Sin aviso SAP).';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
     badge.textContent = 'SIN AVISO · CICLO NORMAL';
   } else {
-    banner.className = 'rounded-xl border border-slate-700 bg-slate-950/80 p-3.5 flex flex-wrap items-center justify-between gap-3';
-    title.textContent = `${currentMh || 'Equipo'} — Ingresa mediciones`;
-    sub.textContent = 'Completa los valores de Pulleys, Motor o Reductor para evaluar severidad y tendencia.';
-    badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-800 text-slate-300 border border-slate-700';
+    banner.className = 'rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
+    title.className = 'text-base font-extrabold text-slate-900 mt-0.5';
+    title.textContent = `${currentMh || 'Equipo'} — Ingresa mediciones o carga un Excel`;
+    sub.className = 'text-xs text-slate-500 mt-0.5';
+    sub.textContent = 'Los umbrales ISO, CF+, temperatura y tendencia se evalúan en tiempo real.';
+    badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700';
     badge.textContent = 'SIN DATOS';
   }
 }
 
+// ============================================================================
+// Renderizado Dinámico de Secciones (fiel al diseño del Excel)
+// ============================================================================
+function buildSectionThead(columns, hasAvisoCol) {
+  const hasGroups = columns.some((c) => c.group && c.group.trim() !== '');
+  if (!hasGroups) {
+    const ths = columns.map((c) => {
+      const align = (c.type === 'vib' || c.type === 'temp' || c.type === 'cf' || c.type === 'aviso') ? 'text-center' : 'text-left';
+      return `<th class="py-2 px-2 ${align} border-b border-slate-200 whitespace-nowrap">${escapeHtml(c.label)}</th>`;
+    }).join('');
+    const extraEstado = hasAvisoCol ? '' : '<th class="py-2 px-2 text-center border-b border-slate-200 whitespace-nowrap">Estado / SAP</th>';
+    return `<tr class="text-[11px] font-bold text-slate-600 bg-slate-50">${ths}${extraEstado}<th class="py-2 px-1 border-b border-slate-200 w-8"></th></tr>`;
+  }
+
+  // Cabecera agrupada de 2 filas (igual que el Excel con celdas combinadas)
+  const row1 = [];
+  const row2 = [];
+  let i = 0;
+  while (i < columns.length) {
+    const col = columns[i];
+    if (!col.group) {
+      const align = (col.type === 'vib' || col.type === 'temp' || col.type === 'cf' || col.type === 'aviso') ? 'text-center' : 'text-left';
+      row1.push(`<th rowspan="2" class="py-2 px-2 ${align} border-b border-r border-slate-200 whitespace-nowrap">${escapeHtml(col.label)}</th>`);
+      i++;
+    } else {
+      const grp = col.group;
+      let span = 0;
+      while (i + span < columns.length && columns[i + span].group === grp) {
+        row2.push(`<th class="py-1.5 px-1.5 text-center border-b border-r border-slate-200 whitespace-nowrap">${escapeHtml(columns[i + span].label)}</th>`);
+        span++;
+      }
+      row1.push(`<th colspan="${span}" class="py-1.5 px-2 text-center border-b border-r border-slate-200 bg-slate-100/80 font-extrabold text-slate-700">${escapeHtml(grp)}</th>`);
+      i += span;
+    }
+  }
+  if (!hasAvisoCol) {
+    row1.push('<th rowspan="2" class="py-2 px-2 text-center border-b border-r border-slate-200 whitespace-nowrap">Estado / SAP</th>');
+  }
+  row1.push('<th rowspan="2" class="py-2 px-1 border-b border-slate-200 w-8"></th>');
+
+  return `
+    <tr class="text-[11px] font-bold text-slate-600 bg-slate-50">${row1.join('')}</tr>
+    <tr class="text-[10px] font-bold text-slate-500 bg-slate-50">${row2.join('')}</tr>
+  `;
+}
+
 function renderTables() {
-  if (!activeRecord) return;
+  const container = $('mtSectionsContainer');
+  if (!container || !activeRecord) return;
+  ensureSections(activeRecord);
   const g = $('mtGrupoIso').value || 'G2';
+  container.innerHTML = '';
 
-  // Pulleys
-  const pBody = $('mtPulleysBody');
-  pBody.innerHTML = '';
-  (activeRecord.pulleys || []).forEach((p, idx) => {
-    const prevP = prevRecord && prevRecord.pulleys && prevRecord.pulleys[idx];
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-800/30';
+  (activeRecord.sections || []).forEach((sec, sIdx) => {
+    const cols = sec.columns || [];
+    const rows = sec.rows || [];
+    const hasAvisoCol = cols.some((c) => c.type === 'aviso');
+    const metricCols = cols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
 
-    const cellInput = (field, type, prevVal) => {
-      const ev = evalMetric(type, p[field], g);
-      const trB = trendBadge(p[field], prevVal);
-      return `<td class="py-1.5 px-1 text-center">
-        <input data-pidx="${idx}" data-pfield="${field}" value="${p[field] ?? ''}" placeholder="S/M"
-          class="val-input rounded-lg bg-slate-950 border border-slate-700 px-1.5 py-1 text-xs ${ev.cls}" />
-        <div class="mt-0.5">${trB}</div>
+    const sectionEl = document.createElement('section');
+    sectionEl.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3';
+
+    const rowsHtml = rows.map((row, rIdx) => {
+      const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+      let maxSev = 0;
+      let worstEv = { level: 0, state: 'S/M', sap: '', cls: '' };
+
+      metricCols.forEach((mc) => {
+        const ev = evalMetric(mc.type, row[mc.key], g);
+        if (ev.level > maxSev) {
+          maxSev = ev.level;
+          worstEv = ev;
+        }
+      });
+      const sugSap = maxSev === 4 ? 'A2' : (maxSev === 3 ? 'A1' : '—');
+
+      const tds = cols.map((col) => {
+        const val = row[col.key] ?? '';
+        if (col.type === 'vib' || col.type === 'temp' || col.type === 'cf') {
+          const ev = evalMetric(col.type, val, g);
+          const trB = trendBadge(val, prevRow ? prevRow[col.key] : null);
+          return `<td class="py-1.5 px-1 text-center align-top">
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="S/M"
+              class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
+            <div class="mt-0.5">${trB}</div>
+          </td>`;
+        }
+        if (col.type === 'aviso') {
+          return `<td class="py-1.5 px-1.5 text-center align-top">
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="${sugSap}"
+              class="w-20 rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-center font-semibold text-amber-800 focus:outline-none focus:border-blue-500" />
+          </td>`;
+        }
+        if (col.type === 'obs') {
+          return `<td class="py-1.5 px-1.5 align-top">
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="Observaciones..."
+              class="w-full min-w-[140px] rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+          </td>`;
+        }
+        // text (componente, elemento, punto, item)
+        const isNarrow = col.width === 'w-12' || /^(n°|item|#)$/i.test(col.label);
+        return `<td class="py-1.5 px-1.5 align-top">
+          <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}"
+            class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" />
+        </td>`;
+      }).join('');
+
+      const extraEstado = hasAvisoCol ? '' : `<td class="py-1.5 px-2 text-center align-top">
+        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] border ${worstEv.cls || 'border-slate-200 text-slate-500 bg-slate-50'}">${worstEv.state}${worstEv.level >= 3 ? ' · ' + sugSap : ''}</span>
       </td>`;
-    };
 
-    const maxSev = Math.max(
-      evalMetric('vib', p.laVib, g).level, evalMetric('temp', p.laTemp, g).level, evalMetric('cf', p.laCf, g).level,
-      evalMetric('vib', p.lbVib, g).level, evalMetric('temp', p.lbTemp, g).level, evalMetric('cf', p.lbCf, g).level
-    );
-    const sugSap = maxSev === 4 ? 'A2' : (maxSev === 3 ? 'A1' : '—');
+      const delBtn = `<td class="py-1.5 px-1 text-center align-top">
+        <button type="button" data-del-sidx="${sIdx}" data-del-ridx="${rIdx}" title="Eliminar fila"
+          class="text-slate-400 hover:text-rose-600 p-1 rounded transition"><i class="fa-solid fa-xmark"></i></button>
+      </td>`;
 
-    tr.innerHTML = `
-      <td class="py-1.5 px-2 font-semibold text-white whitespace-nowrap">${idx + 1}. ${p.elemento}</td>
-      ${cellInput('laVib', 'vib', prevP && prevP.laVib)}
-      ${cellInput('laTemp', 'temp', prevP && prevP.laTemp)}
-      ${cellInput('laCf', 'cf', prevP && prevP.laCf)}
-      ${cellInput('lbVib', 'vib', prevP && prevP.lbVib)}
-      ${cellInput('lbTemp', 'temp', prevP && prevP.lbTemp)}
-      ${cellInput('lbCf', 'cf', prevP && prevP.lbCf)}
-      <td class="py-1.5 px-1.5 text-center">
-        <input data-pidx="${idx}" data-pfield="aviso" value="${p.aviso || ''}" placeholder="${sugSap}" class="w-20 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs text-center text-amber-200" />
-      </td>
-      <td class="py-1.5 px-1.5">
-        <input data-pidx="${idx}" data-pfield="obs" value="${p.obs || ''}" placeholder="Observaciones..." class="w-full min-w-[140px] rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs text-slate-200" />
-      </td>
+      return `<tr class="hover:bg-slate-50/80">${tds}${extraEstado}${delBtn}</tr>`;
+    }).join('');
+
+    sectionEl.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid ${sIdx === 0 ? 'fa-circle-nodes text-blue-600' : 'fa-gears text-amber-600'} mr-1.5"></i>${escapeHtml(sec.title || `Sección ${sIdx + 1}`)}
+            <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${rows.length} filas</span>
+          </h2>
+          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>. Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> comparan contra la medición anterior.</p>
+        </div>
+        <button type="button" data-add-row-sidx="${sIdx}" data-roles="administrador,analista"
+          class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
+          <i class="fa-solid fa-plus mr-1"></i>Agregar Fila
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+          <thead>${buildSectionThead(cols, hasAvisoCol)}</thead>
+          <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
+        </table>
+      </div>
     `;
-    pBody.appendChild(tr);
-  });
 
-  // Points (Motor / Reductor)
-  const ptBody = $('mtPointsBody');
-  ptBody.innerHTML = '';
-  (activeRecord.points || []).forEach((pt, idx) => {
-    const prevPt = prevRecord && prevRecord.points && prevRecord.points.find((x) => x.punto === pt.punto && x.componente === pt.componente);
-    const evVib = evalMetric('vib', pt.vib, g);
-    const evTemp = evalMetric('temp', pt.temp, g);
-    const worst = evVib.level >= evTemp.level ? evVib : evTemp;
-
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-800/30';
-    tr.innerHTML = `
-      <td class="py-1.5 px-2 font-semibold text-slate-300">${pt.componente}</td>
-      <td class="py-1.5 px-2 font-bold text-white">${pt.punto}</td>
-      <td class="py-1.5 px-2 text-center">
-        <input data-ptidx="${idx}" data-ptfield="vib" value="${pt.vib ?? ''}" placeholder="S/M" class="val-input rounded-lg bg-slate-950 border border-slate-700 px-1.5 py-1 text-xs ${evVib.cls}" />
-      </td>
-      <td class="py-1.5 px-2 text-center">${trendBadge(pt.vib, prevPt && prevPt.vib)}</td>
-      <td class="py-1.5 px-2 text-center">
-        <input data-ptidx="${idx}" data-ptfield="temp" value="${pt.temp ?? ''}" placeholder="S/M" class="val-input rounded-lg bg-slate-950 border border-slate-700 px-1.5 py-1 text-xs ${evTemp.cls}" />
-      </td>
-      <td class="py-1.5 px-2 text-center">
-        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] border ${worst.cls || 'border-slate-700 text-slate-400'}">${worst.state}${worst.level >= 3 ? ' · ' + worst.sap : ''}</span>
-      </td>
-      <td class="py-1.5 px-2">
-        <input data-ptidx="${idx}" data-ptfield="obs" value="${pt.obs || ''}" placeholder="Observaciones..." class="w-full min-w-[150px] rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-xs text-slate-200" />
-      </td>
-    `;
-    ptBody.appendChild(tr);
+    container.appendChild(sectionEl);
   });
 
   // Bind inputs
-  pBody.querySelectorAll('input').forEach((inp) => {
+  container.querySelectorAll('input[data-sidx]').forEach((inp) => {
     inp.addEventListener('change', () => {
-      const idx = Number(inp.dataset.pidx);
-      activeRecord.pulleys[idx][inp.dataset.pfield] = inp.value.trim();
+      const sIdx = Number(inp.dataset.sidx);
+      const rIdx = Number(inp.dataset.ridx);
+      const cKey = inp.dataset.ckey;
+      activeRecord.sections[sIdx].rows[rIdx][cKey] = inp.value.trim();
       renderTables();
       evaluateVerdict();
+      populateChartPointSelector();
       renderChart();
     });
   });
 
-  ptBody.querySelectorAll('input').forEach((inp) => {
-    inp.addEventListener('change', () => {
-      const idx = Number(inp.dataset.ptidx);
-      activeRecord.points[idx][inp.dataset.ptfield] = inp.value.trim();
+  // Bind add row
+  container.querySelectorAll('button[data-add-row-sidx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sIdx = Number(btn.dataset.addRowSidx);
+      const sec = activeRecord.sections[sIdx];
+      const newRow = {};
+      (sec.columns || []).forEach((c) => { newRow[c.key] = ''; });
+      sec.rows.push(newRow);
+      renderTables();
+      populateChartPointSelector();
+    });
+  });
+
+  // Bind delete row
+  container.querySelectorAll('button[data-del-sidx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sIdx = Number(btn.dataset.delSidx);
+      const rIdx = Number(btn.dataset.delRidx);
+      activeRecord.sections[sIdx].rows.splice(rIdx, 1);
       renderTables();
       evaluateVerdict();
+      populateChartPointSelector();
       renderChart();
     });
   });
 }
 
+// ============================================================================
+// Gráfico de Tendencia Histórica (dinámico para cualquier componente/columna)
+// ============================================================================
 function populateChartPointSelector() {
   const sel = $('mtChartPoint');
   if (!sel || !activeRecord) return;
+  ensureSections(activeRecord);
   const prevChoice = sel.value;
   sel.innerHTML = '';
 
-  (activeRecord.points || []).forEach((pt) => {
-    const opt = document.createElement('option');
-    opt.value = `PT::${pt.componente}::${pt.punto}`;
-    opt.textContent = `${pt.componente} — ${pt.punto}`;
-    sel.appendChild(opt);
-  });
-  (activeRecord.pulleys || []).forEach((p, idx) => {
-    const optA = document.createElement('option');
-    optA.value = `PL::${idx}::LA`;
-    optA.textContent = `Pulley ${p.elemento} — L/A (Derecho)`;
-    sel.appendChild(optA);
-    const optB = document.createElement('option');
-    optB.value = `PL::${idx}::LB`;
-    optB.textContent = `Pulley ${p.elemento} — L/B (Izquierdo)`;
-    sel.appendChild(optB);
+  (activeRecord.sections || []).forEach((sec, sIdx) => {
+    const groups = new Set();
+    (sec.columns || []).forEach((c) => {
+      if (c.type === 'vib' || c.type === 'temp' || c.type === 'cf') {
+        groups.add(c.group || '');
+      }
+    });
+    const groupList = Array.from(groups);
+    (sec.rows || []).forEach((row, rIdx) => {
+      const label = getRowIdentity(sec, row, rIdx);
+      if (groupList.length <= 1) {
+        const opt = document.createElement('option');
+        opt.value = `SEC::${sIdx}::${rIdx}::${groupList[0] || ''}`;
+        opt.textContent = `${label}`;
+        sel.appendChild(opt);
+      } else {
+        groupList.forEach((grp) => {
+          const opt = document.createElement('option');
+          opt.value = `SEC::${sIdx}::${rIdx}::${grp}`;
+          opt.textContent = grp ? `${label} — ${grp}` : label;
+          sel.appendChild(opt);
+        });
+      }
+    });
   });
 
   if (prevChoice && Array.from(sel.options).some((o) => o.value === prevChoice)) {
@@ -333,21 +575,27 @@ function renderChart() {
   if (!ordered.some((r) => r.id === activeRecord.id)) ordered.push(activeRecord);
   ordered.sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
 
+  const [, sIdxStr, rIdxStr, grpName] = key.split('::');
+  const sIdx = Number(sIdxStr);
+  const rIdx = Number(rIdxStr);
+  const activeSec = (activeRecord.sections || [])[sIdx];
+  const activeRow = activeSec && activeSec.rows && activeSec.rows[rIdx];
+  const targetIdentity = activeSec && activeRow ? getRowIdentity(activeSec, activeRow, rIdx).toLowerCase() : '';
+
   const labels = [];
   const values = [];
+
   ordered.forEach((rec) => {
+    ensureSections(rec);
     let val = null;
-    if (key.startsWith('PT::')) {
-      const [, comp, ptName] = key.split('::');
-      const found = (rec.points || []).find((x) => x.componente === comp && x.punto === ptName);
-      if (found) val = metric === 'temp' ? parseNum(found.temp) : (metric === 'vib' ? parseNum(found.vib) : null);
-    } else if (key.startsWith('PL::')) {
-      const [, idxStr, side] = key.split('::');
-      const p = (rec.pulleys || [])[Number(idxStr)];
-      if (p) {
-        const prefix = side === 'LA' ? 'la' : 'lb';
-        const suf = metric === 'temp' ? 'Temp' : (metric === 'cf' ? 'Cf' : 'Vib');
-        val = parseNum(p[prefix + suf]);
+    if (activeSec) {
+      const sec = (rec.sections || []).find((s) => s.title === activeSec.title) || (rec.sections || [])[sIdx];
+      if (sec) {
+        const row = (sec.rows || []).find((r, i) => getRowIdentity(sec, r, i).toLowerCase() === targetIdentity) || (sec.rows || [])[rIdx];
+        if (row) {
+          const col = (sec.columns || []).find((c) => c.type === metric && (!grpName || c.group === grpName));
+          if (col) val = parseNum(row[col.key]);
+        }
       }
     }
     labels.push(rec.evento ? `${rec.fecha} (${rec.evento.slice(0, 14)})` : (rec.fecha || '—'));
@@ -363,8 +611,8 @@ function renderChart() {
         {
           label: $('mtChartPoint').selectedOptions[0]?.textContent || 'Punto',
           data: values,
-          borderColor: '#38bdf8',
-          backgroundColor: 'rgba(56, 189, 248, 0.15)',
+          borderColor: '#0284c7',
+          backgroundColor: 'rgba(2, 132, 199, 0.12)',
           tension: 0.25,
           fill: true,
           spanGaps: true,
@@ -373,7 +621,7 @@ function renderChart() {
         {
           label: `Límite A1 (${rules.satisf})`,
           data: labels.map(() => rules.satisf),
-          borderColor: '#f59e0b',
+          borderColor: '#d97706',
           borderDash: [6, 4],
           pointRadius: 0,
           borderWidth: 1.5
@@ -381,7 +629,7 @@ function renderChart() {
         {
           label: `Límite A2 (${rules.insat})`,
           data: labels.map(() => rules.insat),
-          borderColor: '#f43f5e',
+          borderColor: '#e11d48',
           borderDash: [6, 4],
           pointRadius: 0,
           borderWidth: 1.5
@@ -392,19 +640,25 @@ function renderChart() {
       responsive: true,
       maintainAspectRatio: false,
       devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-      plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: '#334155', font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } },
-        y: { beginAtZero: true, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } }
+        x: { ticks: { color: '#475569', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.2)' } },
+        y: { beginAtZero: true, ticks: { color: '#475569', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.2)' } }
       }
     }
   });
 }
 
+// ============================================================================
+// Carga / Guardado Firebase
+// ============================================================================
 function loadRecordIntoForm(rec) {
   activeRecord = JSON.parse(JSON.stringify(rec));
+  ensureSections(activeRecord);
+
   const idx = historyList.findIndex((r) => r.id === rec.id);
   prevRecord = idx >= 0 && idx + 1 < historyList.length ? historyList[idx + 1] : (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null);
+  if (prevRecord) ensureSections(prevRecord);
 
   $('mtGrupoIso').value = activeRecord.grupoIso || 'G2';
   if (activeRecord.area) $('mtArea').value = activeRecord.area;
@@ -491,9 +745,14 @@ async function saveCurrentRecord() {
   await selectEquipo(currentMh);
 }
 
-// Importador Excel (.xlsx/.xls) y CSV del formato histórico de Pulleys + Motor/Reductor
+// ============================================================================
+// Importador Inteligente de Excel (.xlsx/.xls) y CSV — Fiel al diseño del Excel
+// ============================================================================
 function normalizeExcelDate(val) {
   if (!val) return '';
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
+  }
   if (typeof val === 'number' && val > 20000 && val < 80000) {
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
     if (!Number.isNaN(d.getTime())) {
@@ -502,7 +761,7 @@ function normalizeExcelDate(val) {
   }
   const s = String(val).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (m) {
     const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
     return `${yyyy}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
@@ -510,7 +769,7 @@ function normalizeExcelDate(val) {
   return s;
 }
 
-function nextNonEmpty(row, startIdx, maxOffset = 4) {
+function nextNonEmpty(row, startIdx, maxOffset = 5) {
   for (let k = 1; k <= maxOffset; k++) {
     const v = row[startIdx + k];
     if (v !== undefined && v !== null && String(v).trim() !== '') return String(v).trim();
@@ -518,12 +777,294 @@ function nextNonEmpty(row, startIdx, maxOffset = 4) {
   return '';
 }
 
+function sheetToUnmergedGrid(ws) {
+  const grid = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  const merges = ws['!merges'] || [];
+  merges.forEach((m) => {
+    const topVal = grid[m.s.r] && grid[m.s.r][m.s.c];
+    if (topVal === undefined || topVal === null || String(topVal).trim() === '') return;
+    const isNumeric = typeof topVal === 'number' || /^\d+([.,]\d+)?$/.test(String(topVal).trim());
+    // Propagar merges horizontales (cabeceras agrupadas) y verticales en columnas de texto (nombres de componentes)
+    for (let r = m.s.r; r <= m.e.r; r++) {
+      if (!grid[r]) grid[r] = [];
+      for (let c = m.s.c; c <= m.e.c; c++) {
+        if (r === m.s.r && c === m.s.c) continue;
+        if (!isNumeric || r === m.s.r) {
+          if (grid[r][c] === undefined || grid[r][c] === '') {
+            grid[r][c] = topVal;
+          }
+        }
+      }
+    }
+  });
+  return grid.map((row) => (row || []).map((c) => {
+    if (c === null || c === undefined) return '';
+    if (typeof c === 'number') return c;
+    return String(c).trim();
+  }));
+}
+
+function classifyColumnType(groupText, labelText) {
+  const combined = `${groupText} ${labelText}`.toLowerCase();
+  if (/(°\s*c|temp|temperatura)/i.test(combined)) return 'temp';
+  if (/(cf\+|cf\b|cojinete|rodamiento|ge\b|acel)/i.test(combined)) return 'cf';
+  if (/(mm\/s|vib|vibraci[oó]n|vel|valor\s*global|global|rms|\bh\b|\bv\b|\ba\b|horiz|vert|axial)/i.test(combined)) return 'vib';
+  if (/(aviso|sap|estado|severidad|condici[oó]n)/i.test(combined)) return 'aviso';
+  if (/(obs|observaci|comentario|nota)/i.test(combined)) return 'obs';
+  return 'text';
+}
+
+function isHeaderKeyword(cellText) {
+  const s = String(cellText || '').trim();
+  if (!s || s.length > 45) return false;
+  return /^(item|n°|nro|#|elemento|componente|punto|posici[oó]n|descanso|pulley|polea|equipo|tag|mm\/s|vib.*|vibraci[oó]n|valor.*|global|rms|°c|temp.*|temperatura|cf\+?|ge|l\/a.*|l\/b.*|lado.*|aviso.*|sap|estado|severidad|obs.*|observaciones|esquema|h|v|a)$/i.test(s);
+}
+
+function isTableHeaderRow(row) {
+  let hits = 0;
+  let nonEmpty = 0;
+  for (let c = 0; c < row.length; c++) {
+    const v = String(row[c] ?? '').trim();
+    if (!v) continue;
+    nonEmpty++;
+    if (isHeaderKeyword(v)) hits++;
+  }
+  return nonEmpty >= 3 && hits >= 2;
+}
+
+function isSubHeaderRow(row) {
+  let metricHits = 0;
+  let nonEmpty = 0;
+  for (let c = 0; c < row.length; c++) {
+    const v = String(row[c] ?? '').trim();
+    if (!v) continue;
+    nonEmpty++;
+    if (/^(mm\/s|°c|temp|cf\+?|ge|vib|vel|h|v|a|rms|valor|aviso|obs)/i.test(v)) metricHits++;
+  }
+  return nonEmpty >= 2 && metricHits >= 2;
+}
+
+function isLegendOrFooterRow(joined) {
+  return /^(tabla\s+de\s+severidad|bueno\s*:|satisfactorio\s*:|insatisfactorio\s*:|inaceptable\s*:|simbolog[ií]a|leyenda|s\/m\s*=|l\/a\s*=)/i.test(joined.trim());
+}
+
+function isMetadataRow(joined) {
+  return /(fecha\s*(medici[oó]n)?\s*:?|orden\s+de\s+mantenimiento|n°\s*om\b|medido\s+por|n°\s*programa|instrumento\s*:)/i.test(joined);
+}
+
+function extractBlocksFromGrid(grid, sheetName, fallbackMh) {
+  const blocks = [];
+  let cur = null;
+  let detectedMh = fallbackMh || '';
+
+  const startNewBlock = () => {
+    if (cur && (cur.sections.length || cur.fecha || cur.om)) blocks.push(cur);
+    cur = {
+      id: `IMP-${Date.now()}-${blocks.length}-${Math.random().toString(36).slice(2, 6)}`,
+      equipo: detectedMh || 'MH0000',
+      area: $('mtArea').value || '',
+      grupoIso: $('mtGrupoIso').value || 'G2',
+      fecha: '',
+      programa: '',
+      om: '',
+      instrumento: 'Fluke 805 FC / HIKMICRO G31',
+      medidoPor: '',
+      evento: '',
+      sections: [],
+      updatedAt: Date.now()
+    };
+  };
+
+  let i = 0;
+  while (i < grid.length) {
+    const row = grid[i] || [];
+    const strRow = row.map((c) => String(c ?? '').trim());
+    const joined = strRow.filter(Boolean).join(' ').trim();
+
+    if (!joined) {
+      i++;
+      continue;
+    }
+
+    // Intentar detectar código MH en cualquier celda si aún no lo tenemos
+    if (!detectedMh || !MH_RE.test(detectedMh)) {
+      const mCell = joined.toUpperCase().match(/\bMH\d{3,6}[A-Z]?\b/);
+      if (mCell) detectedMh = mCell[0];
+    }
+
+    // Inicio explícito de bloque
+    if (/REGISTROS?\s+(DE\s+)?VIBRACIONES|MEDICIONES?\s+(DE\s+)?VIBRACIONES|PLANILLA\s+DE\s+MEDICI[OÓ]N/i.test(joined)) {
+      startNewBlock();
+      i++;
+      continue;
+    }
+
+    // Metadatos
+    if (/Fecha(\s+Medici[oó]n)?/i.test(joined) && !isTableHeaderRow(strRow)) {
+      if (!cur || cur.sections.length > 0) startNewBlock();
+      const fIdx = strRow.findIndex((c) => /Fecha(\s+Medici[oó]n)?/i.test(c));
+      if (fIdx >= 0) {
+        const rawF = nextNonEmpty(row, fIdx, 4);
+        if (rawF) cur.fecha = normalizeExcelDate(rawF);
+      }
+      const pIdx = strRow.findIndex((c) => /Programa|PMS/i.test(c));
+      if (pIdx >= 0) {
+        const rawP = nextNonEmpty(row, pIdx, 4);
+        if (rawP) cur.programa = String(rawP);
+      }
+      i++;
+      continue;
+    }
+
+    if (/Orden\s+de\s+Mantenimiento|\bOM\b/i.test(joined) && !isTableHeaderRow(strRow)) {
+      if (!cur) startNewBlock();
+      const oIdx = strRow.findIndex((c) => /Orden\s+de\s+Mantenimiento|\bOM\b/i.test(c));
+      if (oIdx >= 0) {
+        const rawOm = nextNonEmpty(row, oIdx, 4);
+        if (rawOm) cur.om = String(rawOm);
+      }
+      i++;
+      continue;
+    }
+
+    if (/Medido\s+por|T[eé]cnico|Inspector/i.test(joined) && !isTableHeaderRow(strRow)) {
+      if (!cur) startNewBlock();
+      const mIdx = strRow.findIndex((c) => /Medido\s+por|T[eé]cnico|Inspector/i.test(c));
+      if (mIdx >= 0) {
+        const rawM = nextNonEmpty(row, mIdx, 4);
+        if (rawM) cur.medidoPor = String(rawM);
+      }
+      i++;
+      continue;
+    }
+
+    if (/Instrumento/i.test(joined) && !isTableHeaderRow(strRow)) {
+      if (!cur) startNewBlock();
+      const insIdx = strRow.findIndex((c) => /Instrumento/i.test(c));
+      if (insIdx >= 0) {
+        const rawIns = nextNonEmpty(row, insIdx, 4);
+        if (rawIns) cur.instrumento = String(rawIns);
+      }
+      i++;
+      continue;
+    }
+
+    // Detectar cabecera de tabla (1 o 2 filas)
+    if (isTableHeaderRow(strRow)) {
+      if (!cur) startNewBlock();
+
+      // Título de sección: revisar la fila anterior si tenía texto corto no-metadato
+      let secTitle = '';
+      if (i > 0) {
+        const prevJoined = (grid[i - 1] || []).map((c) => String(c ?? '').trim()).filter(Boolean).join(' ').trim();
+        if (prevJoined && prevJoined.length <= 90 && !isMetadataRow(prevJoined) && !isTableHeaderRow(grid[i - 1])) {
+          secTitle = prevJoined;
+        }
+      }
+
+      const headerRow1 = strRow;
+      let headerRow2 = null;
+      let dataStart = i + 1;
+
+      if (i + 1 < grid.length && isSubHeaderRow((grid[i + 1] || []).map((c) => String(c ?? '').trim()))) {
+        headerRow2 = (grid[i + 1] || []).map((c) => String(c ?? '').trim());
+        dataStart = i + 2;
+      }
+
+      // Construir columnas dinámicas exactamente como vienen en el Excel
+      const maxCols = Math.max(headerRow1.length, headerRow2 ? headerRow2.length : 0);
+      const rawCols = [];
+      for (let c = 0; c < maxCols; c++) {
+        const h1 = headerRow1[c] || '';
+        const h2 = headerRow2 ? (headerRow2[c] || '') : '';
+        if (!h1 && !h2) continue;
+        // Ignorar columna "Esquema" puramente visual
+        if (/^esquema$/i.test(h1) && !h2) continue;
+
+        let group = '';
+        let label = '';
+        if (headerRow2 && h1 && h2 && h1.toLowerCase() !== h2.toLowerCase()) {
+          group = h1;
+          label = h2;
+        } else {
+          label = h2 || h1;
+        }
+
+        const type = classifyColumnType(group, label);
+        rawCols.push({ colIdx: c, key: `c${c}`, group, label, type });
+      }
+
+      // Leer todas las filas de datos bajo esta cabecera
+      const dataRows = [];
+      let blankStreak = 0;
+      let r = dataStart;
+      while (r < grid.length) {
+        const rArr = (grid[r] || []).map((c) => String(c ?? '').trim());
+        const rJoined = rArr.filter(Boolean).join(' ').trim();
+
+        if (!rJoined) {
+          blankStreak++;
+          if (blankStreak >= 2) break;
+          r++;
+          continue;
+        }
+        blankStreak = 0;
+
+        if (
+          /REGISTROS?\s+(DE\s+)?VIBRACIONES|MEDICIONES?\s+(DE\s+)?VIBRACIONES/i.test(rJoined) ||
+          isMetadataRow(rJoined) ||
+          isTableHeaderRow(rArr) ||
+          isLegendOrFooterRow(rJoined)
+        ) {
+          break;
+        }
+
+        const obj = {};
+        let hasAnyValue = false;
+        rawCols.forEach((col) => {
+          const val = rArr[col.colIdx] ?? '';
+          obj[col.key] = val;
+          if (val !== '') hasAnyValue = true;
+        });
+
+        if (hasAnyValue) {
+          dataRows.push(obj);
+        }
+        r++;
+      }
+
+      if (dataRows.length > 0 && rawCols.length >= 2) {
+        if (!secTitle) {
+          const hasPulleys = rawCols.some((c) => /l\/a|l\/b|elemento|pulley|descanso/i.test(`${c.group} ${c.label}`));
+          secTitle = hasPulleys
+            ? 'Registro Vibraciones y Temperaturas — Pulleys / Descansos'
+            : `Registro por Puntos (${sheetName || 'Excel'})`;
+        }
+        cur.sections.push({
+          id: `sec-${cur.sections.length}`,
+          title: secTitle,
+          columns: rawCols.map(({ key, group, label, type }) => ({ key, group, label, type })),
+          rows: dataRows
+        });
+      }
+
+      i = r;
+      continue;
+    }
+
+    i++;
+  }
+
+  if (cur && (cur.sections.length || cur.fecha || cur.om)) blocks.push(cur);
+  return { blocks, detectedMh };
+}
+
 async function handleCsvImport(e) {
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;
 
-  // Si no hay MH seleccionado aún, intentar extraerlo del nombre del archivo
+  // Intentar extraer MH del nombre del archivo si no hay uno seleccionado
   if (!currentMh || !MH_RE.test(currentMh)) {
     const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
     if (mFile) {
@@ -538,7 +1079,7 @@ async function handleCsvImport(e) {
     }
   }
 
-  let rows = [];
+  const allBlocks = [];
   try {
     if (/\.(xlsx|xls)$/i.test(file.name)) {
       if (typeof window.XLSX === 'undefined') {
@@ -548,12 +1089,24 @@ async function handleCsvImport(e) {
       const buf = await file.arrayBuffer();
       const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
       wb.SheetNames.forEach((sheetName) => {
-        const sheetRows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-        rows = rows.concat(sheetRows);
+        const ws = wb.Sheets[sheetName];
+        const grid = sheetToUnmergedGrid(ws);
+        const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, currentMh);
+        if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
+          currentMh = detectedMh;
+          $('mtEquipoInput').value = currentMh;
+        }
+        blocks.forEach((b) => allBlocks.push(b));
       });
     } else {
       const text = await file.text();
-      rows = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+      const grid = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+      const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, currentMh);
+      if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
+        currentMh = detectedMh;
+        $('mtEquipoInput').value = currentMh;
+      }
+      blocks.forEach((b) => allBlocks.push(b));
     }
   } catch (err) {
     console.error('Error leyendo Excel/CSV:', err);
@@ -561,116 +1114,9 @@ async function handleCsvImport(e) {
     return;
   }
 
-  const blocks = [];
-  let cur = null;
-  let lastComp = 'Motor';
-
-  for (let i = 0; i < rows.length; i++) {
-    const row = (rows[i] || []).map((c) => (c === null || c === undefined ? '' : String(c).trim()));
-    const joined = row.join(' ');
-    if (!joined.trim()) continue;
-
-    if (/REGISTROS?\s+VIBRACIONES/i.test(joined)) {
-      if (cur && (cur.fecha || cur.pulleys.length || cur.points.length)) blocks.push(cur);
-      cur = createBlankRecord(currentMh || 'MH0000');
-      cur.id = `IMP-${Date.now()}-${blocks.length}`;
-      cur.pulleys = [];
-      cur.points = [];
-      lastComp = 'Motor';
-      continue;
-    }
-
-    if (!cur) continue;
-
-    if (/Fecha\s+Medici[oó]n/i.test(joined)) {
-      const fIdx = row.findIndex((c) => /Fecha\s+Medici[oó]n/i.test(c));
-      if (fIdx >= 0) {
-        const rawF = nextNonEmpty(row, fIdx, 3);
-        if (rawF) cur.fecha = normalizeExcelDate(rawF);
-      }
-      const pIdx = row.findIndex((c) => /Programa/i.test(c));
-      if (pIdx >= 0) {
-        const rawP = nextNonEmpty(row, pIdx, 3);
-        if (rawP) cur.programa = rawP;
-      }
-      continue;
-    }
-
-    if (/Orden\s+de\s+Mantenimiento/i.test(joined)) {
-      const oIdx = row.findIndex((c) => /Orden\s+de\s+Mantenimiento/i.test(c));
-      if (oIdx >= 0) {
-        const rawOm = nextNonEmpty(row, oIdx, 3);
-        if (rawOm) cur.om = rawOm;
-      }
-      continue;
-    }
-
-    if (/Medido\s+por/i.test(joined)) {
-      const mIdx = row.findIndex((c) => /Medido\s+por/i.test(c));
-      if (mIdx >= 0) cur.medidoPor = nextNonEmpty(row, mIdx, 3);
-      continue;
-    }
-
-    // Detectar fila de Pulley: columna con dígito 1..9 seguida de nombre de elemento
-    let pulleyCol = -1;
-    for (let c = 1; c <= 6; c++) {
-      if (/^[1-9]$/.test(row[c] || '') && row[c + 1] && /[A-Za-zÁÉÍÓÚáéíóú]/.test(row[c + 1])) {
-        pulleyCol = c;
-        break;
-      }
-    }
-    if (pulleyCol >= 0) {
-      // Si aún no tenemos MH, intentar tomarlo de las columnas previas (ej: Área=52, Equipo=2705)
-      if ((!currentMh || !MH_RE.test(currentMh)) && /^\d{3,6}$/.test(row[pulleyCol - 2] || '')) {
-        currentMh = `MH${row[pulleyCol - 2]}`;
-        $('mtEquipoInput').value = currentMh;
-        cur.equipo = currentMh;
-      }
-      cur.pulleys.push({
-        item: Number(row[pulleyCol]),
-        elemento: row[pulleyCol + 1],
-        laVib: row[pulleyCol + 2] || '',
-        laTemp: row[pulleyCol + 3] || '',
-        laCf: row[pulleyCol + 4] || '',
-        lbVib: row[pulleyCol + 5] || '',
-        lbTemp: row[pulleyCol + 6] || '',
-        lbCf: row[pulleyCol + 7] || '',
-        aviso: row[pulleyCol + 8] || '',
-        obs: row[pulleyCol + 9] || ''
-      });
-      continue;
-    }
-
-    // Detectar fila de Punto Motor / Reductor (ej. M1H, G2V, G1..G6)
-    let ptCol = -1;
-    for (let c = 0; c <= 4; c++) {
-      if (/^[MG]\d{1,2}[HVA]?$/i.test(row[c] || '')) {
-        ptCol = c;
-        break;
-      }
-    }
-    if (ptCol >= 0) {
-      const ptCode = row[ptCol].toUpperCase();
-      const maybeComp = ptCol > 0 && row[ptCol - 1] ? row[ptCol - 1] : '';
-      if (maybeComp) lastComp = maybeComp;
-      else lastComp = ptCode.startsWith('M') ? 'Motor' : 'Reductor';
-
-      // Soporta tanto formato con columna Esquema vacía (ptCol+2) como sin Esquema (ptCol+1)
-      const offset = row[ptCol + 1] === '' ? 2 : 1;
-      cur.points.push({
-        componente: lastComp,
-        punto: ptCode,
-        vib: row[ptCol + offset] || '',
-        temp: row[ptCol + offset + 1] || '',
-        aviso: row[ptCol + offset + 2] || '',
-        obs: row[ptCol + offset + 3] || ''
-      });
-    }
-  }
-  if (cur && (cur.fecha || cur.pulleys.length || cur.points.length)) blocks.push(cur);
-
-  if (!blocks.length) {
-    notify('No se detectaron bloques "REGISTROS VIBRACIONES" válidos en el archivo.', 'warning');
+  const validBlocks = allBlocks.filter((b) => b.sections && b.sections.length > 0);
+  if (!validBlocks.length) {
+    notify('No se detectaron tablas de mediciones válidas en el archivo. Verifica que el Excel tenga encabezados de columnas (Elemento/Componente, mm/s, °C, etc.).', 'warning');
     return;
   }
 
@@ -679,30 +1125,33 @@ async function handleCsvImport(e) {
     return;
   }
 
-  blocks.forEach((b) => { b.equipo = currentMh; });
+  const totalRows = validBlocks.reduce((acc, b) => acc + b.sections.reduce((sAcc, s) => sAcc + s.rows.length, 0), 0);
+  validBlocks.forEach((b) => { b.equipo = currentMh; });
 
   try {
-    for (const b of blocks) {
+    for (const b of validBlocks) {
       await set(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`), b);
     }
-    notify(`Se importaron ${blocks.length} mediciones históricas para ${currentMh}.`, 'success');
+    notify(`Importado ${currentMh}: ${validBlocks.length} medición(es) histórica(s) y ${totalRows} fila(s) detectadas.`, 'success');
     await selectEquipo(currentMh);
   } catch (err) {
     console.error('Error guardando historial en Firebase:', err);
-    // Mostrar igual en pantalla aunque Firebase rechace por reglas
-    historyList = blocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    historyList = validBlocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
     refreshHistorySelect();
     loadRecordIntoForm(historyList[0]);
     const denied = /permission/i.test(String(err && err.message || ''));
     notify(
       denied
-        ? `Excel leído (${blocks.length} registros), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json en Firebase Console.`
-        : `Excel leído (${blocks.length} registros), pero hubo un error al guardar en Firebase.`,
+        ? `Excel leído (${validBlocks.length} registros, ${totalRows} filas), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json en Firebase Console.`
+        : `Excel leído (${validBlocks.length} registros, ${totalRows} filas), pero hubo un error al guardar en Firebase.`,
       'warning'
     );
   }
 }
 
+// ============================================================================
+// Inicialización del módulo
+// ============================================================================
 function initModule() {
   const areaSel = $('mtArea');
   areaSel.innerHTML = '<option value="">Seleccionar área...</option>';
@@ -732,8 +1181,8 @@ function initModule() {
     matches.forEach((mh) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'w-full text-left px-3 py-2 hover:bg-sky-600/25 flex items-center justify-between text-xs';
-      btn.innerHTML = `<span class="font-bold text-white">${mh}</span><span class="text-slate-400 truncate ml-2">${(activosMap[mh] && activosMap[mh].area) || ''}</span>`;
+      btn.className = 'w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between text-xs';
+      btn.innerHTML = `<span class="font-bold text-slate-900">${mh}</span><span class="text-slate-500 truncate ml-2">${(activosMap[mh] && activosMap[mh].area) || ''}</span>`;
       btn.addEventListener('click', () => selectEquipo(mh));
       box.appendChild(btn);
     });
@@ -762,34 +1211,13 @@ function initModule() {
   $('mtBtnNewFromPrev').addEventListener('click', () => {
     if (!currentMh) { notify('Ingresa un equipo MH primero.', 'warning'); return; }
     loadRecordIntoForm(createBlankRecord(currentMh, historyList[0] || activeRecord));
-    notify('Nueva medición creada desde la plantilla anterior.', 'info');
+    notify('Nueva medición creada manteniendo la estructura del equipo.', 'info');
   });
 
   $('mtBtnSave').addEventListener('click', saveCurrentRecord);
   $('mtImportCsv').addEventListener('change', handleCsvImport);
   $('mtChartPoint').addEventListener('change', renderChart);
   $('mtChartMetric').addEventListener('change', renderChart);
-
-  $('mtAddPulleyBtn').addEventListener('click', () => {
-    if (!activeRecord) return;
-    const nombre = prompt('Nombre del nuevo Pulley / Descanso:');
-    if (!nombre) return;
-    activeRecord.pulleys.push({ item: activeRecord.pulleys.length + 1, elemento: nombre.trim(), laVib: '', laTemp: '', laCf: '', lbVib: '', lbTemp: '', lbCf: '', aviso: '', obs: '' });
-    renderTables();
-    populateChartPointSelector();
-  });
-
-  $('mtAddPointBtn').addEventListener('click', () => {
-    if (!activeRecord) return;
-    const comp = prompt('Componente (ej. Motor, Reductor, Bomba):', 'Motor');
-    if (!comp) return;
-    const pt = prompt('Nombre del punto (ej. M3H, B1V):');
-    if (!pt) return;
-    activeRecord.points.push({ componente: comp.trim(), punto: pt.trim().toUpperCase(), vib: '', temp: '', aviso: '', obs: '' });
-    renderTables();
-    populateChartPointSelector();
-  });
-
   $('mtBtnPdf').addEventListener('click', () => window.print());
 }
 
