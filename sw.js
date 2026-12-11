@@ -3,7 +3,7 @@
 // Caché del App Shell para operación 100% offline en terreno
 // ============================================================================
 
-const CACHE_VERSION = 'cpf-terreno-v2026-12-09j';
+const CACHE_VERSION = 'cpf-terreno-v2026-12-11h';
 const APP_SHELL_URLS = [
   './terreno.html',
   './index.html',

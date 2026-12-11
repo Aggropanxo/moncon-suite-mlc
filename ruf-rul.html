@@ -24,45 +24,7 @@
 
 
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #F4F6F8;
-            color: #1F2937;
-            background-image:
-                radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
-                radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
-            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-        }
-
         .mono, .tabular-nums { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
-
-        .glass-card {
-            background: #FFFFFF;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid #E2E8F0;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-        }
-
-        .glass-header {
-            background: rgba(11, 37, 69, 0.94);
-      backdrop-filter: saturate(140%) blur(14px);
-            backdrop-filter: blur(14px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-        }
-
-        .glass-input {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            color: #0F172A;
-            transition: all 0.2s ease;
-        }
-
-        .glass-input:focus {
-            outline: none;
-            border-color: #1D4ED8;
-            box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.15);
-        }
 
         #authLogout {
             color: #64748B !important;
@@ -84,7 +46,7 @@
             animation: pulseGlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
     </style>
-    <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+    <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
 
     <style>
         html.auth-pending body > *:not(#authGate) { visibility: hidden; }
@@ -549,7 +511,7 @@
 
     <script type="module">
         import { db, ref, onValue, set, remove } from './js/firebase-config.js';
-        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-06n';
+        import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-11a';
 
         (function () {
             try {

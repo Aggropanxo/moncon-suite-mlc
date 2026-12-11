@@ -14,50 +14,23 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #F4F6F8;
-      color: #1F2937;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
-    }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-card {
-      background: #FFFFFF;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid #E2E8F0;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-    }
-    .glass-header {
-      background: rgba(11, 37, 69, 0.94);
-      backdrop-filter: saturate(140%) blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    }
     .drop-zone {
-      border: 2px dashed #CBD5E1;
+      border: 2px dashed var(--mp-border);
       transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
     }
     .drop-zone.is-dragover {
-      border-color: #0284C7;
-      background-color: rgba(2, 132, 199, 0.08);
+      border-color: var(--mp-accent);
+      background-color: var(--mp-accent-bg);
       transform: scale(1.005);
     }
-    html[data-theme="dark"] .drop-zone {
-      border-color: rgba(148, 163, 184, 0.35);
-      background-color: rgba(15, 23, 42, 0.45);
-    }
-    html[data-theme="dark"] .drop-zone.is-dragover {
-      border-color: #38BDF8;
-      background-color: rgba(56, 189, 248, 0.12);
+    html:not([data-theme="light"]) .drop-zone {
+      background-color: var(--mp-surface-2);
     }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    ::-webkit-scrollbar-thumb { border-radius: 4px; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -127,7 +100,7 @@
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
       <!-- COLUMNA IZQUIERDA (7): CAPTURA / PEGADO DE PANTALLAZO -->
-      <div class="glass-card rounded-xl p-4 sm:p-5 lg:col-span-7 flex flex-col space-y-4">
+      <div class="glass-card mp-card rounded-xl p-4 sm:p-5 lg:col-span-7 flex flex-col space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">
@@ -186,7 +159,7 @@
       </div>
 
       <!-- COLUMNA DERECHA (5): CONTEXTO DEL ACTIVO Y DISPARO IA -->
-      <div class="glass-card rounded-xl p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between space-y-4">
+      <div class="glass-card mp-card rounded-xl p-4 sm:p-5 lg:col-span-5 flex flex-col justify-between space-y-4">
         <div class="space-y-4">
           <div class="flex items-center justify-between border-b border-slate-200 pb-3">
             <div>
@@ -262,7 +235,7 @@
               <span id="freq1xBadge" class="text-[11px] font-bold text-sky-700 mono">1X = 24.67 Hz</span>
             </div>
             <div class="flex items-center gap-2">
-              <input id="rpmInput" type="number" min="1" max="30000" step="1" value="1480" class="w-32 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 mono focus:outline-none focus:border-blue-500" />
+              <input id="rpmInput" type="number" min="1" max="30000" step="1" value="1480" class="glass-input w-32 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-extrabold text-slate-900 mono mp-tabular focus:outline-none focus:border-cyan-500" />
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" data-rpm-preset="980" class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 mono transition">980</button>
                 <button type="button" data-rpm-preset="1480" class="px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 mono transition">1480</button>
@@ -394,7 +367,7 @@
     </section>
 
     <!-- HISTORIAL DE DIAGNÓSTICOS IA EN BITÁCORA DEL ACTIVO -->
-    <section class="glass-card rounded-xl overflow-hidden">
+    <section class="glass-card mp-card rounded-xl overflow-hidden">
       <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">

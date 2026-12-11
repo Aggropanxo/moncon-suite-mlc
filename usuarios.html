@@ -7,29 +7,12 @@
   <title>Usuarios y Roles | MONCON Mina Los Colorados</title>
   <link rel="icon" type="image/png" href="./assets/logo-cpf.png" />
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #F4F6F8;
-      color: #1F2937;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
-    }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-card {
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-    }
-    .glass-header {
-      background: rgba(11, 37, 69, 0.94);
-      backdrop-filter: saturate(140%) blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    }
   </style>
   <style>
     html.auth-pending body > *:not(#authGate) { visibility: hidden; }
@@ -39,7 +22,7 @@
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
   <script type="module" src="./js/ui.js?v=2026-12-10i"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
@@ -154,8 +137,8 @@
           </div>
           <span id="userCountBadge" class="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 mono">0</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="mp-table-wrap overflow-x-auto">
+          <table class="mp-table mp-table--compact w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <tr>
                 <th class="py-3 px-4">Usuario</th>
@@ -181,8 +164,8 @@
           </div>
           <button id="auditRefresh" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 transition"><i class="fa-solid fa-rotate mr-1"></i> Actualizar</button>
         </div>
-        <div class="overflow-x-auto max-h-[420px]">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="mp-table-wrap overflow-x-auto max-h-[420px]">
+          <table class="mp-table mp-table--compact w-full text-left border-collapse text-xs">
             <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 sticky top-0">
               <tr>
                 <th class="py-3 px-4">Fecha</th>

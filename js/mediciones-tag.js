@@ -7,7 +7,7 @@
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -600,9 +600,18 @@ function renderChart() {
         }
       }
     }
-    labels.push(rec.evento ? `${rec.fecha} (${rec.evento.slice(0, 14)})` : (rec.fecha || '—'));
+    labels.push(`${rec.esLineaBase ? '[BASE] ' : ''}${rec.evento ? `${rec.fecha} (${rec.evento.slice(0, 14)})` : (rec.fecha || '—')}`);
     values.push(val);
   });
+
+  const cs = getComputedStyle(document.documentElement);
+  const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+  const cAccent = cssVar('--mp-accent', '#06b6d4');
+  const cAccentBg = cssVar('--mp-accent-bg', 'rgba(6, 182, 212, 0.14)');
+  const cWarn = cssVar('--status-warn', '#f59e0b');
+  const cCrit = cssVar('--status-crit', '#ef4444');
+  const cMuted = cssVar('--mp-text-muted', '#94a3b8');
+  const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
 
   if (trendChart) trendChart.destroy();
   trendChart = new Chart(canvas, {
@@ -613,8 +622,8 @@ function renderChart() {
         {
           label: $('mtChartPoint').selectedOptions[0]?.textContent || 'Punto',
           data: values,
-          borderColor: '#0284c7',
-          backgroundColor: 'rgba(2, 132, 199, 0.12)',
+          borderColor: cAccent,
+          backgroundColor: cAccentBg,
           tension: 0.25,
           fill: true,
           spanGaps: true,
@@ -623,7 +632,7 @@ function renderChart() {
         {
           label: `Límite A1 (${rules.satisf})`,
           data: labels.map(() => rules.satisf),
-          borderColor: '#d97706',
+          borderColor: cWarn,
           borderDash: [6, 4],
           pointRadius: 0,
           borderWidth: 1.5
@@ -631,7 +640,7 @@ function renderChart() {
         {
           label: `Límite A2 (${rules.insat})`,
           data: labels.map(() => rules.insat),
-          borderColor: '#e11d48',
+          borderColor: cCrit,
           borderDash: [6, 4],
           pointRadius: 0,
           borderWidth: 1.5
@@ -642,10 +651,10 @@ function renderChart() {
       responsive: true,
       maintainAspectRatio: false,
       devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-      plugins: { legend: { labels: { color: '#334155', font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: cMuted, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: '#475569', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.2)' } },
-        y: { beginAtZero: true, ticks: { color: '#475569', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.2)' } }
+        x: { ticks: { color: cMuted, font: { size: 10 } }, grid: { color: cGrid } },
+        y: { beginAtZero: true, ticks: { color: cMuted, font: { size: 10 } }, grid: { color: cGrid } }
       }
     }
   });
@@ -659,7 +668,7 @@ function loadRecordIntoForm(rec) {
   ensureSections(activeRecord);
 
   const idx = historyList.findIndex((r) => r.id === rec.id);
-  prevRecord = idx >= 0 && idx + 1 < historyList.length ? historyList[idx + 1] : (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null);
+  prevRecord = activeRecord.esLineaBase ? null : (idx >= 0 && idx + 1 < historyList.length ? historyList[idx + 1] : (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null));
   if (prevRecord) ensureSections(prevRecord);
 
   $('mtGrupoIso').value = activeRecord.grupoIso || 'G2';
@@ -670,6 +679,7 @@ function loadRecordIntoForm(rec) {
   $('mtInstrumento').value = activeRecord.instrumento || 'Fluke 805 FC / HIKMICRO G31';
   $('mtMedidoPor').value = activeRecord.medidoPor || '';
   $('mtEvento').value = activeRecord.evento || '';
+  if ($('mtBaselineCheck')) $('mtBaselineCheck').checked = Boolean(activeRecord.esLineaBase);
 
   renderSeverityReference();
   renderTables();
@@ -734,6 +744,7 @@ async function saveCurrentRecord() {
   activeRecord.instrumento = $('mtInstrumento').value.trim();
   activeRecord.medidoPor = $('mtMedidoPor').value.trim();
   activeRecord.evento = $('mtEvento').value.trim();
+  activeRecord.esLineaBase = Boolean($('mtBaselineCheck') && $('mtBaselineCheck').checked);
   activeRecord.updatedAt = Date.now();
 
   const cleanId = String(activeRecord.id).replace(/[.#$\[\]\/]/g, '-');

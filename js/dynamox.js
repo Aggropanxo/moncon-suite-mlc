@@ -10,7 +10,7 @@
 
 import { db, ref, onValue, update, remove } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
@@ -1817,6 +1817,12 @@ function renderGatewaysLoadChart(gwList) {
   }
   const top = gwList.slice(0, 8);
   const scale = uiScale();
+  const cs = getComputedStyle(document.documentElement);
+  const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+  const cAccent = cssVar('--mp-accent', '#06b6d4');
+  const cCrit = cssVar('--status-crit', '#ef4444');
+  const cMuted = cssVar('--mp-text-muted', '#94a3b8');
+  const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
   chartGwInst = new window.Chart(canvas.getContext('2d'), {
     type: 'bar',
     data: {
@@ -1824,7 +1830,7 @@ function renderGatewaysLoadChart(gwList) {
       datasets: [{
         label: 'Sensores',
         data: top.map((g) => g.count),
-        backgroundColor: top.map((g) => (g.connectivity === 'offline' ? '#e11d48' : '#0284c7')),
+        backgroundColor: top.map((g) => (g.connectivity === 'offline' ? cCrit : cAccent)),
         borderRadius: 4
       }]
     },
@@ -1835,8 +1841,8 @@ function renderGatewaysLoadChart(gwList) {
       devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
       plugins: { legend: { display: false } },
       scales: {
-        x: { beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } },
-        y: { ticks: { font: { size: 10 * scale } } }
+        x: { beginAtZero: true, ticks: { color: cMuted, font: { size: 10 * scale }, precision: 0 }, grid: { color: cGrid } },
+        y: { ticks: { color: cMuted, font: { size: 10 * scale } }, grid: { color: cGrid } }
       }
     }
   });
@@ -1864,23 +1870,30 @@ function renderCharts() {
       .sort((a, b) => (b[1].online + b[1].manual) - (a[1].online + a[1].manual))
       .slice(0, 8);
 
+    const cs = getComputedStyle(document.documentElement);
+    const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const cOk = cssVar('--status-ok', '#10b981');
+    const cWarn = cssVar('--status-warn', '#f59e0b');
+    const cMuted = cssVar('--mp-text-muted', '#94a3b8');
+    const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
+
     chartAreaInst = new window.Chart(areaCanvas.getContext('2d'), {
       type: 'bar',
       data: {
         labels: areas.map(([a]) => a),
         datasets: [
-          { label: 'En Línea', data: areas.map(([, v]) => v.online), backgroundColor: '#10b981', borderRadius: 3 },
-          { label: 'Manual', data: areas.map(([, v]) => v.manual), backgroundColor: '#f59e0b', borderRadius: 3 }
+          { label: 'En Línea', data: areas.map(([, v]) => v.online), backgroundColor: cOk, borderRadius: 3 },
+          { label: 'Manual', data: areas.map(([, v]) => v.manual), backgroundColor: cWarn, borderRadius: 3 }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 * scale } } } },
+        plugins: { legend: { position: 'bottom', labels: { color: cMuted, boxWidth: 10, font: { size: 10 * scale } } } },
         scales: {
-          x: { stacked: true, ticks: { font: { size: 10 * scale } } },
-          y: { stacked: true, beginAtZero: true, ticks: { font: { size: 10 * scale }, precision: 0 } }
+          x: { stacked: true, ticks: { color: cMuted, font: { size: 10 * scale } }, grid: { color: cGrid } },
+          y: { stacked: true, beginAtZero: true, ticks: { color: cMuted, font: { size: 10 * scale }, precision: 0 }, grid: { color: cGrid } }
         }
       }
     });
@@ -1902,13 +1915,24 @@ function renderCharts() {
       else buckets['≤ 50%'] += 1;
     });
 
+    const cs = getComputedStyle(document.documentElement);
+    const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const cOk = cssVar('--status-ok', '#10b981');
+    const cAccent = cssVar('--mp-accent', '#06b6d4');
+    const cWarn = cssVar('--status-warn', '#f59e0b');
+    const cCrit = cssVar('--status-crit', '#ef4444');
+    const cNeutral = cssVar('--status-neutral', '#64748b');
+    const cMuted = cssVar('--mp-text-muted', '#94a3b8');
+    const cSurface = cssVar('--mp-surface', '#111827');
+
     chartBatInst = new window.Chart(batCanvas.getContext('2d'), {
       type: 'doughnut',
       data: {
         labels: Object.keys(buckets),
         datasets: [{
           data: Object.values(buckets),
-          backgroundColor: ['#10b981', '#0ea5e9', '#f59e0b', '#e11d48', '#94a3b8'],
+          backgroundColor: [cOk, cAccent, cWarn, cCrit, cNeutral],
+          borderColor: cSurface,
           borderWidth: 1
         }]
       },
@@ -1918,7 +1942,7 @@ function renderCharts() {
         devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
         cutout: '58%',
         plugins: {
-          legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10 * scale } } }
+          legend: { position: 'right', labels: { color: cMuted, boxWidth: 10, font: { size: 10 * scale } } }
         }
       }
     });

@@ -31,7 +31,7 @@ import {
   PATH_CICLOS_CONFIG,
   esMotivoDetencion
 } from './ciclos-sync.js?v=2026-12-06g';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};

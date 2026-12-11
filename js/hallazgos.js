@@ -7,7 +7,7 @@
     window.MonconUI.toast(text, { type });
   }
 import { db, ref, onValue, set, update, get } from './firebase-config.js';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 import { ensureXLSX, ensureTesseract } from './vendor-loader.js?v=2026-12-10g';
 
 // ============================================================================

@@ -14,45 +14,13 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #F4F6F8;
-      color: #1F2937;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
-    }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-card {
-      background: #FFFFFF;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid #E2E8F0;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-    }
-    .glass-header {
-      background: rgba(11, 37, 69, 0.94);
-      backdrop-filter: saturate(140%) blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-    .mp-chip--neutral {
-      color: #475569;
-      background: #F1F5F9;
-      border: 1px solid #CBD5E1;
-    }
-    html[data-theme="dark"] .mp-chip--neutral {
-      color: #CBD5E1;
-      background: rgba(148, 163, 184, 0.16);
-      border-color: rgba(148, 163, 184, 0.35);
-    }
+    ::-webkit-scrollbar-thumb { border-radius: 4px; }
     .row-increase-alert {
       background-color: rgba(245, 158, 11, 0.08) !important;
     }
-    html[data-theme="dark"] .row-increase-alert {
+    html:not([data-theme="light"]) .row-increase-alert {
       background-color: rgba(245, 158, 11, 0.14) !important;
     }
     .row-not-measured {
@@ -97,7 +65,7 @@
       transform: translateX(16px);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>

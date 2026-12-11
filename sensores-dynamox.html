@@ -15,54 +15,32 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #F4F6F8;
-      color: #1F2937;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.06) 0px, transparent 50%),
-        radial-gradient(at 100% 0%, rgba(14, 165, 233, 0.05) 0px, transparent 50%);
-    }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-card {
-      background: #FFFFFF;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid #E2E8F0;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-    }
-    .glass-header {
-      background: rgba(11, 37, 69, 0.94);
-      backdrop-filter: saturate(140%) blur(14px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
-    }
     ::-webkit-scrollbar { width: 7px; height: 7px; }
-    ::-webkit-scrollbar-track { background: #F1F5F9; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    ::-webkit-scrollbar-thumb { border-radius: 4px; }
     input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
     .quick-pill {
       transition: all 0.15s ease;
     }
     .quick-pill.is-active {
-      background-color: #0284C7 !important;
-      border-color: #0284C7 !important;
-      color: #FFFFFF !important;
-      box-shadow: 0 6px 16px -8px rgba(2, 132, 199, 0.75);
+      background-color: var(--mp-accent, #06b6d4) !important;
+      border-color: var(--mp-accent, #06b6d4) !important;
+      color: #090d16 !important;
+      box-shadow: 0 6px 16px -8px rgba(6, 182, 212, 0.75);
     }
     .quick-pill.is-active i {
-      color: #FFFFFF !important;
+      color: #090d16 !important;
     }
     .dropzone-dynamox {
       transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
     }
     .dropzone-dynamox.is-dragover {
-      border-color: var(--status-info, #0284C7) !important;
-      background-color: var(--status-info-bg, rgba(2, 132, 199, 0.10)) !important;
+      border-color: var(--mp-accent, #06b6d4) !important;
+      background-color: var(--mp-accent-bg, rgba(6, 182, 212, 0.14)) !important;
       transform: scale(1.005);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -241,7 +219,7 @@
 
     <!-- DASHBOARD ESTADÍSTICO + PANEL DE GATEWAYS -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div class="glass-card rounded-xl p-4 flex flex-col">
+      <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-layer-group text-blue-600 mr-1.5"></i>Cobertura por Área</h3>
           <span class="text-[10px] font-semibold text-slate-400">En Línea vs Manual</span>
@@ -251,7 +229,7 @@
         </div>
       </div>
 
-      <div class="glass-card rounded-xl p-4 flex flex-col">
+      <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-battery-three-quarters text-emerald-600 mr-1.5"></i>Salud de Batería</h3>
           <span class="text-[10px] font-semibold text-slate-400">Distribución flota</span>
@@ -261,7 +239,7 @@
         </div>
       </div>
 
-      <div class="glass-card rounded-xl p-4 flex flex-col">
+      <div class="glass-card mp-card rounded-xl p-4 flex flex-col">
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700"><i class="fa-solid fa-tower-broadcast text-sky-600 mr-1.5"></i>Carga y Estado de Gateways</h3>
           <span id="gatewaysPanelBadge" class="text-[10px] font-bold text-slate-500 mono">0 GW</span>
@@ -673,6 +651,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/dynamox.js?v=2026-12-11a"></script>
+  <script type="module" src="./js/dynamox.js?v=2026-12-11b"></script>
 </body>
 </html>

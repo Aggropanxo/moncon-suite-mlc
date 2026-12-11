@@ -5,14 +5,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Análisis de Aceite — MONCON Suite</title>
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <style>
     html.auth-pending body > *:not(#authGate) { visibility: hidden; }
-    .glass-header {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-      color: #f8fafc;
-      backdrop-filter: saturate(140%) blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
     .val-input {
       width: 78px;
       text-align: center;
@@ -27,7 +22,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
   <script>
     (function () {
       try { document.documentElement.classList.add('auth-pending'); } catch (e) {}
@@ -88,11 +83,11 @@
 
     <!-- Selector de Equipo, Componente y Muestra + Diagnóstico Automático -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="lg:col-span-4 glass-card mp-card rounded-2xl p-4 space-y-3">
         <div class="relative">
           <label for="oilEquipoInput" class="block text-xs font-bold text-slate-700 mb-1">Equipo / TAG (MH)</label>
           <input id="oilEquipoInput" type="text" autocomplete="off" placeholder="Ej: MH2705 o sube un Excel..."
-            class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-bold uppercase text-slate-900 focus:outline-none focus:border-blue-500" />
+            class="glass-input w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-sm font-bold uppercase mono mp-tabular text-slate-900 focus:outline-none focus:border-cyan-500" />
           <div id="oilEquipoSuggest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
         </div>
 
@@ -143,14 +138,14 @@
       </div>
 
       <!-- Diagnóstico Automático Tribología -->
-      <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+      <div class="lg:col-span-8 glass-card mp-card rounded-2xl p-4 space-y-3">
         <div id="oilVerdictBanner" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Diagnóstico Automático de Tribología</div>
             <div id="oilVerdictTitle" class="text-base font-extrabold text-slate-900 mt-0.5">Carga un Excel histórico de Análisis de Aceite</div>
             <p id="oilVerdictSub" class="text-xs text-slate-500 mt-0.5">El sistema detectará automáticamente todas las hojas, fechas, límites y variaciones respecto a la muestra anterior.</p>
           </div>
-          <span id="oilVerdictBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN DATOS</span>
+          <span id="oilVerdictBadge" class="mp-chip mp-chip--neutral px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-200 text-slate-700">SIN DATOS</span>
         </div>
 
         <!-- Hallazgos clave del análisis automático -->
@@ -187,6 +182,12 @@
             <label for="oilCondicion" class="block text-[10px] font-bold text-slate-500 mb-0.5">Condición</label>
             <input id="oilCondicion" type="text" placeholder="Normal / Alerta" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
           </div>
+          <div class="col-span-2 sm:col-span-6">
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-cyan-500 cursor-pointer select-none">
+              <input id="oilBaselineCheck" type="checkbox" class="rounded border-slate-400" />
+              <span>Marcar muestra como Nueva Línea Base (cambio de aceite / componente; reinicia comparación Δ)</span>
+            </label>
+          </div>
         </div>
       </div>
     </section>
@@ -195,7 +196,7 @@
     <div id="oilGroupsContainer" class="space-y-4"></div>
 
     <!-- GRÁFICO DE TENDENCIA HISTÓRICA -->
-    <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3">
+    <section class="glass-card mp-card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-sm font-extrabold text-slate-900">
@@ -219,6 +220,6 @@
 
   </main>
 
-  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11a"></script>
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11c"></script>
 </body>
 </html>

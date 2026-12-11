@@ -13,6 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/png" href="./assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+  <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 
   <style>
     html.auth-pending body { visibility: hidden; }
@@ -27,10 +28,11 @@
       display: none !important;
     }
     html {
-      background-color: #0b1526;
+      background-color: var(--mp-bg, #090d16);
     }
     body.terreno-bg {
       background-color: transparent;
+      color: var(--mp-text, #f8fafc);
       position: relative;
     }
     body.terreno-bg::before {
@@ -40,14 +42,119 @@
       z-index: -1;
       pointer-events: none;
       background-image:
-        linear-gradient(180deg, rgba(11, 21, 38, 0.86) 0%, rgba(11, 21, 38, 0.92) 45%, rgba(7, 13, 24, 0.96) 100%),
+        linear-gradient(180deg, rgba(9, 13, 22, 0.80) 0%, rgba(9, 13, 22, 0.90) 45%, rgba(9, 13, 22, 0.97) 100%),
         url('./assets/login-industrial.jpg');
       background-size: cover;
       background-position: center top;
       will-change: transform;
     }
+    html[data-theme="light"] body.terreno-bg::before {
+      background-image: none;
+      background-color: var(--mp-bg, #F1F5F9);
+    }
+    body.terreno-bg header {
+      background: var(--mp-header-bg, rgba(9, 13, 22, 0.94)) !important;
+      border-bottom: 1px solid var(--mp-header-border, rgba(255, 255, 255, 0.08)) !important;
+    }
     .terreno-card {
-      background: rgba(15, 23, 42, 0.93);
+      background: var(--mp-surface, #111827);
+      border-color: var(--mp-border, rgba(255, 255, 255, 0.08)) !important;
+      color: var(--mp-text, #f8fafc);
+    }
+    /* Inputs y selects en Level 2 para contraste limpio sobre tarjetas Level 1 */
+    body.terreno-bg input.bg-slate-950,
+    body.terreno-bg select.bg-slate-950,
+    body.terreno-bg textarea.bg-slate-950,
+    body.terreno-bg .bg-slate-900:not(header) {
+      background-color: var(--mp-surface-2, #1e293b) !important;
+      border-color: var(--mp-border, rgba(255, 255, 255, 0.12)) !important;
+      color: var(--mp-text, #f8fafc) !important;
+    }
+    /* Acento primario cian eléctrico (#06b6d4) en botón principal y tab activo */
+    body.terreno-bg .bg-blue-600 {
+      background-color: var(--mp-accent, #06b6d4) !important;
+      border-color: var(--mp-accent, #06b6d4) !important;
+      color: #090d16 !important;
+      font-weight: 700;
+    }
+    body.terreno-bg .bg-blue-600:hover {
+      filter: brightness(1.08);
+    }
+    /* Ergonomía táctil en campo / tablet (mínimo 44px de alto) */
+    body.terreno-bg button,
+    body.terreno-bg .crit-btn,
+    body.terreno-bg .chip-btn,
+    body.terreno-bg label.cursor-pointer,
+    body.terreno-bg select,
+    body.terreno-bg input[type="text"] {
+      min-height: 44px;
+    }
+    /* Adaptación de alto contraste bajo luz solar ([data-theme="light"]) */
+    html[data-theme="light"] body.terreno-bg {
+      color: var(--mp-text, #0F172A);
+    }
+    html[data-theme="light"] body.terreno-bg .bg-blue-600 {
+      color: #FFFFFF !important;
+    }
+    html[data-theme="light"] body.terreno-bg .bg-slate-800,
+    html[data-theme="light"] body.terreno-bg .bg-slate-800\/70,
+    html[data-theme="light"] body.terreno-bg .bg-slate-950\/80 {
+      background-color: var(--mp-surface-2, #F8FAFC) !important;
+      color: var(--mp-text, #0F172A) !important;
+      border-color: var(--mp-border, #CBD5E1) !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-slate-100,
+    html[data-theme="light"] body.terreno-bg main .text-slate-200,
+    html[data-theme="light"] body.terreno-bg main .text-slate-300 {
+      color: var(--mp-text, #0F172A) !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-slate-400 {
+      color: var(--mp-text-muted, #475569) !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="ALERTA"] {
+      color: var(--status-warn, #D97706) !important;
+      background-color: var(--status-warn-bg) !important;
+      border-color: var(--status-warn-border) !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="CRITICO"] {
+      color: var(--status-crit, #DC2626) !important;
+      background-color: var(--status-crit-bg) !important;
+      border-color: var(--status-crit-border) !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="NORMAL"] {
+      color: var(--status-ok, #059669) !important;
+      background-color: var(--status-ok-bg) !important;
+      border-color: var(--status-ok-border) !important;
+    }
+    html[data-theme="light"] body.terreno-bg .crit-btn[data-crit="DETENIDO"] {
+      color: var(--status-neutral, #64748B) !important;
+      background-color: var(--status-neutral-bg) !important;
+      border-color: var(--status-neutral-border) !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tTipBox {
+      background-color: var(--status-info-bg) !important;
+      border-color: var(--status-info-border) !important;
+      color: var(--mp-text, #0F172A) !important;
+    }
+    html[data-theme="light"] body.terreno-bg #tOpenMapBtn,
+    html[data-theme="light"] body.terreno-bg main .text-sky-300,
+    html[data-theme="light"] body.terreno-bg main .text-blue-300,
+    html[data-theme="light"] body.terreno-bg main .text-blue-200 {
+      color: #0369A1 !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-purple-200 {
+      color: #6D28D9 !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-amber-200,
+    html[data-theme="light"] body.terreno-bg main .text-amber-300 {
+      color: #B45309 !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-emerald-300,
+    html[data-theme="light"] body.terreno-bg main .text-emerald-400 {
+      color: #047857 !important;
+    }
+    html[data-theme="light"] body.terreno-bg main .text-rose-400 {
+      color: #DC2626 !important;
     }
     .chip-btn { transition: all .15s ease; }
     .chip-btn:active { transform: scale(0.96); }
@@ -61,7 +168,7 @@
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-11d" />
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
   <script type="module" src="./js/ui.js?v=2026-12-10i"></script>
   <script type="module" src="./js/audit.js?v=2026-04-06a"></script>
@@ -84,6 +191,7 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
           <span>En línea</span>
         </span>
+        <div id="themeToggleSlot" class="flex items-center"></div>
         <button id="tInstallBtn" type="button" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white">
           <i class="fa-solid fa-download mr-1"></i>Instalar
         </button>

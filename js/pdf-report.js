@@ -600,6 +600,7 @@ function openPreview(doc, fileName) {
         </div>
         <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-white" style="background-color: #FFFFFF !important; border-color: #E2E8F0 !important;">
           <button type="button" data-pdf-close class="px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 transition" style="color: #475569 !important; background-color: #FFFFFF !important; border-color: #CBD5E1 !important;">Cancelar</button>
+          <button type="button" data-pdf-print class="px-4 py-2.5 rounded-lg text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition" style="color: #0F172A !important; background-color: #F1F5F9 !important; border-color: #CBD5E1 !important;"><i class="fa-solid fa-print mr-1"></i>Imprimir</button>
           <button type="button" data-pdf-save class="px-4 py-2.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-600/20 transition" style="color: #FFFFFF !important; background-color: #2563EB !important;"><i class="fa-solid fa-file-arrow-down mr-1"></i>Descargar PDF</button>
         </div>
       </div>`;
@@ -616,6 +617,17 @@ function openPreview(doc, fileName) {
 
     overlay.addEventListener('click', (event) => {
       if (event.target === overlay || event.target.closest('[data-pdf-close]')) finish(false);
+      if (event.target.closest('[data-pdf-print]')) {
+        const frame = overlay.querySelector('iframe');
+        try {
+          if (frame && frame.contentWindow) {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+            return;
+          }
+        } catch (_) {}
+        window.open(url, '_blank', 'noopener');
+      }
       if (event.target.closest('[data-pdf-save]')) {
         doc.save(fileName);
         finish(true);

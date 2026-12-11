@@ -6,7 +6,7 @@
 
 import { db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -14,6 +14,7 @@ const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
 let activosMap = {};
 let allHallazgos = [];
 let allSapOrders = [];
+let allCiclosCfg = {};
 let currentMh = '';
 let currentData = null;
 let availableSeries = []; // [{ id, label, unit, source, points: [{ fecha, val }] }]
@@ -272,16 +273,18 @@ function evaluateAndRender360(data) {
   const lastVib = sortedVib[0] || null;
   let maxVib = null;
   let maxTemp = null;
+  let maxCf = null;
   if (lastVib) {
     if (Array.isArray(lastVib.sections)) {
       lastVib.sections.forEach((sec) => {
         (sec.columns || []).forEach((col) => {
-          if (col.type !== 'vib' && col.type !== 'temp') return;
+          if (col.type !== 'vib' && col.type !== 'temp' && col.type !== 'cf') return;
           (sec.rows || []).forEach((r) => {
             const n = parseNum(r[col.key]);
             if (n === null) return;
             if (col.type === 'vib' && (maxVib === null || n > maxVib)) maxVib = n;
             if (col.type === 'temp' && (maxTemp === null || n > maxTemp)) maxTemp = n;
+            if (col.type === 'cf' && (maxCf === null || n > maxCf)) maxCf = n;
           });
         });
       });
@@ -294,8 +297,8 @@ function evaluateAndRender360(data) {
       });
     }
   }
-  const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66);
-  const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46));
+  const vibCrit = (maxVib !== null && maxVib > 4.5) || (maxTemp !== null && maxTemp > 66) || (maxCf !== null && maxCf > 15);
+  const vibWarn = !vibCrit && ((maxVib !== null && maxVib > 2.8) || (maxTemp !== null && maxTemp > 46) || (maxCf !== null && maxCf > 10));
   $('kpiVibVal').textContent = lastVib ? `${maxVib !== null ? maxVib + ' mm/s' : '—'}${maxTemp !== null ? ' · ' + maxTemp + '°C' : ''}` : 'Sin datos';
   $('kpiVibSub').textContent = lastVib ? `Última: ${lastVib.fecha || '—'} (${vibRecords.length} reg.)` : 'Carga mediciones en Mediciones TAG';
   setBadge(
@@ -308,6 +311,9 @@ function evaluateAndRender360(data) {
   const oilComps = Object.values(oilComponents || {});
   let oilCrit = false;
   let oilWarn = false;
+  let oilFeHigh = false;
+  let oilSiHigh = false;
+  let oilWaterHigh = false;
   let oilSummaryParts = [];
   let lastOilDate = '';
   oilComps.forEach((comp) => {
@@ -320,15 +326,23 @@ function evaluateAndRender360(data) {
       const name = v.name.toLowerCase();
       if (name.includes('fierro') && n >= 70) {
         if (n >= 100) oilCrit = true; else oilWarn = true;
+        oilFeHigh = true;
         oilSummaryParts.push(`Fe=${n}ppm`);
       }
       if (name.includes('ferrocheck') && n >= 200) {
         if (n >= 500) oilCrit = true; else oilWarn = true;
+        oilFeHigh = true;
         oilSummaryParts.push(`Ferro=${n}`);
       }
       if (name.includes('silicio') && n >= 25) {
         if (n >= 35) oilCrit = true; else oilWarn = true;
+        oilSiHigh = true;
         oilSummaryParts.push(`Si=${n}ppm`);
+      }
+      if (name.includes('agua') && n >= 200) {
+        if (n >= 500) oilCrit = true; else oilWarn = true;
+        oilWaterHigh = true;
+        oilSummaryParts.push(`Agua=${n}ppm`);
       }
       if (name === '>6' && n >= 21) {
         oilCrit = true;
@@ -360,7 +374,20 @@ function evaluateAndRender360(data) {
   if (pendingSap.length) score -= 10;
   score = Math.max(5, score);
 
-  // Reglas de cruce entre técnicas
+  // Reglas de cruce entre técnicas (Triángulo PdM)
+  if (oilFeHigh && ((maxCf !== null && maxCf > 10) || vibCrit || vibWarn)) {
+    correlations.push(`<strong class="text-rose-700">Triángulo PdM · Falla de Rodamiento Etapa 2–3:</strong> Desgaste ferroso (${oilSummaryParts.filter((p) => /Fe|Ferro/i.test(p)).join(', ')}) combinado con impacto/vibración (${maxCf !== null ? `CF+ ${maxCf}` : `${maxVib ?? '—'} mm/s`}).`);
+    actions.push('Tomar espectro de envolvente / alta frecuencia y emitir <strong>Aviso SAP A2</strong>.');
+  }
+  if (oilSiHigh && oilFeHigh) {
+    correlations.push('<strong class="text-amber-700">Triángulo PdM · Contaminación Abrasiva:</strong> Silicio (Si) + Fierro elevados indican ingreso de polvo por sello o respiradero dañado.');
+    actions.push('Inspeccionar sellos, retenes y respiraderos; programar filtración o cambio de aceite.');
+  }
+  if (maxTemp !== null && maxTemp > 46 && (oilWaterHigh || oilCrit || oilWarn)) {
+    correlations.push(`<strong class="text-amber-700">Triángulo PdM · Estrés Térmico Lubricante:</strong> Temperatura elevada (${maxTemp}°C) con condición tribológica alterada.`);
+    actions.push('Verificar nivel/viscosidad de lubricante, enfriamiento y carga del equipo.');
+  }
+
   if ((oilCrit || oilWarn) && (vibCrit || vibWarn)) {
     correlations.push('<strong class="text-rose-700">Cruce Aceite + Vibraciones:</strong> Desgaste/contaminación en lubricante confirmado por vibración/temperatura elevada. Alta probabilidad de falla mecánica activa (rodamiento/engranaje).');
     actions.push('Emitir/escalar <strong>Aviso SAP A2</strong> y planificar intervención correctiva.');
@@ -497,21 +524,140 @@ async function loadEquipo360(mhRaw) {
   renderCrossChart();
 }
 
+function renderBadActorsRanking() {
+  const container = $('coBadActorsTable');
+  const badge = $('coBadActorsBadge');
+  if (!container) return;
+
+  const map = new Map();
+  const ensure = (mh) => {
+    const clean = String(mh || '').trim().toUpperCase();
+    if (!MH_RE.test(clean)) return null;
+    if (!map.has(clean)) {
+      const asset = activosMap[clean] || {};
+      map.set(clean, {
+        mh: clean,
+        area: asset.area || '—',
+        desc: asset.descripcion || asset.nombre || '—',
+        critHall: 0,
+        activeHall: 0,
+        totalHall: 0,
+        sapPend: 0,
+        cycleDays: 30,
+        risk: 0
+      });
+    }
+    return map.get(clean);
+  };
+
+  allHallazgos.forEach((h) => {
+    const item = ensure(h.equipo || h.tag);
+    if (!item) return;
+    item.totalHall++;
+    const closed = /cerrad|normaliz|resuelt/i.test(String(h.estado || h.status || ''));
+    if (!closed) {
+      item.activeHall++;
+      if (/crit|emerg|deten|a2/i.test(String(h.criticidad || h.severidad || ''))) {
+        item.critHall++;
+        item.risk += 25;
+      } else {
+        item.risk += 12;
+      }
+    }
+  });
+
+  allSapOrders.forEach((o) => {
+    const item = ensure(o.tagEquipo);
+    if (!item) return;
+    if (o.estadoSAP === 'PENDIENTE' || o.reprogramado) {
+      item.sapPend++;
+      item.risk += 12;
+    } else if (o.estadoSAP === 'NOTI' && !o.tieneAdjunto) {
+      item.risk += 6;
+    }
+  });
+
+  Object.entries(allCiclosCfg || {}).forEach(([mh, cfg]) => {
+    const item = ensure(mh);
+    if (!item || !cfg) return;
+    const days = Number(cfg.cycleDays) || 30;
+    item.cycleDays = days;
+    if (days < 30) item.risk += 15;
+  });
+
+  map.forEach((item) => {
+    if (item.totalHall > 2) item.risk += (item.totalHall - 2) * 5;
+  });
+
+  const top = Array.from(map.values())
+    .filter((x) => x.risk > 0)
+    .sort((a, b) => b.risk - a.risk || b.critHall - a.critHall || b.activeHall - a.activeHall)
+    .slice(0, 10);
+
+  if (badge) badge.textContent = `${top.length} priorizado(s)`;
+  if (!top.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400 py-4 text-center">Sin equipos con riesgo acumulado en PdM / SAP.</p>';
+    return;
+  }
+
+  container.innerHTML = `
+    <table class="mp-table mp-table--compact w-full text-left border-collapse">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Equipo</th>
+          <th>Área</th>
+          <th>Ciclo</th>
+          <th>Hall. Activos (Crít.)</th>
+          <th>Histórico</th>
+          <th>SAP Pend.</th>
+          <th class="text-right">Índice Riesgo</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${top.map((r, i) => `
+          <tr data-bad-mh="${escapeHtml(r.mh)}" data-severity="${r.critHall > 0 || r.risk >= 50 ? 'crit' : 'warn'}" class="cursor-pointer">
+            <td class="num font-bold">${i + 1}</td>
+            <td class="num font-extrabold text-cyan-400">${escapeHtml(r.mh)}</td>
+            <td>${escapeHtml(r.area)}</td>
+            <td class="num">${r.cycleDays}d</td>
+            <td class="num">${r.activeHall} (${r.critHall})</td>
+            <td class="num">${r.totalHall}</td>
+            <td class="num">${r.sapPend}</td>
+            <td class="num text-right font-extrabold">${r.risk}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+
+  container.querySelectorAll('tr[data-bad-mh]').forEach((tr) => {
+    tr.addEventListener('click', () => loadEquipo360(tr.getAttribute('data-bad-mh')));
+  });
+}
+
 function initModule() {
   onValue(ref(db, COL.activosCriticos || 'activos_criticos'), (snap) => {
     activosMap = snap.val() || {};
+    renderBadActorsRanking();
   });
 
   onValue(ref(db, COL.hallazgos || 'moncon_hallazgos_v4'), (snap) => {
     const raw = snap.val() || {};
     allHallazgos = Object.values(raw).filter(Boolean);
+    renderBadActorsRanking();
     if (currentMh) loadEquipo360(currentMh);
   });
 
   onValue(ref(db, COL.controlSap || 'moncon_control_sap_v1'), (snap) => {
     const raw = snap.val() || {};
     allSapOrders = Object.values(raw).filter(Boolean);
+    renderBadActorsRanking();
     if (currentMh) loadEquipo360(currentMh);
+  });
+
+  onValue(ref(db, COL.ciclosConfig || 'moncon_ciclos_config_v3'), (snap) => {
+    allCiclosCfg = snap.val() || {};
+    renderBadActorsRanking();
   });
 
   $('coEquipoInput').addEventListener('input', () => {

@@ -24,92 +24,110 @@
    1. TOKENS DE TEMA
    ----------------------------------------------------------------------------- */
 
-/* --- Modo Terreno (claro): valor por defecto ------------------------------- */
+/* --- Modo Precisión Industrial (oscuro): valor por defecto ----------------- */
 :root,
-[data-theme="light"] {
-  color-scheme: light;
+[data-theme="dark"] {
+  color-scheme: dark;
 
-  /* Superficies y tipografía */
-  --mp-bg:            #F3F4F6;
-  --mp-surface:       #FFFFFF;
-  --mp-surface-2:     #F9FAFB;   /* celdas alternas, inset, cabezales */
-  --mp-border:        #D1D5DB;   /* borde definido 1px */
-  --mp-border-soft:   #E5E7EB;   /* separadores internos de tabla */
-  --mp-text:          #111827;
-  --mp-text-muted:    #4B5563;
+  /* Superficies y tipografía (Level 0 -> Level 1 -> Level 2) */
+  --mp-bg:               #090d16;
+  --mp-surface:          #111827;   /* Level 1: tarjetas y paneles */
+  --mp-surface-2:        #1e293b;   /* Level 2: modales, elevado, headers de tabla */
+  --mp-surface-elevated: #1e293b;
+  --mp-border:           rgba(255, 255, 255, 0.08);
+  --mp-border-soft:      rgba(255, 255, 255, 0.06);
+  --mp-text:             #f8fafc;
+  --mp-text-muted:       #94a3b8;
 
-  /* Semáforo de criticidad industrial */
-  --status-info:  #0284C7;
-  --status-ok:    #059669;
-  --status-warn:  #D97706;
-  --status-crit:  #DC2626;
+  /* Acento primario / IA (Cian eléctrico) */
+  --mp-accent:           #06b6d4;
+  --mp-accent-bg:        rgba(6, 182, 212, 0.14);
+  --mp-accent-border:    rgba(6, 182, 212, 0.36);
 
-  /* Derivados del semáforo: fondos y bordes de chips / acentos suaves */
-  --status-info-bg:     rgba(2, 132, 199, 0.10);
-  --status-ok-bg:       rgba(5, 150, 105, 0.10);
-  --status-warn-bg:     rgba(217, 119, 6, 0.10);
-  --status-crit-bg:     rgba(220, 38, 38, 0.10);
-  --status-info-border: rgba(2, 132, 199, 0.35);
-  --status-ok-border:   rgba(5, 150, 105, 0.35);
-  --status-warn-border: rgba(217, 119, 6, 0.35);
-  --status-crit-border: rgba(220, 38, 38, 0.35);
+  /* Semáforo ISO estricto */
+  --status-info:    #06b6d4;
+  --status-ok:      #10b981;
+  --status-warn:    #f59e0b;
+  --status-crit:    #ef4444;
+  --status-neutral: #64748b;
+
+  /* Derivados translúcidos del semáforo */
+  --status-info-bg:       rgba(6, 182, 212, 0.14);
+  --status-ok-bg:         rgba(16, 185, 129, 0.14);
+  --status-warn-bg:       rgba(245, 158, 11, 0.14);
+  --status-crit-bg:       rgba(239, 68, 68, 0.14);
+  --status-neutral-bg:    rgba(100, 116, 139, 0.16);
+  --status-info-border:   rgba(6, 182, 212, 0.36);
+  --status-ok-border:     rgba(16, 185, 129, 0.36);
+  --status-warn-border:   rgba(245, 158, 11, 0.36);
+  --status-crit-border:   rgba(239, 68, 68, 0.36);
+  --status-neutral-border:rgba(100, 116, 139, 0.36);
 
   /* Elevación y forma */
-  --mp-shadow:       0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
-  --mp-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.08), 0 18px 36px -18px rgba(15, 23, 42, 0.28);
-  --mp-row-hover:    rgba(2, 132, 199, 0.06);
+  --mp-shadow:       0 1px 2px rgba(0, 0, 0, 0.45), 0 16px 32px -20px rgba(0, 0, 0, 0.85);
+  --mp-shadow-hover: 0 2px 8px rgba(6, 182, 212, 0.14), 0 20px 40px -20px rgba(0, 0, 0, 0.92);
+  --mp-row-hover:    rgba(6, 182, 212, 0.08);
 
-  --mp-radius:    1rem;    /* tarjetas Bento */
+  --mp-radius:    1rem;
   --mp-radius-sm: 0.625rem;
   --mp-gap:       1rem;
 
-  --mp-header-bg:     rgba(11, 37, 69, 0.94);
-  --mp-header-border: rgba(255, 255, 255, 0.10);
-  --mp-hero-bg:       linear-gradient(135deg, #0B2545 0%, #123B6D 100%);
-  --mp-hero-shadow:   0 24px 60px -24px rgba(11, 37, 69, 0.65);
+  --mp-header-bg:     rgba(9, 13, 22, 0.94);
+  --mp-header-border: rgba(255, 255, 255, 0.08);
+  --mp-hero-bg:       linear-gradient(135deg, #090d16 0%, #0f172a 55%, #111827 100%);
+  --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.9);
 
   --mp-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* --- Modo Sala de Control (oscuro) ----------------------------------------- */
-[data-theme="dark"] {
-  color-scheme: dark;
+/* --- Modo Terreno (alto contraste para planta / terreno.html) --------------- */
+[data-theme="light"] {
+  color-scheme: light;
 
   /* Superficies y tipografía */
-  --mp-bg:            #0B0F19;
-  --mp-surface:       #111827;
-  --mp-surface-2:     #0F1626;   /* celdas alternas, inset, cabezales */
-  --mp-border:        #1F2937;   /* borde sutil 1px */
-  --mp-border-soft:   #1F2937;
-  --mp-text:          #F9FAFB;
-  --mp-text-muted:    #9CA3AF;
+  --mp-bg:               #F1F5F9;
+  --mp-surface:          #FFFFFF;
+  --mp-surface-2:        #F8FAFC;
+  --mp-surface-elevated: #FFFFFF;
+  --mp-border:           #CBD5E1;
+  --mp-border-soft:      #E2E8F0;
+  --mp-text:             #0F172A;
+  --mp-text-muted:       #475569;
 
-  /* Semáforo de criticidad industrial */
-  --status-info:  #38BDF8;
-  --status-ok:    #10B981;
-  --status-warn:  #F59E0B;
-  --status-crit:  #EF4444;
+  /* Acento primario / IA */
+  --mp-accent:           #0891B2;
+  --mp-accent-bg:        rgba(8, 145, 178, 0.10);
+  --mp-accent-border:    rgba(8, 145, 178, 0.35);
+
+  /* Semáforo ISO de alto contraste en terreno */
+  --status-info:    #0891B2;
+  --status-ok:      #059669;
+  --status-warn:    #D97706;
+  --status-crit:    #DC2626;
+  --status-neutral: #64748B;
 
   /* Derivados del semáforo */
-  --status-info-bg:     rgba(56, 189, 248, 0.16);
-  --status-ok-bg:       rgba(16, 185, 129, 0.16);
-  --status-warn-bg:     rgba(245, 158, 11, 0.16);
-  --status-crit-bg:     rgba(239, 68, 68, 0.16);
-  --status-info-border: rgba(56, 189, 248, 0.38);
-  --status-ok-border:   rgba(16, 185, 129, 0.38);
-  --status-warn-border: rgba(245, 158, 11, 0.38);
-  --status-crit-border: rgba(239, 68, 68, 0.38);
+  --status-info-bg:       rgba(8, 145, 178, 0.10);
+  --status-ok-bg:         rgba(5, 150, 105, 0.10);
+  --status-warn-bg:       rgba(217, 119, 6, 0.10);
+  --status-crit-bg:       rgba(220, 38, 38, 0.10);
+  --status-neutral-bg:    rgba(100, 116, 139, 0.12);
+  --status-info-border:   rgba(8, 145, 178, 0.35);
+  --status-ok-border:     rgba(5, 150, 105, 0.35);
+  --status-warn-border:   rgba(217, 119, 6, 0.35);
+  --status-crit-border:   rgba(220, 38, 38, 0.35);
+  --status-neutral-border:rgba(100, 116, 139, 0.35);
 
   /* Elevación y forma */
-  --mp-shadow:       0 1px 2px rgba(0, 0, 0, 0.40), 0 16px 32px -20px rgba(0, 0, 0, 0.80);
-  --mp-shadow-hover: 0 2px 6px rgba(0, 0, 0, 0.50), 0 22px 40px -20px rgba(0, 0, 0, 0.90);
-  --mp-row-hover:    rgba(56, 189, 248, 0.08);
+  --mp-shadow:       0 1px 2px rgba(15, 23, 42, 0.06), 0 12px 28px -18px rgba(15, 23, 42, 0.18);
+  --mp-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.08), 0 18px 36px -18px rgba(15, 23, 42, 0.28);
+  --mp-row-hover:    rgba(8, 145, 178, 0.06);
 
-  --mp-header-bg:     rgba(11, 15, 25, 0.96);
-  --mp-header-border: #1F2937;
-  --mp-hero-bg:       linear-gradient(135deg, #0B0F19 0%, #13233A 100%);
-  --mp-hero-shadow:   0 24px 60px -24px rgba(0, 0, 0, 0.85);
+  --mp-header-bg:     rgba(11, 37, 69, 0.96);
+  --mp-header-border: rgba(255, 255, 255, 0.12);
+  --mp-hero-bg:       linear-gradient(135deg, #0B2545 0%, #123B6D 100%);
+  --mp-hero-shadow:   0 24px 60px -24px rgba(11, 37, 69, 0.65);
 }
 
 
@@ -142,10 +160,32 @@ html:not(.auth-pending) body > *:not(#authGate) { opacity: 1; transition: opacit
   html:not(.auth-pending) body > *:not(#authGate) { transition: none; }
 }
 
-/* Foco visible usando el color de información del tema activo. */
+/* Foco visible usando el acento primario del tema activo. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--status-info);
+  outline: 2px solid var(--mp-accent);
   outline-offset: 2px;
+}
+
+/* Tipografía técnica tabular global para números, tags, RPM, mm/s, °C y tablas. */
+.mono,
+.font-mono,
+.tabular-nums,
+.mp-tabular,
+.mp-metric,
+table th,
+table td,
+input[type="number"],
+input[type="date"] {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.mono,
+.font-mono,
+.mp-tabular,
+.mp-metric,
+.mp-table .num {
+  font-family: var(--mp-font-mono);
 }
 
 
@@ -179,6 +219,7 @@ html:not(.auth-pending) body > *:not(#authGate) { opacity: 1; transition: opacit
 
 html .mp-card--interactive:hover,
 html a.mp-card:hover {
+  border-color: var(--mp-accent-border);
   box-shadow: var(--mp-shadow-hover);
   transform: translateY(-2px);
 }
@@ -247,6 +288,13 @@ html .mp-card[data-severity="critical"] {
   border-top-color: var(--status-crit);
 }
 
+html .mp-card--neutral,
+html .mp-card[data-severity="neutral"],
+html .mp-card[data-severity="detenido"],
+html .mp-card[data-severity="sin_datos"] {
+  border-top-color: var(--status-neutral);
+}
+
 /* Chips y puntos de estado para reforzar el semáforo dentro de la tarjeta. */
 .mp-chip {
   display: inline-flex;
@@ -260,16 +308,68 @@ html .mp-card[data-severity="critical"] {
   white-space: nowrap;
 }
 
-.mp-chip--info { color: var(--status-info); background: var(--status-info-bg); border: 1px solid var(--status-info-border); }
-.mp-chip--ok   { color: var(--status-ok);   background: var(--status-ok-bg);   border: 1px solid var(--status-ok-border); }
-.mp-chip--warn { color: var(--status-warn); background: var(--status-warn-bg); border: 1px solid var(--status-warn-border); }
-.mp-chip--crit { color: var(--status-crit); background: var(--status-crit-bg); border: 1px solid var(--status-crit-border); }
+.mp-chip--info    { color: var(--status-info);    background: var(--status-info-bg);    border: 1px solid var(--status-info-border); }
+.mp-chip--ok      { color: var(--status-ok);      background: var(--status-ok-bg);      border: 1px solid var(--status-ok-border); }
+.mp-chip--warn    { color: var(--status-warn);    background: var(--status-warn-bg);    border: 1px solid var(--status-warn-border); }
+.mp-chip--crit    { color: var(--status-crit);    background: var(--status-crit-bg);    border: 1px solid var(--status-crit-border); }
+.mp-chip--neutral { color: var(--status-neutral); background: var(--status-neutral-bg); border: 1px solid var(--status-neutral-border); }
 
 .mp-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 999px; flex: 0 0 auto; }
-.mp-dot--info { background: var(--status-info); box-shadow: 0 0 0 3px var(--status-info-bg); }
-.mp-dot--ok   { background: var(--status-ok);   box-shadow: 0 0 0 3px var(--status-ok-bg); }
-.mp-dot--warn { background: var(--status-warn); box-shadow: 0 0 0 3px var(--status-warn-bg); }
-.mp-dot--crit { background: var(--status-crit); box-shadow: 0 0 0 3px var(--status-crit-bg); }
+.mp-dot--info    { background: var(--status-info);    box-shadow: 0 0 0 3px var(--status-info-bg); }
+.mp-dot--ok      { background: var(--status-ok);      box-shadow: 0 0 0 3px var(--status-ok-bg); }
+.mp-dot--warn    { background: var(--status-warn);    box-shadow: 0 0 0 3px var(--status-warn-bg); }
+.mp-dot--crit    { background: var(--status-crit);    box-shadow: 0 0 0 3px var(--status-crit-bg); }
+.mp-dot--neutral { background: var(--status-neutral); box-shadow: 0 0 0 3px var(--status-neutral-bg); }
+
+/* Botones de acción y modales unificados (Level 2). */
+.mp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--mp-radius-sm);
+  border: 1px solid var(--mp-border);
+  background: var(--mp-surface-2);
+  color: var(--mp-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.mp-btn:hover { border-color: var(--mp-accent-border); }
+.mp-btn--primary {
+  background: var(--mp-accent);
+  border-color: var(--mp-accent);
+  color: #090d16;
+  font-weight: 700;
+}
+.mp-btn--primary:hover { filter: brightness(1.08); }
+.mp-btn--ghost { background: transparent; border-color: var(--mp-border); color: var(--mp-text-muted); }
+.mp-btn--ghost:hover { color: var(--mp-text); background: var(--mp-surface-2); }
+.mp-btn--danger { background: var(--status-crit-bg); border-color: var(--status-crit-border); color: var(--status-crit); }
+
+.mp-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(9, 13, 22, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.mp-modal {
+  width: 100%;
+  max-width: 42rem;
+  background: var(--mp-surface-elevated);
+  border: 1px solid var(--mp-border);
+  border-radius: var(--mp-radius);
+  color: var(--mp-text);
+  box-shadow: var(--mp-shadow-hover);
+  overflow: hidden;
+}
 
 
 /* -----------------------------------------------------------------------------
@@ -298,7 +398,7 @@ html .mp-card[data-severity="critical"] {
 .mp-table th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   padding: 0.5rem 0.75rem;
   background: var(--mp-surface-2);
   border-bottom: 1px solid var(--mp-border);
@@ -405,20 +505,76 @@ html .portal-footer {
   color: var(--mp-text-muted);
 }
 
-/* Los tonos "slate" del portal siguen al tema cuando se activa la Sala de Control. */
-html[data-theme="dark"] body .text-slate-900,
-html[data-theme="dark"] body .text-slate-800,
-html[data-theme="dark"] body .text-slate-700,
-html[data-theme="dark"] body .text-slate-600 { color: var(--mp-text); }
+/* Los tonos "slate" del portal siguen al tema oscuro por defecto (o data-theme="dark"). */
+html:not([data-theme="light"]) body .text-slate-900,
+html:not([data-theme="light"]) body .text-slate-800,
+html:not([data-theme="light"]) body .text-slate-700,
+html:not([data-theme="light"]) body .text-slate-600 { color: var(--mp-text); }
 
-html[data-theme="dark"] body .text-slate-500,
-html[data-theme="dark"] body .text-slate-400 { color: var(--mp-text-muted); }
+html:not([data-theme="light"]) body .text-slate-500,
+html:not([data-theme="light"]) body .text-slate-400 { color: var(--mp-text-muted); }
 
-html[data-theme="dark"] body .border-slate-200,
-html[data-theme="dark"] body .border-slate-300 { border-color: var(--mp-border); }
+html:not([data-theme="light"]) body .border-slate-200,
+html:not([data-theme="light"]) body .border-slate-300 { border-color: var(--mp-border); }
 
-html[data-theme="dark"] body .bg-slate-50,
-html[data-theme="dark"] body .bg-slate-100 { background-color: var(--mp-surface-2); }
+html:not([data-theme="light"]) body .bg-white:not(header *),
+html:not([data-theme="light"]) body [class*="bg-white/"]:not(header *):not(.bg-white\/5):not(.bg-white\/10):not(.bg-white\/15):not(.bg-white\/20),
+html:not([data-theme="light"]) body [class*="bg-slate-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-slate-100"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-slate-200"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-gray-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-gray-100"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-gray-200"]:not(header *),
+html:not([data-theme="light"]) #authUserChip,
+html:not([data-theme="light"]) #authFixedAccess {
+  background-color: var(--mp-surface-2);
+  border-color: var(--mp-border);
+  color: var(--mp-text);
+}
+
+html:not([data-theme="light"]) body [class*="bg-blue-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-sky-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-cyan-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-indigo-50"]:not(header *) {
+  background-color: var(--status-info-bg);
+}
+
+html:not([data-theme="light"]) body [class*="bg-emerald-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-green-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-teal-50"]:not(header *) {
+  background-color: var(--status-ok-bg);
+}
+
+html:not([data-theme="light"]) body [class*="bg-amber-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-yellow-50"]:not(header *) {
+  background-color: var(--status-warn-bg);
+}
+
+html:not([data-theme="light"]) body [class*="bg-rose-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-red-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-orange-50"]:not(header *) {
+  background-color: var(--status-crit-bg);
+}
+
+html:not([data-theme="light"]) body [class*="bg-purple-50"]:not(header *),
+html:not([data-theme="light"]) body [class*="bg-violet-50"]:not(header *) {
+  background-color: rgba(139, 92, 246, 0.14);
+}
+
+html:not([data-theme="light"]) body .text-blue-900,
+html:not([data-theme="light"]) body .text-indigo-700,
+html:not([data-theme="light"]) body .text-cyan-700,
+html:not([data-theme="light"]) body .text-teal-700 {
+  color: var(--mp-accent);
+}
+
+html:not([data-theme="light"]) body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html:not([data-theme="light"]) body select,
+html:not([data-theme="light"]) body textarea {
+  background-color: var(--mp-surface-2);
+  border-color: var(--mp-border);
+  color: var(--mp-text);
+}
 
 /* Restricción global para logos de cabecera */
 header img,
@@ -711,7 +867,7 @@ html .moncon-presence-avatar[data-tooltip]:hover::after {
   box-shadow: 0 6px 18px -12px rgba(217, 119, 6, 0.35);
 }
 
-html[data-theme="dark"] .moncon-concurrency-banner {
+html:not([data-theme="light"]) .moncon-concurrency-banner {
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(245, 158, 11, 0.42);
   border-left-color: var(--status-warn);
@@ -752,10 +908,10 @@ body.mp-module input[type="date"] {
 }
 
 /* Fondo del módulo en Sala de Control: mismos radiales, tonos del tema. */
-html[data-theme="dark"] body.mp-module {
+html:not([data-theme="light"]) body.mp-module {
   background-image:
-    radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.06) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.04) 0px, transparent 50%);
+    radial-gradient(at 0% 0%, rgba(6, 182, 212, 0.06) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.04) 0px, transparent 50%);
 }
 
 /* Semáforo: rose/orange -> crítico, amber -> advertencia,
@@ -861,49 +1017,49 @@ body.mp-module .glass-card[class*="border-l-blue-600"],
 body.mp-module .glass-card[class*="border-l-purple-500"] { border-top: 3px solid var(--status-info); }
 
 /* Celdas/leyenda ISO de ruf-rul (colores inline) siguen el semáforo en la Sala. */
-html[data-theme="dark"] body.mp-module [style*="#ECFDF5" i],
-html[data-theme="dark"] body.mp-module [style*="#F0FDF4" i],
-html[data-theme="dark"] body.mp-module [style*="236, 253, 245"],
-html[data-theme="dark"] body.mp-module [style*="240, 253, 244"] {
+html:not([data-theme="light"]) body.mp-module [style*="#ECFDF5" i],
+html:not([data-theme="light"]) body.mp-module [style*="#F0FDF4" i],
+html:not([data-theme="light"]) body.mp-module [style*="236, 253, 245"],
+html:not([data-theme="light"]) body.mp-module [style*="240, 253, 244"] {
   background-color: var(--status-ok-bg) !important;
   border-color: var(--status-ok-border) !important;
 }
 
-html[data-theme="dark"] body.mp-module [style*="#FFFBEB" i],
-html[data-theme="dark"] body.mp-module [style*="255, 251, 235"] {
+html:not([data-theme="light"]) body.mp-module [style*="#FFFBEB" i],
+html:not([data-theme="light"]) body.mp-module [style*="255, 251, 235"] {
   background-color: var(--status-warn-bg) !important;
   border-color: var(--status-warn-border) !important;
 }
 
-html[data-theme="dark"] body.mp-module [style*="#FFE4E6" i],
-html[data-theme="dark"] body.mp-module [style*="255, 228, 230"] {
+html:not([data-theme="light"]) body.mp-module [style*="#FFE4E6" i],
+html:not([data-theme="light"]) body.mp-module [style*="255, 228, 230"] {
   background-color: var(--status-crit-bg) !important;
   border-color: var(--status-crit-border) !important;
 }
 
 /* Superficies claras del contenido (el logo del header se conserva). */
-html[data-theme="dark"] body.mp-module .bg-white:not(header *),
-html[data-theme="dark"] body.mp-module [class*="bg-[#F4F6F8]"] {
+html:not([data-theme="light"]) body.mp-module .bg-white:not(header *),
+html:not([data-theme="light"]) body.mp-module [class*="bg-[#F4F6F8]"] {
   background-color: var(--mp-surface);
 }
 
-html[data-theme="dark"] body.mp-module thead[class*="bg-white/"] {
+html:not([data-theme="light"]) body.mp-module thead[class*="bg-white/"] {
   background-color: var(--mp-surface-2);
 }
 
-html[data-theme="dark"] body.mp-module .glass-input {
+html:not([data-theme="light"]) body.mp-module .glass-input {
   background-color: var(--mp-surface);
   border-color: var(--mp-border);
   color: var(--mp-text);
 }
 
-html[data-theme="dark"] body.mp-module .glass-input:focus {
-  border-color: var(--status-info);
-  box-shadow: 0 0 0 2px var(--status-info-bg);
+html:not([data-theme="light"]) body.mp-module .glass-input:focus {
+  border-color: var(--mp-accent);
+  box-shadow: 0 0 0 2px var(--mp-accent-bg);
 }
 
-html[data-theme="dark"] body.mp-module::-webkit-scrollbar-track { background: var(--mp-bg); }
-html[data-theme="dark"] body.mp-module::-webkit-scrollbar-thumb { background: var(--mp-border); }
+html:not([data-theme="light"]) body.mp-module::-webkit-scrollbar-track { background: var(--mp-bg); }
+html:not([data-theme="light"]) body.mp-module::-webkit-scrollbar-thumb { background: var(--mp-border); }
 
 
 /* -----------------------------------------------------------------------------
@@ -1004,4 +1160,75 @@ tbody tr {
    ============================================================================ */
 @view-transition {
   navigation: auto;
+}
+
+/* ============================================================================
+   10. IMPRESIÓN LIMPIA PARA REPORTES SAP (informes-om.html y módulos)
+   Fuerza fondo blanco puro (#ffffff) y contraste negro, ignorando Dark Mode.
+   ============================================================================ */
+@media print {
+  :root,
+  html,
+  body,
+  body.mp-module {
+    color-scheme: light !important;
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    --mp-bg: #ffffff;
+    --mp-surface: #ffffff;
+    --mp-surface-2: #f8fafc;
+    --mp-border: #cbd5e1;
+    --mp-border-soft: #e2e8f0;
+    --mp-text: #0f172a;
+    --mp-text-muted: #334155;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .portal-topbar,
+  .moncon-topnav,
+  #themeToggleSlot,
+  .moncon-presence-slot,
+  .moncon-concurrency-wrap,
+  .no-print,
+  header.glass-header .moncon-nav-controls,
+  button:not(.print-keep) {
+    display: none !important;
+  }
+
+  .mp-card,
+  .glass-card,
+  .mp-table-wrap,
+  .mp-modal {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  .mp-table th {
+    position: static !important;
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-bottom: 2px solid #0f172a !important;
+  }
+
+  .mp-table td,
+  table td,
+  table th {
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  thead { display: table-header-group; }
+  tbody tr {
+    content-visibility: visible !important;
+    contain-intrinsic-size: auto !important;
+    break-inside: avoid;
+  }
 }

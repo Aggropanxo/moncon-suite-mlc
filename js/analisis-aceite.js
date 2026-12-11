@@ -8,7 +8,7 @@
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
-import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -195,6 +195,8 @@ function getFilteredSampleIndices(comp) {
 
 function findPrevValidValue(comp, sampleIdx, varKey) {
   if (!comp || !Array.isArray(comp.samples)) return { val: null, fecha: '' };
+  const cur = comp.samples[sampleIdx];
+  if (cur && cur.esLineaBase) return { val: null, fecha: '' };
   const from = ($('oilDateFrom') && $('oilDateFrom').value) || '';
   for (let i = sampleIdx - 1; i >= 0; i--) {
     const s = comp.samples[i];
@@ -203,6 +205,7 @@ function findPrevValidValue(comp, sampleIdx, varKey) {
     if (parseNum(v) !== null) {
       return { val: parseNum(v), fecha: s.fecha || '' };
     }
+    if (s && s.esLineaBase) break;
   }
   return { val: null, fecha: '' };
 }
@@ -577,16 +580,24 @@ function renderChart() {
   const filteredSamples = filteredIndices.map((idx) => comp.samples[idx]);
   const rangeLimit = Number($('oilChartRange').value || 0);
   const slice = rangeLimit > 0 ? filteredSamples.slice(-rangeLimit) : filteredSamples;
-  const labels = slice.map((s) => s.fecha || s.muestraNro || '—');
+  const labels = slice.map((s) => `${s.esLineaBase ? '[BASE] ' : ''}${s.fecha || s.muestraNro || '—'}`);
   const values = slice.map((s) => parseNum(s.values[v.key]));
   const lim = getVarLimit(v);
+
+  const cs = getComputedStyle(document.documentElement);
+  const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+  const cAccent = cssVar('--mp-accent', '#06b6d4');
+  const cAccentBg = cssVar('--mp-accent-bg', 'rgba(6, 182, 212, 0.14)');
+  const cCrit = cssVar('--status-crit', '#ef4444');
+  const cMuted = cssVar('--mp-text-muted', '#94a3b8');
+  const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
 
   const datasets = [
     {
       label: v.sublabel ? `${v.name} (${v.sublabel})` : v.name,
       data: values,
-      borderColor: '#0284c7',
-      backgroundColor: 'rgba(2, 132, 199, 0.12)',
+      borderColor: cAccent,
+      backgroundColor: cAccentBg,
       tension: 0.25,
       fill: true,
       spanGaps: true,
@@ -598,7 +609,7 @@ function renderChart() {
     datasets.push({
       label: `Límite Crítico (${lim.crit})`,
       data: labels.map(() => lim.crit),
-      borderColor: '#e11d48',
+      borderColor: cCrit,
       borderDash: [6, 4],
       pointRadius: 0,
       borderWidth: 1.5
@@ -613,10 +624,10 @@ function renderChart() {
       responsive: true,
       maintainAspectRatio: false,
       devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
-      plugins: { legend: { labels: { color: '#334155', font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: cMuted, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: '#475569', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(148,163,184,0.2)' } },
-        y: { beginAtZero: true, ticks: { color: '#475569', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.2)' } }
+        x: { ticks: { color: cMuted, font: { size: 10 }, maxRotation: 45 }, grid: { color: cGrid } },
+        y: { beginAtZero: true, ticks: { color: cMuted, font: { size: 10 } }, grid: { color: cGrid } }
       }
     }
   });
@@ -642,6 +653,7 @@ function loadActiveSample() {
   $('oilHorasComp').value = s.horasComp || '';
   $('oilAvisoSap').value = s.avisoSap || '';
   $('oilCondicion').value = s.condicion || '';
+  if ($('oilBaselineCheck')) $('oilBaselineCheck').checked = Boolean(s.esLineaBase);
 
   renderDiagnosis(comp, activeSampleIdx);
   renderVariableTables();
@@ -724,6 +736,7 @@ async function saveCurrentComponent() {
     s.horasComp = $('oilHorasComp').value.trim();
     s.avisoSap = $('oilAvisoSap').value.trim();
     s.condicion = $('oilCondicion').value.trim();
+    s.esLineaBase = Boolean($('oilBaselineCheck') && $('oilBaselineCheck').checked);
   }
   comp.updatedAt = Date.now();
   await set(ref(db, `${NODE_OIL}/${currentMh}/${comp.id}`), comp);

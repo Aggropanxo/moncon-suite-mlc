@@ -25,6 +25,13 @@ Reglas de uso:
 - Los módulos con scripts inline importan `CONFIG_PLANTA` desde `./js/config-planta.js` (o usan `window.CONFIG_PLANTA`) en lugar de declarar constantes propias.
 - Alta de área, técnica, criticidad o ruta Firebase: primero en `CONFIG_PLANTA` y luego subir la versión del módulo en todas las páginas que lo cargan (ver Cache-busting).
 
+## Reglas de UI y Arquitectura
+
+- Todo el sistema visual depende de `css/theme.css` (Industrial Precision UI).
+- Prohibido crear estilos en línea (`style="..."`) o archivos CSS dispersos por módulo.
+- Prohibido modificar o renombrar `id`, atributos `data-*`, rutas de navegación o lógica en `/js` y `sw.js` al hacer ajustes visuales.
+- Mantener compatibilidad PWA (`manifest.webmanifest` / `sw.js`) y vista limpia de impresión (`@media print`) para reportes en `informes-om.html`.
+
 ## Ejecutar y verificar
 
 - Los módulos ES fallan con `file://`; sirve por HTTP:
