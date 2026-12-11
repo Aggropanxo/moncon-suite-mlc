@@ -190,7 +190,7 @@ function formatDisplayDate(ymd) {
 function getVarLimit(v) {
   const excelLim = parseNum(v.limit);
   if (excelLim !== null) {
-    return { warn: Math.round(excelLim * 0.85 * 10) / 10, crit: excelLim, source: 'Excel' };
+    return { warn: Math.round(excelLim * 0.90 * 10) / 10, crit: excelLim, source: 'Excel' };
   }
   const def = DEFAULT_LIMITS[normKey(v.name)];
   if (def) return { ...def, source: 'Ref' };
