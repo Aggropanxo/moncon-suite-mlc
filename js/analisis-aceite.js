@@ -1234,6 +1234,41 @@ function refreshSelectors() {
   if (!activeCompId || !componentsMap[activeCompId]) activeCompId = pickBestComponentId(componentsMap);
   compSel.value = activeCompId;
 
+  // Renderizar pestañas tipo hojas de Excel para cambiar de componente con 1 clic
+  const tabsBar = $('oilComponentTabs');
+  if (tabsBar) {
+    if (ids.length) {
+      tabsBar.classList.remove('hidden');
+      tabsBar.innerHTML = '';
+      ids.forEach((id) => {
+        const c = componentsMap[id];
+        const isActive = id === activeCompId;
+        const latestD = getLatestSampleDate(c);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isActive
+          ? 'px-3.5 py-2 rounded-t-xl text-xs font-extrabold bg-white text-blue-700 border border-b-0 border-blue-300 shadow-xs flex items-center gap-2 transition'
+          : 'px-3 py-1.5 rounded-t-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 flex items-center gap-2 transition';
+        btn.innerHTML = `
+          <i class="fa-solid fa-file-excel ${isActive ? 'text-emerald-600' : 'text-slate-400'}"></i>
+          <span>${escapeHtml(c.sheetName || c.id)}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-blue-50 text-blue-700' : 'bg-white/70 text-slate-500'}">${c.samples.length}${latestD ? ` · ${formatDisplayDate(latestD)}` : ''}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (activeCompId === id) return;
+          activeCompId = id;
+          activeSampleIdx = -1;
+          selectedExactIndices.clear();
+          refreshSelectors();
+        });
+        tabsBar.appendChild(btn);
+      });
+    } else {
+      tabsBar.classList.add('hidden');
+      tabsBar.innerHTML = '';
+    }
+  }
+
   const comp = componentsMap[activeCompId];
   applyWindowPreset(comp);
   const filteredIndices = getFilteredSampleIndices(comp);
