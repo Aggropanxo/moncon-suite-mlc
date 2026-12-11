@@ -4,7 +4,7 @@
 // L/A = Lado Derecho · L/B = Lado Izquierdo · Avisos SAP: A1 y A2
 // ============================================================================
 
-import { db, ref, onValue, set, get } from './firebase-config.js';
+import { db, ref, onValue, set, update, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-11a';
@@ -62,6 +62,13 @@ function notify(msg, type = 'info') {
   if (window.MonconUI && window.MonconUI.toast) window.MonconUI.toast(msg, type);
 }
 
+function setLoading(active, text = 'Procesando...') {
+  const bar = $('mtLoadingBar');
+  const lbl = $('mtLoadingText');
+  if (lbl && text) lbl.textContent = text;
+  if (bar) bar.classList.toggle('hidden', !active);
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -70,13 +77,51 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+const MONTH_MAP = {
+  ene: 1, enero: 1, jan: 1, january: 1,
+  feb: 2, febrero: 2, february: 2,
+  mar: 3, marzo: 3, march: 3,
+  abr: 4, abril: 4, apr: 4, april: 4,
+  may: 5, mayo: 5,
+  jun: 6, junio: 6, june: 6,
+  jul: 7, julio: 7, july: 7,
+  ago: 8, agosto: 8, aug: 8, august: 8,
+  sep: 9, sept: 9, septiembre: 9, september: 9,
+  oct: 10, octubre: 10, october: 10,
+  nov: 11, noviembre: 11, november: 11,
+  dic: 12, diciembre: 12, dec: 12, december: 12
+};
+
+function formatDisplayDate(ymd) {
+  if (ymd === null || ymd === undefined || ymd === '') return 'Sin fecha';
+  let s = String(ymd).trim();
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const num = Number(s);
+    if (num > 20000 && num < 80000) {
+      s = normalizeExcelDate(num);
+    }
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return s || 'Sin fecha';
+  const [y, m, d] = s.split('-');
+  return `${d}-${m}-${y.slice(-2)}`;
+}
+
 function parseNum(v) {
   if (v === null || v === undefined) return null;
-  const s = String(v).trim().replace(',', '.');
-  if (!s || /^s\/m$/i.test(s) || s === '-' || /^n\/a$/i.test(s)) return null;
-  const cleaned = s.replace(/\s*(mm\/s|°c|c|ge|cf\+?)\s*$/i, '');
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 10000) / 10000 : null;
+  let s = String(v).trim();
+  if (!s || /^(s\/m|s\/d|-|n\/a|n\/d|nd|sinreg|\?)$/i.test(s)) return null;
+  s = s.replace(/\s*(mm\/s|°\s*c|c|ge|cf\+?)\s*$/i, '').trim();
+  s = s.replace(/(?<=\d)\s+(?=\d{3}\b)/g, '');
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+    s = s.replace(/,/g, '');
+  } else if (/^-?\d+,\d+$/.test(s)) {
+    s = s.replace(',', '.');
+  }
+  const n = Number(s);
+  return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null;
 }
 
 function evalMetric(type, val, groupKey = 'G2') {
@@ -384,6 +429,44 @@ function buildSectionThead(columns, hasAvisoCol) {
   `;
 }
 
+function isRedundantAreaEquipoCol(col) {
+  return col && col.type === 'text' && !col.group && /^(área|area|equipo|tag)$/i.test(String(col.label || '').trim());
+}
+
+function getCleanVisibleCols(cols) {
+  let seenObs = false;
+  return (cols || []).filter((c) => {
+    if (isRedundantAreaEquipoCol(c)) return false;
+    if (c.type === 'obs') {
+      if (seenObs) return false;
+      seenObs = true;
+    }
+    return true;
+  });
+}
+
+let activeObsTarget = null;
+function openObsModal(sIdx, rIdx, cKey, rowLabel) {
+  const modal = $('mtObsModal');
+  const txt = $('mtObsModalText');
+  const sub = $('mtObsModalSub');
+  if (!modal || !txt || !activeRecord) return;
+  const sec = activeRecord.sections && activeRecord.sections[sIdx];
+  const row = sec && sec.rows && sec.rows[rIdx];
+  if (!row) return;
+  activeObsTarget = { sIdx, rIdx, cKey };
+  if (sub) sub.textContent = `${sec.title || 'Medición'} · ${rowLabel || `Fila ${rIdx + 1}`}`;
+  txt.value = row[cKey] ?? '';
+  modal.classList.remove('hidden');
+  setTimeout(() => txt.focus(), 20);
+}
+
+function closeObsModal() {
+  const modal = $('mtObsModal');
+  if (modal) modal.classList.add('hidden');
+  activeObsTarget = null;
+}
+
 function renderTables() {
   const container = $('mtSectionsContainer');
   if (!container || !activeRecord) return;
@@ -391,11 +474,14 @@ function renderTables() {
   const g = $('mtGrupoIso').value || 'G2';
   container.innerHTML = '';
 
+  const prevDateTxt = prevRecord && prevRecord.fecha ? formatDisplayDate(prevRecord.fecha) : '';
+
   (activeRecord.sections || []).forEach((sec, sIdx) => {
     const cols = sec.columns || [];
+    const visibleCols = getCleanVisibleCols(cols);
     const rows = sec.rows || [];
-    const hasAvisoCol = cols.some((c) => c.type === 'aviso');
-    const metricCols = cols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
+    const hasAvisoCol = visibleCols.some((c) => c.type === 'aviso');
+    const metricCols = visibleCols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
 
     const sectionEl = document.createElement('section');
     sectionEl.className = 'bg-white border border-slate-200 rounded-2xl shadow-sm p-4 space-y-3';
@@ -414,15 +500,21 @@ function renderTables() {
       });
       const sugSap = maxSev === 4 ? 'A2' : (maxSev === 3 ? 'A1' : '—');
 
-      const tds = cols.map((col) => {
+      const tds = visibleCols.map((col) => {
         const val = row[col.key] ?? '';
         if (col.type === 'vib' || col.type === 'temp' || col.type === 'cf') {
           const ev = evalMetric(col.type, val, g);
-          const trB = trendBadge(val, prevRow ? prevRow[col.key] : null);
+          const prevRaw = prevRow ? prevRow[col.key] : null;
+          const prevNum = parseNum(prevRaw);
+          const trB = trendBadge(val, prevRaw);
+          const prevTxt = prevNum !== null
+            ? `<div class="text-[9px] text-slate-400 leading-tight" title="Medición anterior${prevDateTxt ? ` (${prevDateTxt})` : ''}">Ant: ${prevNum}</div>`
+            : '';
           return `<td class="py-1.5 px-1 text-center align-top">
-            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="S/M"
+            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-mtype="${col.type}" value="${escapeHtml(val)}" placeholder="S/M"
               class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
-            <div class="mt-0.5">${trB}</div>
+            ${prevTxt}
+            <div class="mt-0.5" data-trend-slot="1">${trB}</div>
           </td>`;
         }
         if (col.type === 'aviso') {
@@ -432,13 +524,20 @@ function renderTables() {
           </td>`;
         }
         if (col.type === 'obs') {
+          const rowIdLbl = getRowIdentity(sec, row, rIdx);
           return `<td class="py-1.5 px-1.5 align-top">
-            <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}" placeholder="Observaciones..."
-              class="w-full min-w-[140px] rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:outline-none focus:border-blue-500" />
+            <div class="flex items-center gap-1 min-w-[165px]">
+              <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-obs-open="1" data-row-label="${escapeHtml(rowIdLbl)}" value="${escapeHtml(val)}" placeholder="Observaciones..." readonly title="Haz clic para ver o editar la observación completa"
+                class="w-full cursor-pointer rounded-lg bg-white border border-slate-300 px-2 py-1 text-xs text-slate-800 hover:border-blue-400 focus:outline-none focus:border-blue-500 truncate" />
+              <button type="button" data-obs-btn="1" data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" data-row-label="${escapeHtml(rowIdLbl)}" title="Abrir observación completa"
+                class="shrink-0 px-1.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-500 hover:text-blue-600 border border-slate-200 text-[10px] transition">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+              </button>
+            </div>
           </td>`;
         }
         // text (componente, elemento, punto, item)
-        const isNarrow = col.width === 'w-12' || /^(n°|item|#)$/i.test(col.label);
+        const isNarrow = col.width === 'w-12' || /^(n°|items?|#)$/i.test(col.label);
         return `<td class="py-1.5 px-1.5 align-top">
           <input data-sidx="${sIdx}" data-ridx="${rIdx}" data-ckey="${escapeHtml(col.key)}" value="${escapeHtml(val)}"
             class="${isNarrow ? 'w-12 text-center' : 'w-full min-w-[95px]'} rounded-lg bg-slate-50 border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-blue-500" />
@@ -464,7 +563,7 @@ function renderTables() {
             <i class="fa-solid ${sIdx === 0 ? 'fa-circle-nodes text-blue-600' : 'fa-gears text-amber-600'} mr-1.5"></i>${escapeHtml(sec.title || `Sección ${sIdx + 1}`)}
             <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">${rows.length} filas</span>
           </h2>
-          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>. Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> comparan contra la medición anterior.</p>
+          <p class="text-[11px] text-slate-500">Deja vacío para <strong>S/M</strong>.${prevDateTxt ? ` Comparando contra medición anterior: <strong>${escapeHtml(prevDateTxt)}</strong>.` : ''} Los íconos <span class="text-rose-600 font-bold">▲</span> / <span class="text-emerald-600 font-bold">▼</span> muestran la variación.</p>
         </div>
         <button type="button" data-add-row-sidx="${sIdx}" data-roles="administrador,analista"
           class="text-xs px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold">
@@ -473,7 +572,7 @@ function renderTables() {
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
-          <thead>${buildSectionThead(cols, hasAvisoCol)}</thead>
+          <thead>${buildSectionThead(visibleCols, hasAvisoCol)}</thead>
           <tbody class="divide-y divide-slate-200">${rowsHtml}</tbody>
         </table>
       </div>
@@ -482,8 +581,29 @@ function renderTables() {
     container.appendChild(sectionEl);
   });
 
-  // Bind inputs
+  // Bind inputs (actualización en tiempo real al escribir + re-render al confirmar)
   container.querySelectorAll('input[data-sidx]').forEach((inp) => {
+    if (inp.dataset.mtype) {
+      inp.addEventListener('input', () => {
+        const sIdx = Number(inp.dataset.sidx);
+        const rIdx = Number(inp.dataset.ridx);
+        const cKey = inp.dataset.ckey;
+        const mType = inp.dataset.mtype;
+        const val = inp.value.trim();
+        const sec = activeRecord.sections[sIdx];
+        const row = sec.rows[rIdx];
+        row[cKey] = val;
+
+        const ev = evalMetric(mType, val, $('mtGrupoIso').value || 'G2');
+        inp.classList.remove('sev-bueno', 'sev-satisfactorio', 'sev-insatisfactorio', 'sev-inaceptable');
+        if (ev.cls) inp.classList.add(ev.cls);
+
+        const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+        const slot = inp.parentElement && inp.parentElement.querySelector('[data-trend-slot]');
+        if (slot) slot.innerHTML = trendBadge(val, prevRow ? prevRow[cKey] : null);
+        evaluateVerdict();
+      });
+    }
     inp.addEventListener('change', () => {
       const sIdx = Number(inp.dataset.sidx);
       const rIdx = Number(inp.dataset.ridx);
@@ -493,6 +613,13 @@ function renderTables() {
       evaluateVerdict();
       populateChartPointSelector();
       renderChart();
+    });
+  });
+
+  // Bind abrir modal de observación completa
+  container.querySelectorAll('[data-obs-open], [data-obs-btn]').forEach((el) => {
+    el.addEventListener('click', () => {
+      openObsModal(Number(el.dataset.sidx), Number(el.dataset.ridx), el.dataset.ckey, el.dataset.rowLabel || '');
     });
   });
 
@@ -526,12 +653,28 @@ function renderTables() {
 // ============================================================================
 // Gráfico de Tendencia Histórica (dinámico para cualquier componente/columna)
 // ============================================================================
+const CHART_PALETTE = [
+  '#ef4444', // rojo
+  '#06b6d4', // cyan
+  '#f59e0b', // ámbar
+  '#10b981', // esmeralda
+  '#8b5cf6', // violeta
+  '#ec4899', // rosa
+  '#3b82f6', // azul
+  '#f97316'  // naranjo
+];
+
 function populateChartPointSelector() {
   const sel = $('mtChartPoint');
   if (!sel || !activeRecord) return;
   ensureSections(activeRecord);
   const prevChoice = sel.value;
   sel.innerHTML = '';
+
+  const autoOpt = document.createElement('option');
+  autoOpt.value = '__changed__';
+  autoOpt.textContent = '★ Puntos con variaciones vs. medición anterior (Multi-línea)';
+  sel.appendChild(autoOpt);
 
   (activeRecord.sections || []).forEach((sec, sIdx) => {
     const groups = new Set();
@@ -561,14 +704,26 @@ function populateChartPointSelector() {
 
   if (prevChoice && Array.from(sel.options).some((o) => o.value === prevChoice)) {
     sel.value = prevChoice;
+  } else {
+    sel.value = '__changed__';
   }
+}
+
+function extractMetricFromRecord(rec, secTitle, sIdx, targetIdentity, rIdx, metric, grpName) {
+  ensureSections(rec);
+  const sec = (rec.sections || []).find((s) => s.title === secTitle) || (rec.sections || [])[sIdx];
+  if (!sec) return null;
+  const row = (sec.rows || []).find((r, i) => getRowIdentity(sec, r, i).toLowerCase() === targetIdentity) || (sec.rows || [])[rIdx];
+  if (!row) return null;
+  const col = (sec.columns || []).find((c) => c.type === metric && (!grpName || c.group === grpName));
+  return col ? parseNum(row[col.key]) : null;
 }
 
 function renderChart() {
   const canvas = $('mtTrendChart');
   if (!canvas || typeof Chart === 'undefined' || !activeRecord) return;
 
-  const key = $('mtChartPoint').value || '';
+  const key = $('mtChartPoint').value || '__changed__';
   const metric = $('mtChartMetric').value || 'vib';
   const g = $('mtGrupoIso').value || 'G2';
   const rules = (SEVERITY_RULES[g] || SEVERITY_RULES.G2)[metric];
@@ -577,31 +732,29 @@ function renderChart() {
   if (!ordered.some((r) => r.id === activeRecord.id)) ordered.push(activeRecord);
   ordered.sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
 
-  const [, sIdxStr, rIdxStr, grpName] = key.split('::');
-  const sIdx = Number(sIdxStr);
-  const rIdx = Number(rIdxStr);
-  const activeSec = (activeRecord.sections || [])[sIdx];
-  const activeRow = activeSec && activeSec.rows && activeSec.rows[rIdx];
-  const targetIdentity = activeSec && activeRow ? getRowIdentity(activeSec, activeRow, rIdx).toLowerCase() : '';
+  const chartFrom = ($('mtChartFrom') && $('mtChartFrom').value) || '';
+  const chartTo = ($('mtChartTo') && $('mtChartTo').value) || '';
+  const rangeLimit = Number(($('mtChartRange') && $('mtChartRange').value) || 0);
 
-  const labels = [];
-  const values = [];
+  let slice = ordered;
+  if (chartFrom || chartTo) {
+    slice = ordered.filter((r) => {
+      const f = r && r.fecha ? r.fecha : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
+      if (chartFrom && f < chartFrom) return false;
+      if (chartTo && f > chartTo) return false;
+      return true;
+    });
+    if (rangeLimit > 0) slice = slice.slice(-rangeLimit);
+  } else if (rangeLimit > 0) {
+    const activePos = ordered.findIndex((r) => r.id === activeRecord.id);
+    const endIdx = activePos >= 0 ? activePos + 1 : ordered.length;
+    slice = ordered.slice(Math.max(0, endIdx - rangeLimit), endIdx);
+  }
 
-  ordered.forEach((rec) => {
-    ensureSections(rec);
-    let val = null;
-    if (activeSec) {
-      const sec = (rec.sections || []).find((s) => s.title === activeSec.title) || (rec.sections || [])[sIdx];
-      if (sec) {
-        const row = (sec.rows || []).find((r, i) => getRowIdentity(sec, r, i).toLowerCase() === targetIdentity) || (sec.rows || [])[rIdx];
-        if (row) {
-          const col = (sec.columns || []).find((c) => c.type === metric && (!grpName || c.group === grpName));
-          if (col) val = parseNum(row[col.key]);
-        }
-      }
-    }
-    labels.push(`${rec.esLineaBase ? '[BASE] ' : ''}${rec.evento ? `${rec.fecha} (${rec.evento.slice(0, 14)})` : (rec.fecha || '—')}`);
-    values.push(val);
+  const labels = slice.map((rec) => {
+    const fTxt = formatDisplayDate(rec.fecha);
+    return `${rec.esLineaBase ? '[BASE] ' : ''}${rec.evento ? `${fTxt} (${rec.evento.slice(0, 14)})` : fTxt}`;
   });
 
   const cs = getComputedStyle(document.documentElement);
@@ -613,47 +766,124 @@ function renderChart() {
   const cMuted = cssVar('--mp-text-muted', '#94a3b8');
   const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
 
+  const datasets = [];
+
+  if (key === '__changed__') {
+    ensureSections(activeRecord);
+    const changed = [];
+    const fallbackTop = [];
+
+    (activeRecord.sections || []).forEach((sec, sIdx) => {
+      const metricCols = (sec.columns || []).filter((c) => c.type === metric);
+      (sec.rows || []).forEach((row, rIdx) => {
+        const idLabel = getRowIdentity(sec, row, rIdx);
+        const targetId = idLabel.toLowerCase();
+        const prevRow = findPrevRow(prevRecord, sIdx, sec, row, rIdx);
+
+        metricCols.forEach((col) => {
+          const cur = parseNum(row[col.key]);
+          if (cur === null) return;
+          const fullLabel = col.group ? `${idLabel} — ${col.group}` : idLabel;
+          const ev = evalMetric(metric, cur, g);
+          fallbackTop.push({ secTitle: sec.title, sIdx, targetId, rIdx, grpName: col.group || '', label: fullLabel, cur, diff: 0, score: cur + ev.level * 10 });
+
+          const prev = prevRow ? parseNum(prevRow[col.key]) : null;
+          if (prev !== null && cur !== prev) {
+            const absDiff = Math.abs(cur - prev);
+            const pctDiff = prev !== 0 ? Math.abs((cur - prev) / prev) : absDiff;
+            const diff = Math.round((cur - prev) * 100) / 100;
+            changed.push({
+              secTitle: sec.title,
+              sIdx,
+              targetId,
+              rIdx,
+              grpName: col.group || '',
+              label: fullLabel,
+              diff,
+              score: (absDiff + pctDiff * 5) * (ev.level >= 3 ? 2 : 1)
+            });
+          }
+        });
+      });
+    });
+
+    changed.sort((a, b) => b.score - a.score);
+    let selected = changed.slice(0, 6);
+    if (!selected.length) {
+      fallbackTop.sort((a, b) => b.score - a.score);
+      selected = fallbackTop.slice(0, 4);
+    }
+
+    selected.forEach((item, idx) => {
+      const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+      const diffTxt = item.diff > 0 ? ` (▲+${item.diff})` : item.diff < 0 ? ` (▼${item.diff})` : '';
+      datasets.push({
+        label: `${item.label}${diffTxt}`,
+        data: slice.map((rec) => extractMetricFromRecord(rec, item.secTitle, item.sIdx, item.targetId, item.rIdx, metric, item.grpName)),
+        borderColor: color,
+        backgroundColor: 'transparent',
+        tension: 0.25,
+        fill: false,
+        spanGaps: true,
+        pointRadius: 3.5,
+        borderWidth: 2
+      });
+    });
+  } else {
+    const [, sIdxStr, rIdxStr, grpName] = key.split('::');
+    const sIdx = Number(sIdxStr);
+    const rIdx = Number(rIdxStr);
+    const activeSec = (activeRecord.sections || [])[sIdx];
+    const activeRow = activeSec && activeSec.rows && activeSec.rows[rIdx];
+    const targetIdentity = activeSec && activeRow ? getRowIdentity(activeSec, activeRow, rIdx).toLowerCase() : '';
+    const values = slice.map((rec) => activeSec
+      ? extractMetricFromRecord(rec, activeSec.title, sIdx, targetIdentity, rIdx, metric, grpName)
+      : null);
+
+    datasets.push({
+      label: $('mtChartPoint').selectedOptions[0]?.textContent || 'Punto',
+      data: values,
+      borderColor: cAccent,
+      backgroundColor: cAccentBg,
+      tension: 0.25,
+      fill: true,
+      spanGaps: true,
+      pointRadius: 4
+    });
+  }
+
+  if (rules) {
+    datasets.push(
+      {
+        label: `Límite A1 (${rules.satisf})`,
+        data: labels.map(() => rules.satisf),
+        borderColor: cWarn,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        borderWidth: 1.5
+      },
+      {
+        label: `Límite A2 (${rules.insat})`,
+        data: labels.map(() => rules.insat),
+        borderColor: cCrit,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        borderWidth: 1.5
+      }
+    );
+  }
+
   if (trendChart) trendChart.destroy();
   trendChart = new Chart(canvas, {
     type: 'line',
-    data: {
-      labels,
-      datasets: [
-        {
-          label: $('mtChartPoint').selectedOptions[0]?.textContent || 'Punto',
-          data: values,
-          borderColor: cAccent,
-          backgroundColor: cAccentBg,
-          tension: 0.25,
-          fill: true,
-          spanGaps: true,
-          pointRadius: 4
-        },
-        {
-          label: `Límite A1 (${rules.satisf})`,
-          data: labels.map(() => rules.satisf),
-          borderColor: cWarn,
-          borderDash: [6, 4],
-          pointRadius: 0,
-          borderWidth: 1.5
-        },
-        {
-          label: `Límite A2 (${rules.insat})`,
-          data: labels.map(() => rules.insat),
-          borderColor: cCrit,
-          borderDash: [6, 4],
-          pointRadius: 0,
-          borderWidth: 1.5
-        }
-      ]
-    },
+    data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       devicePixelRatio: Math.max(2, window.devicePixelRatio || 1),
       plugins: { legend: { labels: { color: cMuted, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { color: cMuted, font: { size: 10 } }, grid: { color: cGrid } },
+        x: { ticks: { color: cMuted, font: { size: 10 }, maxRotation: 45 }, grid: { color: cGrid } },
         y: { beginAtZero: true, ticks: { color: cMuted, font: { size: 10 } }, grid: { color: cGrid } }
       }
     }
@@ -668,7 +898,13 @@ function loadRecordIntoForm(rec) {
   ensureSections(activeRecord);
 
   const idx = historyList.findIndex((r) => r.id === rec.id);
-  prevRecord = activeRecord.esLineaBase ? null : (idx >= 0 && idx + 1 < historyList.length ? historyList[idx + 1] : (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null));
+  if (activeRecord.esLineaBase) {
+    prevRecord = null;
+  } else if (idx >= 0) {
+    prevRecord = historyList.slice(idx + 1).find((r) => countNumericValues(r) > 0) || historyList[idx + 1] || null;
+  } else {
+    prevRecord = historyList.find((r) => r.id !== rec.id && countNumericValues(r) > 0) || (historyList[0] && historyList[0].id !== rec.id ? historyList[0] : null);
+  }
   if (prevRecord) ensureSections(prevRecord);
 
   $('mtGrupoIso').value = activeRecord.grupoIso || 'G2';
@@ -704,7 +940,22 @@ function refreshHistorySelect() {
   if (activeRecord) sel.value = activeRecord.id;
 }
 
-async function selectEquipo(mh) {
+function countNumericValues(rec) {
+  if (!rec) return 0;
+  ensureSections(rec);
+  let count = 0;
+  (rec.sections || []).forEach((sec) => {
+    const metricCols = (sec.columns || []).filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
+    (sec.rows || []).forEach((row) => {
+      metricCols.forEach((col) => {
+        if (parseNum(row[col.key]) !== null) count++;
+      });
+    });
+  });
+  return count;
+}
+
+async function selectEquipo(mh, preferredRecordId = '') {
   const clean = String(mh || '').trim().toUpperCase();
   if (!MH_RE.test(clean)) return;
   currentMh = clean;
@@ -724,15 +975,21 @@ async function selectEquipo(mh) {
 
   refreshHistorySelect();
   if (historyList.length) {
-    loadRecordIntoForm(historyList[0]);
+    const preferred = preferredRecordId ? historyList.find((r) => r.id === preferredRecordId) : null;
+    const withData = historyList.find((r) => countNumericValues(r) > 0);
+    loadRecordIntoForm(preferred || withData || historyList[0]);
   } else {
     loadRecordIntoForm(createBlankRecord(clean));
   }
 }
 
 async function saveCurrentRecord() {
-  if (!currentMh || !MH_RE.test(currentMh)) {
-    notify('Selecciona un código MH válido primero.', 'warning');
+  const inputMh = ($('mtEquipoInput') && $('mtEquipoInput').value || '').trim().toUpperCase();
+  if ((!currentMh || !MH_RE.test(currentMh)) && MH_RE.test(inputMh)) {
+    currentMh = inputMh;
+  }
+  if (!currentMh || !MH_RE.test(currentMh) || !activeRecord) {
+    notify('Selecciona o escribe un código MH válido primero.', 'warning');
     return;
   }
   activeRecord.equipo = currentMh;
@@ -749,35 +1006,73 @@ async function saveCurrentRecord() {
 
   const cleanId = String(activeRecord.id).replace(/[.#$\[\]\/]/g, '-');
   activeRecord.id = cleanId;
-  await set(ref(db, `${NODE_TAG}/${currentMh}/${cleanId}`), activeRecord);
+  const cleanPayload = JSON.parse(JSON.stringify(activeRecord));
 
-  if (window.MonconAudit && window.MonconAudit.log) {
-    window.MonconAudit.log('mediciones_tag', 'guardar_medicion', currentMh, `Fecha ${activeRecord.fecha} · OM ${activeRecord.om || '—'}`);
+  const btn = $('mtBtnSave');
+  if (btn) btn.disabled = true;
+  try {
+    await set(ref(db, `${NODE_TAG}/${currentMh}/${cleanId}`), cleanPayload);
+    if (window.MonconAudit && window.MonconAudit.log) {
+      window.MonconAudit.log('mediciones_tag', 'guardar_medicion', currentMh, `Fecha ${activeRecord.fecha} · OM ${activeRecord.om || '—'}`);
+    }
+    notify(`Medición de ${currentMh} guardada correctamente.`, 'success');
+    await selectEquipo(currentMh);
+  } catch (err) {
+    console.error('Error guardando medición por TAG:', err);
+    const msg = err && err.code === 'PERMISSION_DENIED'
+      ? 'Firebase rechazó guardar por permisos. Verifica tu rol o publica firebase-rules.json.'
+      : `No se pudo guardar en Firebase: ${(err && err.message) || 'error desconocido'}`;
+    notify(msg, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  notify(`Medición de ${currentMh} guardada correctamente.`, 'success');
-  await selectEquipo(currentMh);
 }
 
 // ============================================================================
 // Importador Inteligente de Excel (.xlsx/.xls) y CSV — Fiel al diseño del Excel
 // ============================================================================
 function normalizeExcelDate(val) {
-  if (!val) return '';
+  if (val === null || val === undefined || val === '') return '';
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
     return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
   }
   if (typeof val === 'number' && val > 20000 && val < 80000) {
+    if (window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function') {
+      const dc = window.XLSX.SSF.parse_date_code(val);
+      if (dc && dc.y && dc.m && dc.d) {
+        return `${String(dc.y).padStart(4, '0')}-${String(dc.m).padStart(2, '0')}-${String(dc.d).padStart(2, '0')}`;
+      }
+    }
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
     if (!Number.isNaN(d.getTime())) {
       return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     }
   }
   const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)) {
+    const parts = s.slice(0, 10).split(/[-/]/);
+    return `${parts[0]}-${String(Number(parts[1])).padStart(2, '0')}-${String(Number(parts[2])).padStart(2, '0')}`;
+  }
+  const mText = s.match(/^(\d{1,2})[-/.\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[-/.\s]+(\d{2,4})$/);
+  if (mText) {
+    const dd = Number(mText[1]);
+    const mm = MONTH_MAP[mText[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    const yyyy = mText[3].length === 2 ? `20${mText[3]}` : mText[3];
+    if (mm && dd >= 1 && dd <= 31) {
+      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
+  }
   const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (m) {
+    let dd = Number(m[1]);
+    let mm = Number(m[2]);
     const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
-    return `${yyyy}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+    if (mm > 12 && dd <= 12) {
+      const tmp = dd; dd = mm; mm = tmp;
+    }
+    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
   }
   return s;
 }
@@ -812,7 +1107,7 @@ function sheetToUnmergedGrid(ws) {
   });
   return grid.map((row) => (row || []).map((c) => {
     if (c === null || c === undefined) return '';
-    if (typeof c === 'number') return c;
+    if (typeof c === 'number') return Number.isFinite(c) ? Math.round(c * 10000) / 10000 : '';
     return String(c).trim();
   }));
 }
@@ -1077,90 +1372,107 @@ async function handleCsvImport(e) {
   e.target.value = '';
   if (!file) return;
 
-  // Intentar extraer MH del nombre del archivo si no hay uno seleccionado
-  if (!currentMh || !MH_RE.test(currentMh)) {
-    const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
-    if (mFile) {
-      currentMh = mFile[0];
-      $('mtEquipoInput').value = currentMh;
-    } else {
-      const mNum = file.name.match(/\b(\d{3,6})\b/);
-      if (mNum) {
-        currentMh = `MH${mNum[1]}`;
+  setLoading(true, `Leyendo "${file.name}"...`);
+  // Dar un tick al navegador para pintar el ícono de cargando antes de parsear el Excel
+  await new Promise((r) => setTimeout(r, 30));
+
+  try {
+    // Intentar extraer MH del nombre del archivo si no hay uno seleccionado
+    if (!currentMh || !MH_RE.test(currentMh)) {
+      const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
+      if (mFile) {
+        currentMh = mFile[0];
         $('mtEquipoInput').value = currentMh;
+      } else {
+        const mNum = file.name.match(/\b(\d{3,6})\b/);
+        if (mNum) {
+          currentMh = `MH${mNum[1]}`;
+          $('mtEquipoInput').value = currentMh;
+        }
       }
     }
-  }
 
-  const allBlocks = [];
-  try {
-    if (/\.(xlsx|xls)$/i.test(file.name)) {
-      try {
-        await ensureXLSX();
-      } catch {
-        notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
-        return;
-      }
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
-      wb.SheetNames.forEach((sheetName) => {
-        const ws = wb.Sheets[sheetName];
-        const grid = sheetToUnmergedGrid(ws);
-        const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, currentMh);
+    const allBlocks = [];
+    try {
+      if (/\.(xlsx|xls)$/i.test(file.name)) {
+        try {
+          await ensureXLSX();
+        } catch {
+          notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
+          return;
+        }
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: 'array', cellDates: false });
+        wb.SheetNames.forEach((sheetName) => {
+          const ws = wb.Sheets[sheetName];
+          const grid = sheetToUnmergedGrid(ws);
+          const { blocks, detectedMh } = extractBlocksFromGrid(grid, sheetName, currentMh);
+          if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
+            currentMh = detectedMh;
+            $('mtEquipoInput').value = currentMh;
+          }
+          blocks.forEach((b) => allBlocks.push(b));
+        });
+      } else {
+        const text = await file.text();
+        const grid = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+        const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, currentMh);
         if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
           currentMh = detectedMh;
           $('mtEquipoInput').value = currentMh;
         }
         blocks.forEach((b) => allBlocks.push(b));
-      });
-    } else {
-      const text = await file.text();
-      const grid = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
-      const { blocks, detectedMh } = extractBlocksFromGrid(grid, file.name, currentMh);
-      if ((!currentMh || !MH_RE.test(currentMh)) && detectedMh && MH_RE.test(detectedMh)) {
-        currentMh = detectedMh;
-        $('mtEquipoInput').value = currentMh;
       }
-      blocks.forEach((b) => allBlocks.push(b));
+    } catch (err) {
+      console.error('Error leyendo Excel/CSV:', err);
+      notify('No se pudo leer el archivo Excel/CSV: ' + (err.message || ''), 'error');
+      return;
     }
-  } catch (err) {
-    console.error('Error leyendo Excel/CSV:', err);
-    notify('No se pudo leer el archivo Excel/CSV: ' + (err.message || ''), 'error');
-    return;
-  }
 
-  const validBlocks = allBlocks.filter((b) => b.sections && b.sections.length > 0);
-  if (!validBlocks.length) {
-    notify('No se detectaron tablas de mediciones válidas en el archivo. Verifica que el Excel tenga encabezados de columnas (Elemento/Componente, mm/s, °C, etc.).', 'warning');
-    return;
-  }
-
-  if (!currentMh || !MH_RE.test(currentMh)) {
-    notify('Ingresa el código MH (ej. MH2705) en el campo Equipo y vuelve a subir el Excel.', 'warning');
-    return;
-  }
-
-  const totalRows = validBlocks.reduce((acc, b) => acc + b.sections.reduce((sAcc, s) => sAcc + s.rows.length, 0), 0);
-  validBlocks.forEach((b) => { b.equipo = currentMh; });
-
-  try {
-    for (const b of validBlocks) {
-      await set(ref(db, `${NODE_TAG}/${currentMh}/${b.id}`), b);
+    const rawValidBlocks = allBlocks.filter((b) => b.sections && b.sections.length > 0);
+    const blocksWithData = rawValidBlocks.filter((b) => countNumericValues(b) > 0);
+    const validBlocks = blocksWithData.length ? blocksWithData : rawValidBlocks;
+    if (!validBlocks.length) {
+      notify('No se detectaron tablas de mediciones válidas en el archivo. Verifica que el Excel tenga encabezados de columnas (Elemento/Componente, mm/s, °C, etc.).', 'warning');
+      return;
     }
-    notify(`Importado ${currentMh}: ${validBlocks.length} medición(es) histórica(s) y ${totalRows} fila(s) detectadas.`, 'success');
-    await selectEquipo(currentMh);
-  } catch (err) {
-    console.error('Error guardando historial en Firebase:', err);
-    historyList = validBlocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+
+    if (!currentMh || !MH_RE.test(currentMh)) {
+      notify('Ingresa el código MH (ej. MH2705) en el campo Equipo y vuelve a subir el Excel.', 'warning');
+      return;
+    }
+
+    const totalRows = validBlocks.reduce((acc, b) => acc + b.sections.reduce((sAcc, s) => sAcc + s.rows.length, 0), 0);
+    validBlocks.forEach((b) => { b.equipo = currentMh; });
+    validBlocks.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+    const bestImportedId = validBlocks[0].id;
+
+    // Mostrar en pantalla inmediatamente antes de sincronizar con Firebase
+    historyList = validBlocks;
     refreshHistorySelect();
     loadRecordIntoForm(historyList[0]);
-    const denied = /permission/i.test(String(err && err.message || ''));
-    notify(
-      denied
-        ? `Excel leído (${validBlocks.length} registros, ${totalRows} filas), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json en Firebase Console.`
-        : `Excel leído (${validBlocks.length} registros, ${totalRows} filas), pero hubo un error al guardar en Firebase.`,
-      'warning'
-    );
+
+    setLoading(true, `Guardando ${validBlocks.length} medición(es) de ${currentMh} en Firebase...`);
+    try {
+      const batchUpdates = {};
+      validBlocks.forEach((b) => {
+        batchUpdates[b.id] = JSON.parse(JSON.stringify(b));
+      });
+      await update(ref(db, `${NODE_TAG}/${currentMh}`), batchUpdates);
+      notify(`Importado ${currentMh}: ${validBlocks.length} medición(es) histórica(s) y ${totalRows} fila(s) guardadas.`, 'success');
+      await selectEquipo(currentMh, bestImportedId);
+    } catch (err) {
+      console.error('Error guardando historial en Firebase:', err);
+      const denied = /permission/i.test(String(err && err.message || ''));
+      notify(
+        denied
+          ? `Excel leído en pantalla (${validBlocks.length} registros, ${totalRows} filas), pero Firebase rechazó guardar por permisos. Publica firebase-rules.json.`
+          : `Excel leído en pantalla (${validBlocks.length} registros, ${totalRows} filas), pero hubo un error al guardar en Firebase.`,
+        'warning'
+      );
+    }
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -1225,8 +1537,9 @@ function initModule() {
 
   $('mtBtnNewFromPrev').addEventListener('click', () => {
     if (!currentMh) { notify('Ingresa un equipo MH primero.', 'warning'); return; }
-    loadRecordIntoForm(createBlankRecord(currentMh, historyList[0] || activeRecord));
-    notify('Nueva medición creada manteniendo la estructura del equipo.', 'info');
+    const latestWithData = historyList.find((r) => countNumericValues(r) > 0) || historyList[0] || activeRecord;
+    loadRecordIntoForm(createBlankRecord(currentMh, latestWithData));
+    notify('Nueva medición creada. Al escribir cada valor verás la variación en tiempo real contra la medición anterior.', 'info');
   });
 
   $('mtBtnSave').addEventListener('click', saveCurrentRecord);
@@ -1255,9 +1568,10 @@ async function exportTagPdf() {
   const sections = [];
 
   (activeRecord.sections || []).forEach((sec, sIdx) => {
-    const cols = sec.columns || [];
+    const cols = getCleanVisibleCols(sec.columns || []);
     const metricCols = cols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
     const headers = cols.map((c) => (c.group ? `${c.group} ${c.label}` : c.label));
+    const widths = cols.map((c) => (c.type === 'obs' ? 2.6 : (c.type === 'text' ? 1.1 : 0.85)));
     const highlight = {};
     const rows = (sec.rows || []).map((row, rIdx) => {
       let rowTone = null;
@@ -1278,7 +1592,7 @@ async function exportTagPdf() {
     if (rows.length) {
       sections.push({
         heading: sec.title || `Sección ${sIdx + 1}`,
-        table: { headers, rows, highlight }
+        table: { headers, rows, widths, highlight }
       });
     }
   });
@@ -1338,6 +1652,36 @@ async function exportTagPdf() {
 }
 
   $('mtBtnPdf').addEventListener('click', exportTagPdf);
+  if ($('mtChartRange')) $('mtChartRange').addEventListener('change', renderChart);
+  if ($('mtChartFrom')) $('mtChartFrom').addEventListener('change', renderChart);
+  if ($('mtChartTo')) $('mtChartTo').addEventListener('change', renderChart);
+  if ($('mtChartClearRange')) {
+    $('mtChartClearRange').addEventListener('click', () => {
+      if ($('mtChartFrom')) $('mtChartFrom').value = '';
+      if ($('mtChartTo')) $('mtChartTo').value = '';
+      renderChart();
+    });
+  }
+  if ($('mtObsModalSave')) {
+    $('mtObsModalSave').addEventListener('click', () => {
+      if (activeObsTarget && activeRecord) {
+        const { sIdx, rIdx, cKey } = activeObsTarget;
+        const sec = activeRecord.sections && activeRecord.sections[sIdx];
+        if (sec && sec.rows && sec.rows[rIdx]) {
+          sec.rows[rIdx][cKey] = ($('mtObsModalText') && $('mtObsModalText').value.trim()) || '';
+          renderTables();
+        }
+      }
+      closeObsModal();
+    });
+  }
+  if ($('mtObsModalCancel')) $('mtObsModalCancel').addEventListener('click', closeObsModal);
+  if ($('mtObsModalClose')) $('mtObsModalClose').addEventListener('click', closeObsModal);
+  if ($('mtObsModal')) {
+    $('mtObsModal').addEventListener('click', (e) => {
+      if (e.target === $('mtObsModal')) closeObsModal();
+    });
+  }
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {
