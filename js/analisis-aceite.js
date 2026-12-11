@@ -1355,12 +1355,24 @@ async function handleExcelImport(e) {
     return;
   }
 
-  if (!currentMh || !MH_RE.test(currentMh)) {
-    const foundMh = imported.find((c) => c.mh && MH_RE.test(c.mh))?.mh;
-    if (foundMh) {
-      currentMh = foundMh;
-      $('oilEquipoInput').value = currentMh;
+  // Detectar siempre el TAG MH del Excel recién subido (hojas o nombre del archivo)
+  let foundMh = imported.find((c) => c.mh && MH_RE.test(c.mh))?.mh || '';
+  if (!foundMh) {
+    const mFile = file.name.toUpperCase().match(/MH\d{3,6}[A-Z]?/);
+    if (mFile && MH_RE.test(mFile[0])) foundMh = mFile[0];
+    else {
+      const mNum = file.name.match(/\b(\d{4,6})\b/);
+      if (mNum) foundMh = `MH${mNum[1]}`;
     }
+  }
+
+  if (foundMh && MH_RE.test(foundMh)) {
+    if (foundMh !== currentMh) {
+      // Cambió de equipo: limpiar componentes del equipo anterior para no mezclarlos
+      componentsMap = {};
+    }
+    currentMh = foundMh;
+    $('oilEquipoInput').value = currentMh;
   }
 
   imported.forEach((c) => {
