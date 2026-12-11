@@ -8,6 +8,7 @@
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -865,7 +866,112 @@ function initModule() {
   $('oilBtnSave').addEventListener('click', saveCurrentComponent);
   $('oilChartVar').addEventListener('change', renderChart);
   $('oilChartRange').addEventListener('change', renderChart);
-  $('oilBtnPdf').addEventListener('click', () => window.print());
+async function exportOilPdf() {
+  const comp = componentsMap[activeCompId];
+  if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) {
+    notify('Selecciona un equipo, componente y muestra antes de generar el PDF.', 'warning');
+    return;
+  }
+
+  const s = comp.samples[activeSampleIdx];
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const stamp = `${dd}-${mm}-${yy}`;
+  const identidad = CONFIG_PLANTA.identidad || {};
+
+  let critCount = 0;
+  let warnCount = 0;
+  const rows = [];
+  const highlight = {};
+
+  comp.variables.forEach((v) => {
+    const raw = s.values && s.values[v.key];
+    const n = parseNum(raw);
+    const displayVal = raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw).trim() : '—';
+    const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
+    const lim = getVarLimit(v);
+    const ev = n !== null ? evalVariable(v, raw) : { level: 0 };
+    if (ev.level === 3) critCount++;
+    else if (ev.level === 2) warnCount++;
+
+    const stateLabel = ev.level === 3 ? 'CRÍTICO' : ev.level === 2 ? 'ALERTA' : ev.level === 1 ? 'PRECAUCIÓN' : 'NORMAL';
+    if (ev.level === 3) highlight[rows.length] = 'critical';
+    else if (ev.level === 2) highlight[rows.length] = 'warning';
+
+    const varLabel = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
+    const limText = lim ? `${lim.warn} / ${lim.crit}` : '—';
+    const prevText = prev.val !== null ? `${prev.val} (${prev.fecha || 'ant.'})` : '—';
+    rows.push([v.group || 'General', varLabel, displayVal, prevText, limText, stateLabel]);
+  });
+
+  const statusTone = critCount > 0 ? 'critical' : warnCount > 0 ? 'warning' : 'normal';
+  const statusText = critCount > 0 ? 'CRÍTICO · AVISO A2' : warnCount > 0 ? 'ALERTA · AVISO A1' : 'NORMAL';
+
+  const sections = [
+    {
+      heading: 'Diagnóstico Tribológico',
+      tone: statusTone,
+      paragraphs: [
+        $('oilVerdictTitle') ? $('oilVerdictTitle').textContent.trim() : statusText,
+        $('oilVerdictSub') ? $('oilVerdictSub').textContent.trim() : ''
+      ].filter(Boolean)
+    },
+    {
+      heading: 'Resultados de Laboratorio vs. Muestra Anterior',
+      table: {
+        headers: ['Grupo', 'Variable', 'Actual', 'Anterior', 'Lím. Alerta/Crít.', 'Estado'],
+        rows,
+        widths: [1.1, 2.2, 0.9, 1.3, 1.1, 0.9],
+        highlight
+      }
+    }
+  ];
+
+  if (trendChart && trendChart.canvas) {
+    const varName = $('oilChartVar') && $('oilChartVar').selectedOptions[0] ? $('oilChartVar').selectedOptions[0].textContent : 'Variable';
+    sections.push({
+      heading: 'Tendencia Histórica',
+      image: {
+        dataUrl: trendChart.canvas.toDataURL('image/png'),
+        width: trendChart.canvas.width,
+        height: trendChart.canvas.height,
+        caption: `Evolución histórica: ${varName}`
+      }
+    });
+  }
+
+  try {
+    await generateCorporatePdf({
+      title: `Análisis de Aceite · ${currentMh || comp.meta.tagEquipo || 'Equipo'}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${comp.label || activeCompId}`,
+      fileName: `Aceite_${currentMh || 'MH'}_${comp.id || activeCompId}_${s.fecha || stamp}.pdf`,
+      reference: `OIL-${(currentMh || 'MH').replace(/[^A-Z0-9]/gi, '')}-${dd}${mm}${yy}`,
+      status: { text: statusText, tone: statusTone },
+      meta: [
+        { label: 'Equipo (MH)', value: currentMh || comp.meta.tagEquipo || '—' },
+        { label: 'Componente', value: comp.label || activeCompId },
+        { label: 'Fecha Muestra', value: s.fecha || '—' },
+        { label: 'N° Muestra', value: s.muestraNro || '—' },
+        { label: 'Lubricante / Litros', value: `${comp.meta.lubricante || '—'} · ${comp.meta.litros || '—'}` },
+        { label: 'Aviso SAP / Condición', value: `${s.avisoSap || '—'} · ${s.condicion || '—'}` }
+      ],
+      kpis: [
+        { label: 'Variables Críticas', value: String(critCount), tone: critCount > 0 ? 'critical' : 'normal' },
+        { label: 'Variables en Alerta', value: String(warnCount), tone: warnCount > 0 ? 'warning' : 'normal' },
+        { label: 'Horas Aceite', value: s.horasAceite ? `${s.horasAceite} h` : '—', tone: 'info' },
+        { label: 'Horas Componente', value: s.horasComp ? `${s.horasComp} h` : '—', tone: 'navy' }
+      ],
+      sections
+    });
+  } catch (err) {
+    console.error('Error generando PDF de Análisis de Aceite:', err);
+    notify('No se pudo generar el PDF de Análisis de Aceite.', 'error');
+  }
+}
+
+  $('oilBtnPdf').addEventListener('click', exportOilPdf);
 
   $('oilWindowPreset').addEventListener('change', () => {
     activeSampleIdx = -1;

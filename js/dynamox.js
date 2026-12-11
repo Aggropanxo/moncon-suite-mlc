@@ -2399,7 +2399,7 @@ async function exportInformeTecnicoPdf() {
       title: 'Informe Técnico · Estado de Sensorización Dynamox',
       subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Telemetría, Gateways y Salud de Flota`,
       reference: `INF-DYN-${dd}${mm}${yy}`,
-      status: gwOffline > 0 || criticos > 0 ? { label: 'CON OBSERVACIONES', tone: 'warning' } : { label: 'OPERACIÓN NORMAL', tone: 'normal' },
+      status: gwOffline > 0 || criticos > 0 ? { text: 'CON OBSERVACIONES', tone: 'warning' } : { text: 'OPERACIÓN NORMAL', tone: 'normal' },
       meta: [
         { label: 'Fecha de emisión', value: stamp },
         { label: 'Equipos MH monitoreados', value: String(uniqueTags) },

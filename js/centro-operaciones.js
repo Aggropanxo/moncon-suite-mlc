@@ -6,6 +6,7 @@
 
 import { db, ref, onValue, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const MH_RE = CONFIG_PLANTA.firebase.reglaMh.expresion || /^MH\d{3,6}[A-Z]?$/;
@@ -544,7 +545,111 @@ function initModule() {
   $('coBtnLoad').addEventListener('click', () => loadEquipo360($('coEquipoInput').value));
   $('coSeriesA').addEventListener('change', renderCrossChart);
   $('coSeriesB').addEventListener('change', renderCrossChart);
-  $('coBtnPdf').addEventListener('click', () => window.print());
+async function exportCoPdf() {
+  if (!currentData || !currentMh) {
+    notify('Consulta un equipo MH antes de generar el PDF.', 'warning');
+    return;
+  }
+
+  const { mh, asset, cicloCfg, hallazgos, sapOrders } = currentData;
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const stamp = `${dd}-${mm}-${yy}`;
+  const identidad = CONFIG_PLANTA.identidad || {};
+
+  const badgeText = ($('coVerdictBadge') && $('coVerdictBadge').textContent.trim()) || 'NORMAL';
+  const statusTone = /cr[ií]tico/i.test(badgeText) ? 'critical' : /alerta|atenci/i.test(badgeText) ? 'warning' : 'normal';
+  const cycleDays = cicloCfg && cicloCfg.cycleDays ? Number(cicloCfg.cycleDays) : 30;
+
+  const correlations = Array.from(document.querySelectorAll('#coCorrelationsList li')).map((li) => li.textContent.trim()).filter(Boolean);
+  const actions = Array.from(document.querySelectorAll('#coActionsList li')).map((li) => li.textContent.trim()).filter(Boolean);
+
+  const sections = [];
+  if (correlations.length || actions.length) {
+    sections.push({
+      heading: 'Diagnóstico Correlacionado y Acciones',
+      tone: statusTone,
+      paragraphs: [
+        ...correlations.map((c) => `Correlación: ${c}`),
+        ...actions.map((a) => `Acción: ${a}`)
+      ]
+    });
+  }
+
+  if (hallazgos.length) {
+    sections.push({
+      heading: 'Hallazgos del Equipo',
+      table: {
+        headers: ['Fecha', 'Criticidad', 'Estado', 'Descripción'],
+        rows: hallazgos.slice(0, 15).map((h) => [
+          h.fecha || '—',
+          h.criticidad || h.severidad || '—',
+          h.estado || '—',
+          h.descripcion || h.sintoma || h.detalle || '—'
+        ]),
+        widths: [1, 1.1, 1, 2.9]
+      }
+    });
+  }
+
+  if (sapOrders.length) {
+    sections.push({
+      heading: 'Órdenes SAP Asociadas',
+      table: {
+        headers: ['Semana', 'N° Orden', 'Estado', 'Trabajo'],
+        rows: sapOrders.slice(0, 15).map((o) => [
+          o.semanaPlanificada || '—',
+          o.numeroOrden || '—',
+          o.estadoSAP || '—',
+          o.descripcionTrabajo || '—'
+        ]),
+        widths: [1, 1.1, 1, 2.9]
+      }
+    });
+  }
+
+  if (crossChart && crossChart.canvas) {
+    sections.push({
+      heading: 'Tendencia Cruzada Multitécnica',
+      image: {
+        dataUrl: crossChart.canvas.toDataURL('image/png'),
+        width: crossChart.canvas.width,
+        height: crossChart.canvas.height,
+        caption: `Comparativo histórico de variables para ${mh}`
+      }
+    });
+  }
+
+  try {
+    await generateCorporatePdf({
+      title: `Centro de Operaciones 360° · ${mh}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${(asset && (asset.descripcion || asset.nombre)) || 'Vista Integral'}`,
+      fileName: `Operaciones_360_${mh}_${stamp}.pdf`,
+      reference: `CO360-${mh}-${dd}${mm}${yy}`,
+      status: { text: badgeText, tone: statusTone },
+      meta: [
+        { label: 'Equipo (MH)', value: mh },
+        { label: 'Área Planta', value: (asset && asset.area) || '—' },
+        { label: 'Fecha Emisión', value: stamp },
+        { label: 'Descripción', value: (asset && (asset.descripcion || asset.nombre)) || '—', wide: true }
+      ],
+      kpis: [
+        { label: 'Ciclo Medición', value: `${cycleDays} días`, sub: ($('kpiCicloBadge') && $('kpiCicloBadge').textContent) || '', tone: cycleDays < 30 ? 'warning' : 'normal' },
+        { label: 'Hallazgos', value: ($('kpiHallVal') && $('kpiHallVal').textContent) || '0', sub: ($('kpiHallBadge') && $('kpiHallBadge').textContent) || '', tone: statusTone },
+        { label: 'Gestión SAP', value: ($('kpiSapVal') && $('kpiSapVal').textContent) || '—', sub: ($('kpiSapBadge') && $('kpiSapBadge').textContent) || '', tone: 'info' },
+        { label: 'Vib. / Aceite', value: ($('kpiVibVal') && $('kpiVibVal').textContent) || '—', sub: ($('kpiOilVal') && $('kpiOilVal').textContent) || '', tone: 'navy' }
+      ],
+      sections
+    });
+  } catch (err) {
+    console.error('Error generando PDF Centro 360°:', err);
+    notify('No se pudo generar el PDF del equipo.', 'error');
+  }
+}
+
+  $('coBtnPdf').addEventListener('click', exportCoPdf);
 
   $('coBtnCopySummary').addEventListener('click', async () => {
     if (!currentData || !currentData.summaryText) {

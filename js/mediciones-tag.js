@@ -7,6 +7,7 @@
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
+import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1221,7 +1222,111 @@ function initModule() {
   $('mtImportCsv').addEventListener('change', handleCsvImport);
   $('mtChartPoint').addEventListener('change', renderChart);
   $('mtChartMetric').addEventListener('change', renderChart);
-  $('mtBtnPdf').addEventListener('click', () => window.print());
+async function exportTagPdf() {
+  if (!activeRecord || !currentMh) {
+    notify('Selecciona o carga un equipo MH antes de generar el PDF.', 'warning');
+    return;
+  }
+
+  ensureSections(activeRecord);
+  const g = ($('mtGrupoIso') && $('mtGrupoIso').value) || 'G2';
+  const groupLabel = (SEVERITY_RULES[g] && SEVERITY_RULES[g].label) || g;
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const stamp = `${dd}-${mm}-${yy}`;
+  const identidad = CONFIG_PLANTA.identidad || {};
+
+  let a1Count = 0;
+  let a2Count = 0;
+  let totalPoints = 0;
+  const sections = [];
+
+  (activeRecord.sections || []).forEach((sec, sIdx) => {
+    const cols = sec.columns || [];
+    const metricCols = cols.filter((c) => c.type === 'vib' || c.type === 'temp' || c.type === 'cf');
+    const headers = cols.map((c) => (c.group ? `${c.group} ${c.label}` : c.label));
+    const highlight = {};
+    const rows = (sec.rows || []).map((row, rIdx) => {
+      let rowTone = null;
+      const cells = cols.map((col) => {
+        const val = row[col.key];
+        if (col.type === 'vib' || col.type === 'temp' || col.type === 'cf') {
+          const ev = evalMetric(col.type, val, g);
+          if (ev.level > 0) totalPoints++;
+          if (ev.level === 4) { a2Count++; rowTone = 'critical'; }
+          else if (ev.level === 3) { a1Count++; if (rowTone !== 'critical') rowTone = 'warning'; }
+        }
+        return val !== undefined && val !== null && String(val).trim() !== '' ? String(val).trim() : '—';
+      });
+      if (rowTone) highlight[rIdx] = rowTone;
+      return cells;
+    });
+
+    if (rows.length) {
+      sections.push({
+        heading: sec.title || `Sección ${sIdx + 1}`,
+        table: { headers, rows, highlight }
+      });
+    }
+  });
+
+  const statusTone = a2Count > 0 ? 'critical' : a1Count > 0 ? 'warning' : 'normal';
+  const statusText = a2Count > 0 ? 'INFORME URGENTE · A2' : a1Count > 0 ? 'AMERITA INFORME · A1' : 'SIN AVISO · NORMAL';
+
+  sections.unshift({
+    heading: 'Veredicto Técnico',
+    tone: statusTone,
+    paragraphs: [
+      ($('mtVerdictTitle') && $('mtVerdictTitle').textContent.trim()) || statusText,
+      ($('mtVerdictSub') && $('mtVerdictSub').textContent.trim()) || ''
+    ].filter(Boolean)
+  });
+
+  if (trendChart && trendChart.canvas) {
+    const ptLabel = $('mtChartPoint') && $('mtChartPoint').selectedOptions[0] ? $('mtChartPoint').selectedOptions[0].textContent : 'Punto';
+    sections.push({
+      heading: 'Tendencia Histórica',
+      image: {
+        dataUrl: trendChart.canvas.toDataURL('image/png'),
+        width: trendChart.canvas.width,
+        height: trendChart.canvas.height,
+        caption: `Evolución histórica en ${ptLabel}`
+      }
+    });
+  }
+
+  try {
+    await generateCorporatePdf({
+      title: `Mediciones por TAG · ${currentMh}`,
+      subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · ${groupLabel}`,
+      fileName: `Mediciones_TAG_${currentMh}_${activeRecord.fecha || stamp}.pdf`,
+      reference: `TAG-${currentMh}-${dd}${mm}${yy}`,
+      status: { text: statusText, tone: statusTone },
+      meta: [
+        { label: 'Equipo (MH)', value: currentMh },
+        { label: 'Área', value: activeRecord.area || ($('mtArea') && $('mtArea').value) || '—' },
+        { label: 'Fecha Medición', value: activeRecord.fecha || stamp },
+        { label: 'OM / Programa', value: `${activeRecord.om || '—'} · ${activeRecord.programa || '—'}` },
+        { label: 'Medido por', value: activeRecord.medidoPor || '—' },
+        { label: 'Instrumento', value: activeRecord.instrumento || 'Fluke 805 FC / HIKMICRO G31' }
+      ],
+      kpis: [
+        { label: 'Puntos Evaluados', value: String(totalPoints), tone: 'navy' },
+        { label: 'Nivel A2 (Inacept.)', value: String(a2Count), tone: a2Count > 0 ? 'critical' : 'normal' },
+        { label: 'Nivel A1 (Insatisf.)', value: String(a1Count), tone: a1Count > 0 ? 'warning' : 'normal' },
+        { label: 'Norma ISO', value: groupLabel, tone: 'info' }
+      ],
+      sections
+    });
+  } catch (err) {
+    console.error('Error generando PDF Mediciones TAG:', err);
+    notify('No se pudo generar el PDF de Mediciones TAG.', 'error');
+  }
+}
+
+  $('mtBtnPdf').addEventListener('click', exportTagPdf);
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {
