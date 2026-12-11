@@ -106,28 +106,62 @@
         </div>
 
         <div class="rounded-xl bg-blue-50/70 border border-blue-200 p-2.5 space-y-2">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <label for="oilWindowPreset" class="text-[11px] font-extrabold text-blue-900">
               <i class="fa-solid fa-calendar-days mr-1 text-blue-600"></i>Ventana de Análisis
             </label>
             <span id="oilWindowCount" class="text-[10px] font-bold text-blue-700">—</span>
           </div>
+          <div id="oilExcelDateSpan" class="text-[10px] text-slate-600 font-medium">
+            Rango en Excel: —
+          </div>
           <select id="oilWindowPreset" class="w-full rounded-lg bg-white border border-blue-200 px-2 py-1.5 text-xs font-semibold text-slate-800">
-            <option value="6m" selected>Últimos 6 meses (recomendado)</option>
+            <option value="2026" selected>Año 2026 (todas las muestras 2026)</option>
+            <option value="6m">Últimos 6 meses</option>
             <option value="12m">Último año (12 meses)</option>
             <option value="24m">Últimos 2 años</option>
             <option value="all">Todo el historial</option>
-            <option value="custom">Rango personalizado (ej. post cambio comp.)</option>
+            <option value="custom">Rango de fechas del Excel</option>
+            <option value="exact">Fechas exactas (selección manual)</option>
           </select>
-          <div class="grid grid-cols-2 gap-1.5">
-            <div>
-              <label for="oilDateFrom" class="block text-[10px] font-bold text-slate-500">Desde</label>
-              <input id="oilDateFrom" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+
+          <div id="oilRangeControls" class="space-y-1.5">
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label for="oilExcelFrom" class="block text-[10px] font-bold text-slate-500">Desde (Excel)</label>
+                <select id="oilExcelFrom" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800">
+                  <option value="">Inicio</option>
+                </select>
+              </div>
+              <div>
+                <label for="oilExcelTo" class="block text-[10px] font-bold text-slate-500">Hasta (Excel)</label>
+                <select id="oilExcelTo" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800">
+                  <option value="">Fin</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label for="oilDateTo" class="block text-[10px] font-bold text-slate-500">Hasta</label>
-              <input id="oilDateTo" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+            <div class="grid grid-cols-2 gap-1.5">
+              <div>
+                <label for="oilDateFrom" class="block text-[10px] font-bold text-slate-500">Desde (calendario)</label>
+                <input id="oilDateFrom" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+              </div>
+              <div>
+                <label for="oilDateTo" class="block text-[10px] font-bold text-slate-500">Hasta (calendario)</label>
+                <input id="oilDateTo" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-[11px] text-slate-800" />
+              </div>
             </div>
+          </div>
+
+          <div id="oilExactDatesBox" class="hidden space-y-1.5 pt-1 border-t border-blue-200/80">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-bold text-blue-900">Elige fechas exactas del Excel:</span>
+              <div class="flex items-center gap-1.5">
+                <button id="oilExactLast5" type="button" class="text-[10px] font-bold text-blue-700 hover:underline">Últimas 5</button>
+                <button id="oilExactAll" type="button" class="text-[10px] font-bold text-blue-700 hover:underline">Todas</button>
+                <button id="oilExactClear" type="button" class="text-[10px] font-bold text-slate-500 hover:underline">Limpiar</button>
+              </div>
+            </div>
+            <div id="oilExactDatesList" class="max-h-36 overflow-y-auto flex flex-wrap gap-1 p-1.5 rounded-lg bg-white border border-blue-200"></div>
           </div>
         </div>
 
@@ -154,6 +188,39 @@
             <i class="fa-solid fa-magnifying-glass-chart text-blue-600 mr-1.5"></i>Resumen de Hallazgos y Variaciones vs. Muestra Anterior
           </div>
           <ul id="oilFindingsList" class="text-xs text-slate-700 space-y-1 list-disc pl-4"></ul>
+        </div>
+
+        <!-- Análisis Técnico y Recomendación (Generado automáticamente + editable) -->
+        <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+              <i class="fa-solid fa-stethoscope text-cyan-600 mr-1.5"></i>Análisis Técnico y Recomendación
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="oilDiagMode" class="text-[10px] font-bold text-slate-500">Criterio:</label>
+              <select id="oilDiagMode" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-800">
+                <option value="auto">Automático (según datos)</option>
+                <option value="normal">Forzar Normal</option>
+                <option value="alerta">Forzar Alerta · Aviso A1</option>
+                <option value="critico">Forzar Crítico · Aviso A2</option>
+              </select>
+              <button id="oilDiagRegen" type="button" class="rounded-lg bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition">
+                <i class="fa-solid fa-rotate mr-1 text-blue-600"></i>Regenerar
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div>
+              <label for="oilDiagAnalysis" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Análisis Técnico</label>
+              <textarea id="oilDiagAnalysis" rows="4" placeholder="Se genera automáticamente al cargar una muestra..."
+                class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+            </div>
+            <div>
+              <label for="oilDiagRecommendation" class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Recomendación</label>
+              <textarea id="oilDiagRecommendation" rows="4" placeholder="Acciones sugeridas de mantenimiento / monitoreo..."
+                class="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-800 leading-relaxed focus:outline-none focus:border-blue-500"></textarea>
+            </div>
+          </div>
         </div>
 
         <!-- Metadatos de la muestra activa -->
@@ -195,6 +262,48 @@
     <!-- TABLAS DE VARIABLES AGRUPADAS (Desgaste, Contaminación, Aditivos, Partículas, ISO, Viscosidad) -->
     <div id="oilGroupsContainer" class="space-y-4"></div>
 
+    <!-- EVENTOS DEL COMPONENTE (CAMBIOS DE ACEITE Y CAMBIOS DE REDUCTOR) -->
+    <section class="glass-card mp-card rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid fa-wrench text-amber-600 mr-1.5"></i>Historial de Intervenciones (Cambio de Aceite / Cambio de Reductor)
+          </h2>
+          <p class="text-[11px] text-slate-500">Registra cuándo se cambió el aceite o el reductor/componente para contextualizar las tendencias y graficar desde esa fecha.</p>
+        </div>
+        <span id="oilEventsCount" class="text-[11px] font-bold text-slate-500">0 eventos</span>
+      </div>
+
+      <div data-roles="administrador,analista" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-slate-50 border border-slate-200 rounded-xl p-3">
+        <div class="sm:col-span-3">
+          <label for="oilEventDate" class="block text-[10px] font-bold text-slate-500 mb-0.5">Fecha del Evento</label>
+          <input id="oilEventDate" type="date" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+        </div>
+        <div class="sm:col-span-3">
+          <label for="oilEventType" class="block text-[10px] font-bold text-slate-500 mb-0.5">Tipo de Intervención</label>
+          <select id="oilEventType" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-800">
+            <option value="cambio_aceite">Cambio de Aceite</option>
+            <option value="cambio_reductor">Cambio de Reductor / Componente</option>
+            <option value="filtracion">Filtración / Diálisis</option>
+          </select>
+        </div>
+        <div class="sm:col-span-4">
+          <label for="oilEventNote" class="block text-[10px] font-bold text-slate-500 mb-0.5">Observación / OT SAP (opcional)</label>
+          <input id="oilEventNote" type="text" placeholder="Ej: Cambio completo 200L Spartan 320 · OT 4001234" class="w-full rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs text-slate-800" />
+        </div>
+        <div class="sm:col-span-2">
+          <button id="oilEventAddBtn" type="button" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-plus"></i>
+            <span>Registrar</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="oilEventsList" class="flex flex-wrap gap-2 text-xs text-slate-500">
+        <span>Sin eventos registrados para este componente.</span>
+      </div>
+    </section>
+
     <!-- GRÁFICO DE TENDENCIA HISTÓRICA -->
     <section class="glass-card mp-card rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -202,15 +311,23 @@
           <h2 class="text-sm font-extrabold text-slate-900">
             <i class="fa-solid fa-chart-line text-emerald-600 mr-1.5"></i>Tendencia Histórica por Variable
           </h2>
-          <p class="text-[11px] text-slate-500">Visualiza la evolución histórica completa y la línea de límite de la variable seleccionada.</p>
+          <p class="text-[11px] text-slate-500">Grafica por ventana activa o define un rango de fechas propio directamente en el gráfico.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="oilChartVar" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800"></select>
           <select id="oilChartRange" class="rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs text-slate-800">
+            <option value="10" selected>Últimas 10 muestras</option>
             <option value="20">Últimas 20 muestras</option>
             <option value="50">Últimas 50 muestras</option>
-            <option value="0">Todo el historial</option>
+            <option value="0">Todas las del rango</option>
           </select>
+          <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1">
+            <label for="oilChartFrom" class="text-[10px] font-bold text-slate-500">Desde</label>
+            <input id="oilChartFrom" type="date" class="rounded-lg bg-white border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-800" />
+            <label for="oilChartTo" class="text-[10px] font-bold text-slate-500">Hasta</label>
+            <input id="oilChartTo" type="date" class="rounded-lg bg-white border border-slate-300 px-1.5 py-0.5 text-[11px] text-slate-800" />
+            <button id="oilChartClearRange" type="button" title="Usar ventana activa" class="text-[10px] font-bold text-blue-600 hover:underline px-1">Limpiar</button>
+          </div>
         </div>
       </div>
       <div class="h-72 w-full">
@@ -220,6 +337,6 @@
 
   </main>
 
-  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11c"></script>
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11l"></script>
 </body>
 </html>

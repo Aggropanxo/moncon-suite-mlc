@@ -47,6 +47,7 @@ let currentMh = '';
 let componentsMap = {}; // { compId: { id, sheetName, meta, variables, samples } }
 let activeCompId = '';
 let activeSampleIdx = -1;
+let selectedExactIndices = new Set();
 let trendChart = null;
 
 const $ = (id) => document.getElementById(id);
@@ -67,35 +68,100 @@ function normKey(s) {
   return String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+const MONTH_MAP = {
+  ene: 1, enero: 1, jan: 1, january: 1,
+  feb: 2, febrero: 2, february: 2,
+  mar: 3, marzo: 3, march: 3,
+  abr: 4, abril: 4, apr: 4, april: 4,
+  may: 5, mayo: 5,
+  jun: 6, junio: 6, june: 6,
+  jul: 7, julio: 7, july: 7,
+  ago: 8, agosto: 8, aug: 8, august: 8,
+  sep: 9, sept: 9, septiembre: 9, september: 9,
+  oct: 10, octubre: 10, october: 10,
+  nov: 11, noviembre: 11, november: 11,
+  dic: 12, diciembre: 12, dec: 12, december: 12
+};
+
+function formatExcelCellValue(raw) {
+  if (raw === null || raw === undefined || raw === '') return '';
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return '';
+    // Evitar ruido de punto flotante típico de Excel (ej. 14.200000000000001)
+    const rounded = Math.round(raw * 10000) / 10000;
+    return String(rounded);
+  }
+  return String(raw).trim();
+}
+
 function parseNum(v) {
   if (v === null || v === undefined) return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 10000) / 10000 : null;
   const s = String(v).trim();
-  if (!s || /^(\?|-|sinreg|no\s*se\s*analiza|no\s*se\s*pasa|sin\s*insumos|q\d+|n\/a|s\/m)/i.test(s)) return null;
-  // Limpiar separadores de miles tipo "1,157" o "2,088.8"
+  if (!s || /^(\?|-|sinreg|no\s*se\s*analiza|no\s*se\s*pasa|sin\s*insumos|q\d+|n\/a|n\/d|nd|s\/m|s\/d|trazas?)$/i.test(s)) return null;
+
+  // Valores bajo límite de detección (ej. "<1", "< 0.5", "<= 2") se interpretan como el valor numérico positivo bajo umbral
   let cleaned = s.replace(/\*+$/g, '').trim();
-  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+  const ltMatch = cleaned.match(/^<\s*=?\s*([0-9.,\s]+)(?:\s*[a-zA-Z%°/]+)?$/);
+  if (ltMatch) {
+    cleaned = ltMatch[1].trim();
+  } else {
+    // Quitar prefijo ">" solo si viene seguido de número (ej. ">100") y unidades finales (ppm, cSt, %, etc.)
+    cleaned = cleaned.replace(/^>\s*=?\s*/, '').replace(/\s*(ppm|cst|%|mg\/l|p\/ml|um|µm)$/i, '').trim();
+  }
+
+  // Quitar espacios internos de miles (ej. "1 250")
+  cleaned = cleaned.replace(/(?<=\d)\s+(?=\d{3}\b)/g, '');
+
+  // Formato europeo/chileno: 1.234,56
+  if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(cleaned)) {
+    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+  } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) {
+    // Formato US: 1,234.56
     cleaned = cleaned.replace(/,/g, '');
-  } else if (/^\d+,\d+$/.test(cleaned)) {
+  } else if (/^-?\d+,\d+$/.test(cleaned)) {
+    // Decimal con coma: 12,5
     cleaned = cleaned.replace(',', '.');
   }
+
   const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? Math.round(n * 10000) / 10000 : null;
 }
 
 function normalizeExcelDate(val) {
-  if (!val) return '';
+  if (val === null || val === undefined || val === '') return '';
   if (val instanceof Date && !Number.isNaN(val.getTime())) {
     return `${val.getUTCFullYear()}-${String(val.getUTCMonth() + 1).padStart(2, '0')}-${String(val.getUTCDate()).padStart(2, '0')}`;
   }
   if (typeof val === 'number' && val > 20000 && val < 80000) {
+    if (window.XLSX && window.XLSX.SSF && typeof window.XLSX.SSF.parse_date_code === 'function') {
+      const dc = window.XLSX.SSF.parse_date_code(val);
+      if (dc && dc.y && dc.m && dc.d) {
+        return `${String(dc.y).padStart(4, '0')}-${String(dc.m).padStart(2, '0')}-${String(dc.d).padStart(2, '0')}`;
+      }
+    }
     const d = new Date(Math.round((val - 25569) * 86400 * 1000));
     if (!Number.isNaN(d.getTime())) {
       return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     }
   }
   const s = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(s)) {
+    const parts = s.slice(0, 10).split(/[-/]/);
+    return `${parts[0]}-${String(Number(parts[1])).padStart(2, '0')}-${String(Number(parts[2])).padStart(2, '0')}`;
+  }
+
+  // Formato con nombre de mes en español o inglés: "15-ene-25", "03/Ago/2025", "12 mar 2024"
+  const mText = s.match(/^(\d{1,2})[-/.\s]+([a-zA-ZáéíóúñÁÉÍÓÚÑ]+)[-/.\s]+(\d{2,4})$/);
+  if (mText) {
+    const dd = Number(mText[1]);
+    const mm = MONTH_MAP[mText[2].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')];
+    const yyyy = mText[3].length === 2 ? `20${mText[3]}` : mText[3];
+    if (mm && dd >= 1 && dd <= 31) {
+      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
+  }
+
   const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
   if (m) {
     let p1 = Number(m[1]);
@@ -108,9 +174,17 @@ function normalizeExcelDate(val) {
       mm = p1;
       dd = p2;
     }
-    return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+      return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    }
   }
   return s;
+}
+
+function formatDisplayDate(ymd) {
+  if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd || 'Sin fecha';
+  const [y, m, d] = ymd.split('-');
+  return `${d}-${m}-${y.slice(-2)}`;
 }
 
 function getVarLimit(v) {
@@ -159,32 +233,146 @@ function subtractMonthsYmd(ymd, months) {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
 
+function populateExcelDateControls(comp) {
+  const spanEl = $('oilExcelDateSpan');
+  const fromSel = $('oilExcelFrom');
+  const toSel = $('oilExcelTo');
+  if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) {
+    if (spanEl) spanEl.textContent = 'Rango en Excel: —';
+    if (fromSel) fromSel.innerHTML = '<option value="">Inicio</option>';
+    if (toSel) toSel.innerHTML = '<option value="">Fin</option>';
+    return;
+  }
+
+  const validDates = [];
+  const seen = new Set();
+  comp.samples.forEach((s) => {
+    if (s && s.fecha && /^\d{4}-\d{2}-\d{2}$/.test(s.fecha) && !seen.has(s.fecha)) {
+      seen.add(s.fecha);
+      validDates.push(s.fecha);
+    }
+  });
+  validDates.sort();
+
+  if (spanEl) {
+    spanEl.textContent = validDates.length
+      ? `Excel: ${formatDisplayDate(validDates[0])} → ${formatDisplayDate(validDates[validDates.length - 1])} (${comp.samples.length} muestras)`
+      : `Excel: ${comp.samples.length} muestras (sin fechas válidas)`;
+  }
+
+  if (fromSel && toSel) {
+    const curFrom = ($('oilDateFrom') && $('oilDateFrom').value) || '';
+    const curTo = ($('oilDateTo') && $('oilDateTo').value) || '';
+
+    fromSel.innerHTML = '<option value="">Inicio</option>' + validDates
+      .map((d) => `<option value="${d}">${formatDisplayDate(d)}</option>`)
+      .join('');
+    toSel.innerHTML = '<option value="">Fin</option>' + validDates
+      .slice()
+      .reverse()
+      .map((d) => `<option value="${d}">${formatDisplayDate(d)}</option>`)
+      .join('');
+
+    fromSel.value = validDates.includes(curFrom) ? curFrom : '';
+    toSel.value = validDates.includes(curTo) ? curTo : '';
+  }
+}
+
+function renderExactDatesChips(comp) {
+  const list = $('oilExactDatesList');
+  if (!list || !comp || !Array.isArray(comp.samples)) return;
+  list.innerHTML = '';
+
+  // Mostrar de la más reciente a la más antigua para elegir rápido
+  for (let i = comp.samples.length - 1; i >= 0; i--) {
+    const s = comp.samples[i];
+    const active = selectedExactIndices.has(i);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.sampleIdx = String(i);
+    btn.className = active
+      ? 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-600 text-white border border-blue-600 transition'
+      : 'px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-blue-50 transition';
+    btn.textContent = `${formatDisplayDate(s.fecha)}${s.muestraNro ? ` #${s.muestraNro}` : ''}`;
+    btn.addEventListener('click', () => {
+      if (selectedExactIndices.has(i)) {
+        selectedExactIndices.delete(i);
+      } else {
+        selectedExactIndices.add(i);
+      }
+      activeSampleIdx = -1;
+      refreshSelectors();
+    });
+    list.appendChild(btn);
+  }
+}
+
 function applyWindowPreset(comp) {
   const preset = $('oilWindowPreset') ? $('oilWindowPreset').value : '6m';
   const latest = getLatestSampleDate(comp);
-  if (preset === 'custom') return;
+
+  const rangeBox = $('oilRangeControls');
+  const exactBox = $('oilExactDatesBox');
+  if (rangeBox) rangeBox.classList.toggle('hidden', preset === 'exact');
+  if (exactBox) exactBox.classList.toggle('hidden', preset !== 'exact');
+
+  if (preset === 'exact') {
+    if (comp && Array.isArray(comp.samples) && comp.samples.length && selectedExactIndices.size === 0) {
+      // Por defecto marcar las últimas 5 muestras al entrar a modo fechas exactas
+      const start = Math.max(0, comp.samples.length - 5);
+      for (let i = start; i < comp.samples.length; i++) selectedExactIndices.add(i);
+    }
+    populateExcelDateControls(comp);
+    renderExactDatesChips(comp);
+    return;
+  }
+
+  if (preset === 'custom') {
+    populateExcelDateControls(comp);
+    return;
+  }
+
+  if (preset === '2026') {
+    if ($('oilDateFrom')) $('oilDateFrom').value = '2026-01-01';
+    if ($('oilDateTo')) $('oilDateTo').value = '2026-12-31';
+    populateExcelDateControls(comp);
+    return;
+  }
 
   if (!latest || preset === 'all') {
     if ($('oilDateFrom')) $('oilDateFrom').value = '';
     if ($('oilDateTo')) $('oilDateTo').value = '';
+    populateExcelDateControls(comp);
     return;
   }
 
   const months = preset === '6m' ? 6 : (preset === '12m' ? 12 : 24);
   if ($('oilDateFrom')) $('oilDateFrom').value = subtractMonthsYmd(latest, months);
   if ($('oilDateTo')) $('oilDateTo').value = latest;
+  populateExcelDateControls(comp);
 }
 
 function getFilteredSampleIndices(comp) {
   if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return [];
+  const preset = $('oilWindowPreset') ? $('oilWindowPreset').value : '6m';
+
+  if (preset === 'exact') {
+    const exact = Array.from(selectedExactIndices)
+      .filter((idx) => idx >= 0 && idx < comp.samples.length)
+      .sort((a, b) => a - b);
+    return exact.length ? exact : [comp.samples.length - 1];
+  }
+
   const from = ($('oilDateFrom') && $('oilDateFrom').value) || '';
   const to = ($('oilDateTo') && $('oilDateTo').value) || '';
 
   const indices = [];
   comp.samples.forEach((s, idx) => {
     const f = s && s.fecha ? s.fecha : '';
-    if (from && f && f < from) return;
-    if (to && f && f > to) return;
+    const isIso = /^\d{4}-\d{2}-\d{2}$/.test(f);
+    if ((from || to) && !isIso) return;
+    if (from && f < from) return;
+    if (to && f > to) return;
     indices.push(idx);
   });
 
@@ -197,6 +385,22 @@ function findPrevValidValue(comp, sampleIdx, varKey) {
   if (!comp || !Array.isArray(comp.samples)) return { val: null, fecha: '' };
   const cur = comp.samples[sampleIdx];
   if (cur && cur.esLineaBase) return { val: null, fecha: '' };
+
+  const preset = $('oilWindowPreset') ? $('oilWindowPreset').value : '6m';
+  if (preset === 'exact') {
+    const filtered = getFilteredSampleIndices(comp);
+    const pos = filtered.indexOf(sampleIdx);
+    for (let k = pos - 1; k >= 0; k--) {
+      const s = comp.samples[filtered[k]];
+      const v = s && s.values ? s.values[varKey] : null;
+      if (parseNum(v) !== null) {
+        return { val: parseNum(v), fecha: s.fecha || '' };
+      }
+      if (s && s.esLineaBase) break;
+    }
+    return { val: null, fecha: '' };
+  }
+
   const from = ($('oilDateFrom') && $('oilDateFrom').value) || '';
   for (let i = sampleIdx - 1; i >= 0; i--) {
     const s = comp.samples[i];
@@ -267,64 +471,105 @@ function parseOilSheet(ws, sheetName) {
     }
   }
 
-  // Ubicar fila de FECHA MUESTRA
+  // Ubicar fila y columna de FECHA MUESTRA (buscar filas 0..35 y cols 0..2)
   let fechaRowIdx = -1;
-  for (let r = 8; r < Math.min(20, grid.length); r++) {
-    const a = String((grid[r] && grid[r][0]) ?? '').trim();
-    if (/^FECHA\s+MUESTRA$/i.test(a)) {
-      fechaRowIdx = r;
-      break;
+  let labelColIdx = 0;
+  for (let r = 0; r < Math.min(35, grid.length); r++) {
+    const row = grid[r] || [];
+    for (let c = 0; c <= 2; c++) {
+      const a = String(row[c] ?? '').trim();
+      if (/^FECHA\s*(DE\s+)?MUESTRA$/i.test(a)) {
+        fechaRowIdx = r;
+        labelColIdx = c;
+        break;
+      }
     }
+    if (fechaRowIdx >= 0) break;
   }
   if (fechaRowIdx < 0) return null;
 
-  // Encontrar columnas de muestras (desde col D = índice 3 en adelante)
+  // Encontrar columnas de muestras dinámicamente (desde labelColIdx + 1 en adelante)
+  // Solo aceptar columnas cuya cabecera sea una fecha válida (YYYY-MM-DD) para evitar columnas de texto/notas
   const fechaRow = grid[fechaRowIdx] || [];
   const sampleCols = [];
-  for (let c = 3; c < fechaRow.length; c++) {
+  for (let c = labelColIdx + 1; c < fechaRow.length; c++) {
     const rawF = fechaRow[c];
-    if (rawF !== '' && rawF !== null && rawF !== undefined) {
-      sampleCols.push({ colIdx: c, fecha: normalizeExcelDate(rawF) });
+    if (rawF === '' || rawF === null || rawF === undefined) continue;
+    const rawStr = String(rawF).trim();
+    if (/^(l[ií]mites|l\.\s*base|unidad(es)?|observaci[oó]n|comentarios?|promedio)$/i.test(rawStr)) continue;
+    const normF = normalizeExcelDate(rawF);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(normF)) {
+      sampleCols.push({ colIdx: c, fecha: normF, fechaRaw: rawStr });
     }
   }
   if (!sampleCols.length) return null;
 
   // Buscar filas de cabecera de muestra (Muestra N°, Horas, Aviso SAP, Condición)
   const metaRows = {};
-  for (let r = fechaRowIdx + 1; r < Math.min(fechaRowIdx + 8, grid.length); r++) {
-    const a = String((grid[r] && grid[r][0]) ?? '').trim().toUpperCase();
-    if (/MUESTRA\s+N/i.test(a)) metaRows.muestraNro = r;
-    else if (/HORAS\s+DEL\s+ACEITE/i.test(a)) metaRows.horasAceite = r;
-    else if (/HORAS\s+DEL\s+COMPONENTE/i.test(a)) metaRows.horasComp = r;
-    else if (/HORAS\s+DEL\s+EQUIPO/i.test(a)) metaRows.horasEquipo = r;
+  for (let r = fechaRowIdx + 1; r < Math.min(fechaRowIdx + 10, grid.length); r++) {
+    const a = String((grid[r] && grid[r][labelColIdx]) ?? '').trim().toUpperCase();
+    if (/MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA/i.test(a)) metaRows.muestraNro = r;
+    else if (/HORAS\s+(DEL\s+)?ACEITE/i.test(a)) metaRows.horasAceite = r;
+    else if (/HORAS\s+(DEL\s+)?COMPONENTE/i.test(a)) metaRows.horasComp = r;
+    else if (/HORAS\s+(DEL\s+)?EQUIPO/i.test(a)) metaRows.horasEquipo = r;
     else if (/AVISO\s+SAP/i.test(a)) metaRows.avisoSap = r;
-    else if (/CONDICION/i.test(a)) metaRows.condicion = r;
+    else if (/CONDICI[OÓ]N/i.test(a)) metaRows.condicion = r;
   }
 
-  // Recorrer filas de variables (desde fechaRowIdx + 6 hasta el final)
+  // Recorrer filas de variables (desde fechaRowIdx + 1 hasta el final)
+  // Soporta celdas combinadas verticalmente donde colA viene vacía pero colB trae el sub-rango (ej. partículas 6-14, >100, ISO)
   const variables = [];
   let currentGroup = 'General';
+  let lastVarName = '';
+  let limitColIdx = labelColIdx + 1;
+  let baseColIdx = labelColIdx + 2;
+  const firstSampleCol = sampleCols[0].colIdx;
+
   for (let r = fechaRowIdx + 1; r < grid.length; r++) {
     const row = grid[r] || [];
-    const colA = String(row[0] ?? '').trim();
-    const colB = String(row[1] ?? '').trim();
-    const colC = String(row[2] ?? '').trim();
-    if (!colA) continue;
-    if (/^(MUESTRA\s+N|HORAS\s+DEL|N[ª°]\s+DE\s+AVISO|CONDICION\s+DEL)/i.test(colA)) continue;
+    const colA = String(row[labelColIdx] ?? '').trim();
 
-    // Detectar cabecera de grupo (columna B dice "Límites" o columna C dice "L. Base")
-    if (/^l[ií]mites$/i.test(colB) || /^l\.\s*base$/i.test(colC)) {
+    // Detectar cabecera de grupo buscando "Límites" o "L. Base" entre labelColIdx+1 y firstSampleCol-1
+    let foundLimitCol = -1;
+    let foundBaseCol = -1;
+    for (let c = labelColIdx + 1; c < firstSampleCol; c++) {
+      const txt = String(row[c] ?? '').trim();
+      if (/^l[ií]mites$/i.test(txt)) foundLimitCol = c;
+      else if (/^l\.\s*base$/i.test(txt)) foundBaseCol = c;
+    }
+    if (colA && (foundLimitCol >= 0 || foundBaseCol >= 0)) {
       currentGroup = colA;
+      lastVarName = '';
+      if (foundLimitCol >= 0) limitColIdx = foundLimitCol;
+      if (foundBaseCol >= 0) baseColIdx = foundBaseCol;
       continue;
     }
 
+    const colB = formatExcelCellValue(row[limitColIdx]);
+    const colC = baseColIdx < firstSampleCol ? formatExcelCellValue(row[baseColIdx]) : '';
+
+    if (!colA && !colB) continue;
+    if (colA && /^(MUESTRA\s*N|N[ª°]\s*(DE\s+)?MUESTRA|HORAS\s+(DEL\s+)?|N[ª°]\s+DE\s+AVISO|AVISO\s+SAP|CONDICI[OÓ]N\s+DEL)/i.test(colA)) continue;
+
+    // Si colA está vacía (celda combinada), verificar si la fila tiene datos en las columnas de muestra
+    if (!colA && colB) {
+      const hasAnyData = sampleCols.some((sc) => {
+        const val = row[sc.colIdx];
+        return val !== '' && val !== null && val !== undefined;
+      });
+      if (!hasAnyData) continue;
+    }
+
+    const varName = colA || lastVarName || currentGroup;
+    if (colA) lastVarName = colA;
+
     // Es una variable de análisis
-    const isParticleRange = /\d+\s*-\s*\d+|>\s*100/i.test(colB);
+    const isParticleRange = !colA || /\d+\s*-\s*\d+|>\s*\d+/i.test(colB);
     const key = `v${variables.length}`;
     variables.push({
       key,
       group: currentGroup,
-      name: colA,
+      name: varName,
       sublabel: isParticleRange ? colB : '',
       limit: isParticleRange ? '' : colB,
       base: colC,
@@ -332,17 +577,19 @@ function parseOilSheet(ws, sheetName) {
     });
   }
 
-  // Construir array de muestras
+  // Construir array de muestras y ordenar cronológicamente
   const samples = sampleCols.map((sc, idx) => {
-    const getMeta = (rIdx) => (rIdx !== undefined && grid[rIdx] ? String(grid[rIdx][sc.colIdx] ?? '').trim() : '');
+    const getMeta = (rIdx) => (rIdx !== undefined && grid[rIdx] ? formatExcelCellValue(grid[rIdx][sc.colIdx]) : '');
     const values = {};
     variables.forEach((v) => {
       const raw = grid[v.rowIdx] ? grid[v.rowIdx][sc.colIdx] : '';
-      values[v.key] = raw === null || raw === undefined ? '' : String(raw).trim();
+      values[v.key] = formatExcelCellValue(raw);
     });
     return {
+      _origIdx: idx,
       id: `S-${idx}-${sc.fecha || 'NA'}`,
       fecha: sc.fecha,
+      fechaRaw: sc.fechaRaw,
       muestraNro: getMeta(metaRows.muestraNro),
       horasAceite: getMeta(metaRows.horasAceite),
       horasComp: getMeta(metaRows.horasComp),
@@ -352,6 +599,16 @@ function parseOilSheet(ws, sheetName) {
       values
     };
   });
+
+  samples.sort((a, b) => {
+    const aIso = /^\d{4}-\d{2}-\d{2}$/.test(a.fecha);
+    const bIso = /^\d{4}-\d{2}-\d{2}$/.test(b.fecha);
+    if (aIso && bIso && a.fecha !== b.fecha) return a.fecha < b.fecha ? -1 : 1;
+    if (aIso && !bIso) return -1;
+    if (!aIso && bIso) return 1;
+    return a._origIdx - b._origIdx;
+  });
+  samples.forEach((s) => { delete s._origIdx; });
 
   // Extraer MH del TAG componente, nombre de hoja o ID muestra
   let mh = '';
@@ -378,25 +635,24 @@ function parseOilSheet(ws, sheetName) {
 }
 
 // ============================================================================
-// Diagnóstico Automático Tribología (Apoyo al Analista)
+// Diagnóstico Automático Tribología (Flexible + Análisis y Recomendación)
 // ============================================================================
-function renderDiagnosis(comp, sampleIdx) {
-  const banner = $('oilVerdictBanner');
-  const title = $('oilVerdictTitle');
-  const sub = $('oilVerdictSub');
-  const badge = $('oilVerdictBadge');
-  const fBox = $('oilFindingsBox');
-  const fList = $('oilFindingsList');
-
-  if (!comp || sampleIdx < 0 || !comp.samples[sampleIdx]) {
-    fBox.classList.add('hidden');
-    return;
-  }
-
+function buildTribologyReport(comp, sampleIdx) {
   const sample = comp.samples[sampleIdx];
   let critCount = 0;
   let warnCount = 0;
   const findings = [];
+
+  const wearAlerts = [];
+  const particleAlerts = [];
+  const contamAlerts = [];
+  const isoAlerts = [];
+  const ferroAlerts = [];
+  const risingTrends = [];
+
+  const filtered = getFilteredSampleIndices(comp);
+  const posInWindow = filtered.indexOf(sampleIdx);
+  const recentWindow = posInWindow >= 0 ? filtered.slice(Math.max(0, posInWindow - 3), posInWindow + 1) : [sampleIdx];
 
   comp.variables.forEach((v) => {
     const raw = sample.values[v.key];
@@ -407,6 +663,17 @@ function renderDiagnosis(comp, sampleIdx) {
     const prev = findPrevValidValue(comp, sampleIdx, v.key);
     const fullName = v.sublabel ? `${v.name} (${v.sublabel})` : v.name;
     const lim = getVarLimit(v);
+    const gNorm = normKey(v.group);
+    const nNorm = normKey(v.name);
+
+    // Evaluar tendencia sostenida en las últimas muestras de la ventana
+    const seqVals = recentWindow
+      .map((i) => parseNum(comp.samples[i] && comp.samples[i].values ? comp.samples[i].values[v.key] : null))
+      .filter((x) => x !== null);
+    const isSteadyRise = seqVals.length >= 3
+      && seqVals[seqVals.length - 1] > seqVals[0]
+      && seqVals.every((val, idx) => idx === 0 || val >= seqVals[idx - 1])
+      && !/aditivos/i.test(gNorm);
 
     if (ev.level === 3) {
       critCount++;
@@ -416,26 +683,124 @@ function renderDiagnosis(comp, sampleIdx) {
       findings.push(`<strong class="text-amber-700">[ALERTA] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
     } else if (prev.val !== null && prev.val > 0 && n > prev.val) {
       const pct = Math.round(((n - prev.val) / prev.val) * 100);
-      if (pct >= 50 && n >= 10 && !/aditivos/i.test(v.group)) {
-        findings.push(`<strong class="text-blue-700">[ALZA +${pct}%] ${escapeHtml(fullName)}:</strong> subió de ${prev.val} a ${n} respecto a ${prev.fecha}.`);
+      if (pct >= 50 && n >= 10 && !/aditivos/i.test(gNorm)) {
+        findings.push(`<strong class="text-blue-700">[ALZA +${pct}%] ${escapeHtml(fullName)}:</strong> subió de ${prev.val} a ${n} respecto a ${formatDisplayDate(prev.fecha)}.`);
+      }
+    }
+
+    if (ev.level >= 2 || isSteadyRise) {
+      const labelVal = `${fullName}: ${n}${prev.val !== null ? ` (ant. ${prev.val})` : ''}`;
+      if (/ferrocheck/i.test(nNorm)) ferroAlerts.push(labelVal);
+      else if (/iso/i.test(gNorm) || /^>(4|6|14)$/.test(nNorm)) isoAlerts.push(labelVal);
+      else if (/part/i.test(gNorm)) particleAlerts.push(labelVal);
+      else if (/contaminaci/i.test(gNorm) || /agua|silicio|sodio|potasio/i.test(nNorm)) contamAlerts.push(labelVal);
+      else if (/desgaste/i.test(gNorm)) wearAlerts.push(labelVal);
+
+      if (isSteadyRise && n >= 10) {
+        risingTrends.push(`${fullName} (${seqVals.join(' → ')})`);
       }
     }
   });
 
-  if (critCount > 0) {
+  const autoState = critCount > 0 ? 'critico' : (warnCount > 0 ? 'alerta' : 'normal');
+  const fechaTxt = formatDisplayDate(sample.fecha);
+  const compTxt = comp.label || activeCompId;
+
+  // Construir Análisis Técnico narrativo
+  const analysisParts = [];
+  analysisParts.push(`Muestra del ${fechaTxt}${sample.muestraNro ? ` (#${sample.muestraNro})` : ''} correspondiente a ${compTxt}.`);
+
+  if (wearAlerts.length || ferroAlerts.length) {
+    const items = [...wearAlerts, ...ferroAlerts].slice(0, 4).join('; ');
+    analysisParts.push(`Se evidencia actividad de desgaste metálico elevado (${items}).`);
+  }
+  if (risingTrends.length) {
+    analysisParts.push(`Tendencia alcista sostenida en la ventana analizada: ${risingTrends.slice(0, 3).join('; ')}.`);
+  }
+  if (particleAlerts.length) {
+    analysisParts.push(`Conteo de partículas con presencia relevante de desgaste mecánico (${particleAlerts.slice(0, 3).join('; ')}).`);
+  }
+  if (isoAlerts.length || contamAlerts.length) {
+    const items = [...contamAlerts, ...isoAlerts].slice(0, 4).join('; ');
+    analysisParts.push(`Condición de limpieza/contaminación fuera de objetivo (${items}), lo que acelera el desgaste abrasivo.`);
+  }
+  if (!wearAlerts.length && !ferroAlerts.length && !particleAlerts.length && !isoAlerts.length && !contamAlerts.length) {
+    analysisParts.push('Los metales de desgaste, contaminación, conteo de partículas y código ISO se mantienen dentro de rangos esperados para la operación normal.');
+  }
+
+  // Construir Recomendación accionable
+  const recs = [];
+  if (autoState === 'critico') {
+    recs.push('1. Generar o actualizar Aviso SAP A2 y coordinar inspección mecánica prioritaria del componente (engranajes, rodamientos y alineamiento).');
+  } else if (autoState === 'alerta') {
+    recs.push('1. Generar Aviso SAP A1 para seguimiento y acortar la frecuencia de muestreo (remuestreo en 15–30 días) para confirmar tendencia.');
+  } else {
+    recs.push('1. Mantener el plan de monitoreo tribológico vigente según programa.');
+  }
+
+  if (isoAlerts.length || contamAlerts.length) {
+    recs.push('2. Realizar filtración / diálisis del lubricante y revisar sellos, respiraderos y estanqueidad para controlar ingreso de contaminantes.');
+  }
+  if (wearAlerts.length || ferroAlerts.length || particleAlerts.length) {
+    recs.push(`${recs.length + 1}. Complementar con inspección de vibraciones, termografía y revisión de tapón magnético / filtros; evaluar cambio de aceite si persiste el alza.`);
+  }
+  if (autoState === 'normal' && recs.length === 1) {
+    recs.push('2. Verificar nivel de lubricante y estado de respiraderos en inspección rutinaria.');
+  }
+
+  return {
+    autoState,
+    critCount,
+    warnCount,
+    findings,
+    analysisText: analysisParts.join(' '),
+    recommendationText: recs.join('\n')
+  };
+}
+
+function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
+  const banner = $('oilVerdictBanner');
+  const title = $('oilVerdictTitle');
+  const sub = $('oilVerdictSub');
+  const badge = $('oilVerdictBadge');
+  const fBox = $('oilFindingsBox');
+  const fList = $('oilFindingsList');
+  const modeSel = $('oilDiagMode');
+  const analysisEl = $('oilDiagAnalysis');
+  const recEl = $('oilDiagRecommendation');
+
+  if (!comp || sampleIdx < 0 || !comp.samples[sampleIdx]) {
+    if (fBox) fBox.classList.add('hidden');
+    if (analysisEl) analysisEl.value = '';
+    if (recEl) recEl.value = '';
+    return;
+  }
+
+  const sample = comp.samples[sampleIdx];
+  const rep = buildTribologyReport(comp, sampleIdx);
+
+  const mode = sample.diagOverride || 'auto';
+  if (modeSel) modeSel.value = mode;
+  const effectiveState = mode === 'auto' ? rep.autoState : mode;
+
+  if (effectiveState === 'critico') {
     banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-rose-900 mt-0.5';
     title.textContent = `CONDICIÓN CRÍTICA — ${comp.label}`;
     sub.className = 'text-xs text-rose-700 mt-0.5';
-    sub.textContent = `${critCount} variable(s) sobre límite crítico${warnCount ? ` y ${warnCount} en alerta` : ''}. Revisar desgaste/contaminación y evaluar aviso SAP A2 o cambio de aceite.`;
+    sub.textContent = mode === 'auto'
+      ? `${rep.critCount} variable(s) sobre límite crítico${rep.warnCount ? ` y ${rep.warnCount} en alerta` : ''}. Revisar análisis técnico y recomendación.`
+      : 'Criterio ajustado manualmente por el analista a Crítico · Aviso A2.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
     badge.textContent = 'CRÍTICO · AVISO A2';
-  } else if (warnCount > 0) {
+  } else if (effectiveState === 'alerta') {
     banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
     title.textContent = `ALERTA / SEGUIMIENTO — ${comp.label}`;
     sub.className = 'text-xs text-amber-800 mt-0.5';
-    sub.textContent = `${warnCount} variable(s) en rango de alerta o tendencia alcista. Programar remuestreo / filtración y evaluar aviso SAP A1.`;
+    sub.textContent = mode === 'auto'
+      ? `${rep.warnCount} variable(s) en rango de alerta o tendencia alcista. Revisar análisis técnico y recomendación.`
+      : 'Criterio ajustado manualmente por el analista a Alerta · Aviso A1.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
     badge.textContent = 'ALERTA · AVISO A1';
   } else {
@@ -443,16 +808,25 @@ function renderDiagnosis(comp, sampleIdx) {
     title.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
     title.textContent = `CONDICIÓN NORMAL — ${comp.label}`;
     sub.className = 'text-xs text-emerald-700 mt-0.5';
-    sub.textContent = 'Variables dentro de los límites establecidos. Continuar monitoreo según programa.';
+    sub.textContent = mode === 'auto'
+      ? 'Variables dentro de los límites establecidos. Continuar monitoreo según programa.'
+      : 'Criterio ajustado manualmente por el analista a Normal.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
     badge.textContent = 'NORMAL';
   }
 
-  if (findings.length) {
-    fList.innerHTML = findings.slice(0, 10).map((f) => `<li>${f}</li>`).join('');
+  if (rep.findings.length) {
+    fList.innerHTML = rep.findings.slice(0, 10).map((f) => `<li>${f}</li>`).join('');
     fBox.classList.remove('hidden');
   } else {
     fBox.classList.add('hidden');
+  }
+
+  if (analysisEl) {
+    analysisEl.value = (!forceRegen && sample.diagAnalysis) ? sample.diagAnalysis : rep.analysisText;
+  }
+  if (recEl) {
+    recEl.value = (!forceRegen && sample.diagRecommendation) ? sample.diagRecommendation : rep.recommendationText;
   }
 }
 
@@ -499,7 +873,9 @@ function renderVariableTables() {
             ${v.sublabel ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(v.sublabel)}</span>` : ''}
           </td>
           <td class="py-1.5 px-2 text-center text-slate-500 text-[11px]">${escapeHtml(limText)}</td>
-          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px]">${prev.val !== null ? prev.val : '—'}</td>
+          <td class="py-1.5 px-2 text-center text-slate-500 text-[11px]">
+            ${prev.val !== null ? `<div>${prev.val}</div>${prev.fecha ? `<div class="text-[9px] text-slate-400">${escapeHtml(formatDisplayDate(prev.fecha))}</div>` : ''}` : '—'}
+          </td>
           <td class="py-1.5 px-2 text-center">
             <input data-vkey="${escapeHtml(v.key)}" value="${escapeHtml(curRaw)}" placeholder="—"
               class="val-input rounded-lg bg-white border border-slate-300 px-1.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-blue-500 ${ev.cls}" />
@@ -512,6 +888,13 @@ function renderVariableTables() {
       `;
     }).join('');
 
+    const filteredIdx = getFilteredSampleIndices(comp);
+    const posFiltered = filteredIdx.indexOf(activeSampleIdx);
+    const prevSampleRef = posFiltered > 0 ? comp.samples[filteredIdx[posFiltered - 1]] : (activeSampleIdx > 0 ? comp.samples[activeSampleIdx - 1] : null);
+    const prevHeaderLabel = prevSampleRef && prevSampleRef.fecha
+      ? `Anterior (${formatDisplayDate(prevSampleRef.fecha)}${prevSampleRef.muestraNro ? ` · #${prevSampleRef.muestraNro}` : ''})`
+      : 'Muestra Anterior';
+    const curHeaderLabel = `Actual (${formatDisplayDate(sample.fecha)}${sample.muestraNro ? ` · #${sample.muestraNro}` : ''})`;
     sec.innerHTML = `
       <div class="flex items-center justify-between">
         <h2 class="text-sm font-extrabold text-slate-900">
@@ -525,8 +908,8 @@ function renderVariableTables() {
             <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-600 bg-slate-50">
               <th class="py-2 px-2.5">Variable</th>
               <th class="py-2 px-2 text-center">Límite</th>
-              <th class="py-2 px-2 text-center">Muestra Anterior</th>
-              <th class="py-2 px-2 text-center">Valor Actual</th>
+              <th class="py-2 px-2 text-center">${escapeHtml(prevHeaderLabel)}</th>
+              <th class="py-2 px-2 text-center">${escapeHtml(curHeaderLabel)}</th>
               <th class="py-2 px-2 text-center">Variación (▲ / ▼)</th>
               <th class="py-2 px-2 text-center">Estado</th>
             </tr>
@@ -556,6 +939,12 @@ function populateChartSelector(comp) {
   if (!sel || !comp) return;
   const prev = sel.value;
   sel.innerHTML = '';
+
+  const autoOpt = document.createElement('option');
+  autoOpt.value = '__changed__';
+  autoOpt.textContent = '★ Variables con cambios vs. muestra anterior (Multi-línea)';
+  sel.appendChild(autoOpt);
+
   comp.variables.forEach((v) => {
     const opt = document.createElement('option');
     opt.value = v.key;
@@ -564,25 +953,120 @@ function populateChartSelector(comp) {
   });
   if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
     sel.value = prev;
+  } else {
+    sel.value = '__changed__';
   }
 }
+
+const EVENT_TYPES = {
+  cambio_aceite: { label: 'Cambio de Aceite', tag: 'ACEITE', cls: 'bg-amber-50 border-amber-300 text-amber-900', icon: 'fa-oil-can text-amber-600' },
+  cambio_reductor: { label: 'Cambio de Reductor', tag: 'REDUCTOR', cls: 'bg-rose-50 border-rose-300 text-rose-900', icon: 'fa-gears text-rose-600' },
+  filtracion: { label: 'Filtración / Diálisis', tag: 'FILTRACIÓN', cls: 'bg-sky-50 border-sky-300 text-sky-900', icon: 'fa-filter text-sky-600' }
+};
+
+function renderComponentEvents(comp) {
+  const list = $('oilEventsList');
+  const countEl = $('oilEventsCount');
+  if (!list) return;
+  if (!comp) {
+    list.innerHTML = '<span>Sin eventos registrados para este componente.</span>';
+    if (countEl) countEl.textContent = '0 eventos';
+    return;
+  }
+  const eventos = Array.isArray(comp.eventos) ? comp.eventos.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')) : [];
+  if (countEl) countEl.textContent = `${eventos.length} evento(s)`;
+  if (!eventos.length) {
+    list.innerHTML = '<span>Sin eventos registrados para este componente.</span>';
+    return;
+  }
+
+  list.innerHTML = '';
+  eventos.forEach((ev) => {
+    const meta = EVENT_TYPES[ev.tipo] || EVENT_TYPES.cambio_aceite;
+    const chip = document.createElement('div');
+    chip.className = `inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] ${meta.cls}`;
+    chip.innerHTML = `
+      <i class="fa-solid ${meta.icon}"></i>
+      <span class="font-extrabold">${escapeHtml(meta.label)}</span>
+      <span class="font-mono font-bold">${escapeHtml(formatDisplayDate(ev.fecha))}</span>
+      ${ev.nota ? `<span class="opacity-80">· ${escapeHtml(ev.nota)}</span>` : ''}
+      <button type="button" data-ev-graph="${escapeHtml(ev.fecha)}" class="ml-1 px-1.5 py-0.5 rounded bg-white/80 hover:bg-white text-blue-700 font-bold text-[10px] border border-blue-200 transition" title="Graficar tendencia desde esta fecha">
+        <i class="fa-solid fa-chart-line mr-0.5"></i>Graficar desde aquí
+      </button>
+      <button type="button" data-ev-del="${escapeHtml(ev.id)}" data-roles="administrador,analista" class="px-1 text-slate-400 hover:text-rose-600 font-bold" title="Eliminar evento">×</button>
+    `;
+    list.appendChild(chip);
+  });
+
+  list.querySelectorAll('button[data-ev-graph]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if ($('oilChartFrom')) $('oilChartFrom').value = btn.dataset.evGraph || '';
+      if ($('oilChartTo')) $('oilChartTo').value = '';
+      renderChart();
+      notify(`Gráfico filtrado desde ${formatDisplayDate(btn.dataset.evGraph)}.`, 'info');
+    });
+  });
+
+  list.querySelectorAll('button[data-ev-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.evDel;
+      comp.eventos = (comp.eventos || []).filter((e) => e.id !== id);
+      renderComponentEvents(comp);
+      renderChart();
+      notify('Evento eliminado. Recuerda presionar Guardar para persistir en Firebase.', 'info');
+    });
+  });
+}
+
+const CHART_PALETTE = [
+  '#ef4444', // rojo (ej. Fe)
+  '#06b6d4', // cyan
+  '#f59e0b', // ámbar
+  '#10b981', // esmeralda
+  '#8b5cf6', // violeta
+  '#ec4899', // rosa
+  '#3b82f6', // azul
+  '#f97316'  // naranjo
+];
 
 function renderChart() {
   const canvas = $('oilTrendChart');
   const comp = componentsMap[activeCompId];
   if (!canvas || typeof Chart === 'undefined' || !comp) return;
 
-  const vKey = $('oilChartVar').value;
-  const v = comp.variables.find((x) => x.key === vKey);
-  if (!v) return;
-
-  const filteredIndices = getFilteredSampleIndices(comp);
-  const filteredSamples = filteredIndices.map((idx) => comp.samples[idx]);
+  const vKey = $('oilChartVar').value || '__changed__';
+  const chartFrom = ($('oilChartFrom') && $('oilChartFrom').value) || '';
+  const chartTo = ($('oilChartTo') && $('oilChartTo').value) || '';
   const rangeLimit = Number($('oilChartRange').value || 0);
-  const slice = rangeLimit > 0 ? filteredSamples.slice(-rangeLimit) : filteredSamples;
-  const labels = slice.map((s) => `${s.esLineaBase ? '[BASE] ' : ''}${s.fecha || s.muestraNro || '—'}`);
-  const values = slice.map((s) => parseNum(s.values[v.key]));
-  const lim = getVarLimit(v);
+
+  let slice = [];
+  if (chartFrom || chartTo) {
+    const ranged = comp.samples.filter((s) => {
+      const f = s && s.fecha ? s.fecha : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false;
+      if (chartFrom && f < chartFrom) return false;
+      if (chartTo && f > chartTo) return false;
+      return true;
+    });
+    slice = rangeLimit > 0 ? ranged.slice(-rangeLimit) : ranged;
+  } else if (rangeLimit > 0) {
+    const endIdx = activeSampleIdx >= 0 ? activeSampleIdx + 1 : comp.samples.length;
+    slice = comp.samples.slice(Math.max(0, endIdx - rangeLimit), endIdx);
+  } else {
+    const filteredIndices = getFilteredSampleIndices(comp);
+    slice = filteredIndices.map((idx) => comp.samples[idx]);
+  }
+
+  const eventos = Array.isArray(comp.eventos) ? comp.eventos : [];
+  const labels = slice.map((s, idx) => {
+    const prevDate = idx > 0 ? (slice[idx - 1].fecha || '') : '';
+    const curDate = s.fecha || '';
+    const hitEvents = eventos.filter((ev) => ev.fecha && curDate && ev.fecha <= curDate && (!prevDate || ev.fecha > prevDate));
+    const evPrefix = hitEvents.length
+      ? `[${hitEvents.map((e) => (EVENT_TYPES[e.tipo] ? EVENT_TYPES[e.tipo].tag : 'EVENTO')).join('+')}] `
+      : '';
+    return `${evPrefix}${s.esLineaBase ? '[BASE] ' : ''}${formatDisplayDate(s.fecha) || s.muestraNro || '—'}`;
+  });
 
   const cs = getComputedStyle(document.documentElement);
   const cssVar = (name, fb) => cs.getPropertyValue(name).trim() || fb;
@@ -592,8 +1076,57 @@ function renderChart() {
   const cMuted = cssVar('--mp-text-muted', '#94a3b8');
   const cGrid = cssVar('--mp-border', 'rgba(255, 255, 255, 0.08)');
 
-  const datasets = [
-    {
+  const datasets = [];
+
+  if (vKey === '__changed__') {
+    const sample = comp.samples[activeSampleIdx] || slice[slice.length - 1];
+    const changed = [];
+    if (sample) {
+      comp.variables.forEach((v) => {
+        const cur = parseNum(sample.values && sample.values[v.key]);
+        const prev = findPrevValidValue(comp, activeSampleIdx, v.key);
+        if (cur !== null && prev.val !== null && cur !== prev.val) {
+          const absDiff = Math.abs(cur - prev.val);
+          const pctDiff = prev.val !== 0 ? Math.abs((cur - prev.val) / prev.val) : absDiff;
+          // Priorizar desgaste y contaminación por sobre aditivos
+          const priority = /desgaste|contaminaci|ferrocheck/i.test(`${v.group} ${v.name}`) ? 2 : (/aditivos/i.test(v.group) ? 0.5 : 1);
+          changed.push({ v, diff: Math.round((cur - prev.val) * 100) / 100, score: (absDiff + pctDiff * 10) * priority });
+        }
+      });
+    }
+    changed.sort((a, b) => b.score - a.score);
+    let selectedVars = changed.slice(0, 6).map((x) => ({ v: x.v, diff: x.diff }));
+
+    // Respaldo si no hubo cambios vs. muestra anterior: graficar primeras 3 variables clave (ej. Fe, Si, Cu)
+    if (!selectedVars.length) {
+      selectedVars = comp.variables
+        .filter((v) => /fierro|silicio|aluminio|cobre/i.test(v.name))
+        .slice(0, 4)
+        .map((v) => ({ v, diff: 0 }));
+    }
+
+    selectedVars.forEach((item, idx) => {
+      const color = CHART_PALETTE[idx % CHART_PALETTE.length];
+      const baseName = item.v.sublabel ? `${item.v.name} (${item.v.sublabel})` : item.v.name;
+      const diffTxt = item.diff > 0 ? ` (▲+${item.diff})` : item.diff < 0 ? ` (▼${item.diff})` : '';
+      datasets.push({
+        label: `${baseName}${diffTxt}`,
+        data: slice.map((s) => parseNum(s.values[item.v.key])),
+        borderColor: color,
+        backgroundColor: 'transparent',
+        tension: 0.25,
+        fill: false,
+        spanGaps: true,
+        pointRadius: 3.5,
+        borderWidth: 2
+      });
+    });
+  } else {
+    const v = comp.variables.find((x) => x.key === vKey);
+    if (!v) return;
+    const values = slice.map((s) => parseNum(s.values[v.key]));
+    const lim = getVarLimit(v);
+    datasets.push({
       label: v.sublabel ? `${v.name} (${v.sublabel})` : v.name,
       data: values,
       borderColor: cAccent,
@@ -602,18 +1135,17 @@ function renderChart() {
       fill: true,
       spanGaps: true,
       pointRadius: 3.5
-    }
-  ];
-
-  if (lim) {
-    datasets.push({
-      label: `Límite Crítico (${lim.crit})`,
-      data: labels.map(() => lim.crit),
-      borderColor: cCrit,
-      borderDash: [6, 4],
-      pointRadius: 0,
-      borderWidth: 1.5
     });
+    if (lim) {
+      datasets.push({
+        label: `Límite Crítico (${lim.crit})`,
+        data: labels.map(() => lim.crit),
+        borderColor: cCrit,
+        borderDash: [6, 4],
+        pointRadius: 0,
+        borderWidth: 1.5
+      });
+    }
   }
 
   if (trendChart) trendChart.destroy();
@@ -657,8 +1189,24 @@ function loadActiveSample() {
 
   renderDiagnosis(comp, activeSampleIdx);
   renderVariableTables();
+  renderComponentEvents(comp);
   populateChartSelector(comp);
   renderChart();
+}
+
+function pickBestComponentId(compsObj) {
+  const ids = Object.keys(compsObj || {});
+  if (!ids.length) return '';
+  let bestId = ids[0];
+  let bestDate = getLatestSampleDate(compsObj[bestId]);
+  ids.forEach((id) => {
+    const d = getLatestSampleDate(compsObj[id]);
+    if (d && (!bestDate || d > bestDate)) {
+      bestDate = d;
+      bestId = id;
+    }
+  });
+  return bestId;
 }
 
 function refreshSelectors() {
@@ -673,10 +1221,12 @@ function refreshSelectors() {
   ids.forEach((id) => {
     const opt = document.createElement('option');
     opt.value = id;
-    opt.textContent = `${componentsMap[id].label} (${componentsMap[id].samples.length} muestras)`;
+    const latestD = getLatestSampleDate(componentsMap[id]);
+    const latestTxt = latestD ? ` · últ. ${formatDisplayDate(latestD)}` : '';
+    opt.textContent = `${componentsMap[id].label} (${componentsMap[id].samples.length} muestras${latestTxt})`;
     compSel.appendChild(opt);
   });
-  if (!activeCompId || !componentsMap[activeCompId]) activeCompId = ids[0];
+  if (!activeCompId || !componentsMap[activeCompId]) activeCompId = pickBestComponentId(componentsMap);
   compSel.value = activeCompId;
 
   const comp = componentsMap[activeCompId];
@@ -719,13 +1269,18 @@ async function selectEquipo(mh) {
   }
   activeCompId = '';
   activeSampleIdx = -1;
+  selectedExactIndices.clear();
   refreshSelectors();
 }
 
 async function saveCurrentComponent() {
+  const inputMh = ($('oilEquipoInput') && $('oilEquipoInput').value || '').trim().toUpperCase();
+  if ((!currentMh || !MH_RE.test(currentMh)) && MH_RE.test(inputMh)) {
+    currentMh = inputMh;
+  }
   const comp = componentsMap[activeCompId];
   if (!currentMh || !MH_RE.test(currentMh) || !comp) {
-    notify('Selecciona un equipo MH y un componente primero.', 'warning');
+    notify('Selecciona o escribe un equipo MH válido (ej. MH2705) y un componente primero.', 'warning');
     return;
   }
   const s = comp.samples[activeSampleIdx];
@@ -737,13 +1292,30 @@ async function saveCurrentComponent() {
     s.avisoSap = $('oilAvisoSap').value.trim();
     s.condicion = $('oilCondicion').value.trim();
     s.esLineaBase = Boolean($('oilBaselineCheck') && $('oilBaselineCheck').checked);
+    s.diagOverride = $('oilDiagMode') ? $('oilDiagMode').value : 'auto';
+    s.diagAnalysis = $('oilDiagAnalysis') ? $('oilDiagAnalysis').value.trim() : '';
+    s.diagRecommendation = $('oilDiagRecommendation') ? $('oilDiagRecommendation').value.trim() : '';
   }
   comp.updatedAt = Date.now();
-  await set(ref(db, `${NODE_OIL}/${currentMh}/${comp.id}`), comp);
-  if (window.MonconAudit && window.MonconAudit.log) {
-    window.MonconAudit.log('analisis_aceite', 'guardar_muestra', currentMh, `${comp.id} · ${s ? s.fecha : ''}`);
+  const cleanPayload = JSON.parse(JSON.stringify(comp));
+
+  const btn = $('oilBtnSave');
+  if (btn) btn.disabled = true;
+  try {
+    await set(ref(db, `${NODE_OIL}/${currentMh}/${comp.id}`), cleanPayload);
+    if (window.MonconAudit && window.MonconAudit.log) {
+      window.MonconAudit.log('analisis_aceite', 'guardar_muestra', currentMh, `${comp.id} · ${s ? s.fecha : ''}`);
+    }
+    notify(`Análisis de aceite de ${currentMh} (${comp.id}) guardado en Firebase.`, 'success');
+  } catch (err) {
+    console.error('Error guardando análisis de aceite:', err);
+    const msg = err && err.code === 'PERMISSION_DENIED'
+      ? 'Firebase rechazó guardar por permisos. Verifica tu rol o publica firebase-rules.json.'
+      : `No se pudo guardar en Firebase: ${(err && err.message) || 'error desconocido'}`;
+    notify(msg, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  notify(`Análisis de aceite de ${currentMh} (${comp.id}) guardado.`, 'success');
 }
 
 async function handleExcelImport(e) {
@@ -789,8 +1361,12 @@ async function handleExcelImport(e) {
   imported.forEach((c) => {
     componentsMap[c.id] = c;
   });
-  activeCompId = imported[0].id;
-  activeSampleIdx = imported[0].samples.length - 1;
+  // Seleccionar automáticamente la hoja/componente con la muestra más reciente (ej. 2026)
+  const importedMap = {};
+  imported.forEach((c) => { importedMap[c.id] = c; });
+  activeCompId = pickBestComponentId(importedMap);
+  activeSampleIdx = -1;
+  selectedExactIndices.clear();
   refreshSelectors();
 
   if (currentMh && MH_RE.test(currentMh)) {
@@ -844,6 +1420,7 @@ function initModule() {
   $('oilCompSelect').addEventListener('change', () => {
     activeCompId = $('oilCompSelect').value;
     activeSampleIdx = -1;
+    selectedExactIndices.clear();
     refreshSelectors();
   });
 
@@ -879,6 +1456,31 @@ function initModule() {
   $('oilBtnSave').addEventListener('click', saveCurrentComponent);
   $('oilChartVar').addEventListener('change', renderChart);
   $('oilChartRange').addEventListener('change', renderChart);
+  if ($('oilChartFrom')) $('oilChartFrom').addEventListener('change', renderChart);
+  if ($('oilChartTo')) $('oilChartTo').addEventListener('change', renderChart);
+  if ($('oilChartClearRange')) {
+    $('oilChartClearRange').addEventListener('click', () => {
+      if ($('oilChartFrom')) $('oilChartFrom').value = '';
+      if ($('oilChartTo')) $('oilChartTo').value = '';
+      renderChart();
+    });
+  }
+  if ($('oilEventAddBtn')) {
+    $('oilEventAddBtn').addEventListener('click', () => {
+      const comp = componentsMap[activeCompId];
+      if (!comp) { notify('Selecciona un equipo y componente primero.', 'warning'); return; }
+      const fecha = ($('oilEventDate') && $('oilEventDate').value) || '';
+      const tipo = ($('oilEventType') && $('oilEventType').value) || 'cambio_aceite';
+      const nota = ($('oilEventNote') && $('oilEventNote').value.trim()) || '';
+      if (!fecha) { notify('Indica la fecha del evento.', 'warning'); return; }
+      if (!Array.isArray(comp.eventos)) comp.eventos = [];
+      comp.eventos.push({ id: `EV-${Date.now()}`, fecha, tipo, nota });
+      if ($('oilEventNote')) $('oilEventNote').value = '';
+      renderComponentEvents(comp);
+      renderChart();
+      notify('Intervención registrada. Presiona Guardar para persistir en Firebase.', 'success');
+    });
+  }
 async function exportOilPdf() {
   const comp = componentsMap[activeCompId];
   if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) {
@@ -919,18 +1521,35 @@ async function exportOilPdf() {
     rows.push([v.group || 'General', varLabel, displayVal, prevText, limText, stateLabel]);
   });
 
-  const statusTone = critCount > 0 ? 'critical' : warnCount > 0 ? 'warning' : 'normal';
-  const statusText = critCount > 0 ? 'CRÍTICO · AVISO A2' : warnCount > 0 ? 'ALERTA · AVISO A1' : 'NORMAL';
+  const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
+  const effState = mode === 'auto' ? (critCount > 0 ? 'critico' : warnCount > 0 ? 'alerta' : 'normal') : mode;
+  const statusTone = effState === 'critico' ? 'critical' : effState === 'alerta' ? 'warning' : 'normal';
+  const statusText = effState === 'critico' ? 'CRÍTICO · AVISO A2' : effState === 'alerta' ? 'ALERTA · AVISO A1' : 'NORMAL';
+
+  const analysisText = $('oilDiagAnalysis') ? $('oilDiagAnalysis').value.trim() : '';
+  const recommendationText = $('oilDiagRecommendation') ? $('oilDiagRecommendation').value.trim() : '';
 
   const sections = [
     {
-      heading: 'Diagnóstico Tribológico',
+      heading: 'Diagnóstico Tribológico y Análisis Técnico',
       tone: statusTone,
       paragraphs: [
         $('oilVerdictTitle') ? $('oilVerdictTitle').textContent.trim() : statusText,
-        $('oilVerdictSub') ? $('oilVerdictSub').textContent.trim() : ''
+        analysisText || ($('oilVerdictSub') ? $('oilVerdictSub').textContent.trim() : '')
       ].filter(Boolean)
     },
+    ...(recommendationText ? [{
+      heading: 'Recomendación',
+      tone: statusTone,
+      paragraphs: recommendationText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+    }] : []),
+    ...(Array.isArray(comp.eventos) && comp.eventos.length ? [{
+      heading: 'Historial de Intervenciones (Cambios de Aceite / Reductor)',
+      paragraphs: comp.eventos
+        .slice()
+        .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))
+        .map((ev) => `${formatDisplayDate(ev.fecha)} · ${(EVENT_TYPES[ev.tipo] && EVENT_TYPES[ev.tipo].label) || ev.tipo}${ev.nota ? ` — ${ev.nota}` : ''}`)
+    }] : []),
     {
       heading: 'Resultados de Laboratorio vs. Muestra Anterior',
       table: {
@@ -990,6 +1609,18 @@ async function exportOilPdf() {
     activeSampleIdx = -1;
     refreshSelectors();
   });
+  $('oilExcelFrom').addEventListener('change', () => {
+    $('oilDateFrom').value = $('oilExcelFrom').value || '';
+    $('oilWindowPreset').value = 'custom';
+    activeSampleIdx = -1;
+    refreshSelectors();
+  });
+  $('oilExcelTo').addEventListener('change', () => {
+    $('oilDateTo').value = $('oilExcelTo').value || '';
+    $('oilWindowPreset').value = 'custom';
+    activeSampleIdx = -1;
+    refreshSelectors();
+  });
   $('oilDateFrom').addEventListener('change', () => {
     $('oilWindowPreset').value = 'custom';
     activeSampleIdx = -1;
@@ -1000,6 +1631,63 @@ async function exportOilPdf() {
     activeSampleIdx = -1;
     refreshSelectors();
   });
+  $('oilExactLast5').addEventListener('click', () => {
+    const comp = componentsMap[activeCompId];
+    if (!comp || !Array.isArray(comp.samples)) return;
+    selectedExactIndices.clear();
+    const start = Math.max(0, comp.samples.length - 5);
+    for (let i = start; i < comp.samples.length; i++) selectedExactIndices.add(i);
+    activeSampleIdx = -1;
+    refreshSelectors();
+  });
+  $('oilExactAll').addEventListener('click', () => {
+    const comp = componentsMap[activeCompId];
+    if (!comp || !Array.isArray(comp.samples)) return;
+    selectedExactIndices.clear();
+    for (let i = 0; i < comp.samples.length; i++) selectedExactIndices.add(i);
+    activeSampleIdx = -1;
+    refreshSelectors();
+  });
+  $('oilExactClear').addEventListener('click', () => {
+    selectedExactIndices.clear();
+    activeSampleIdx = -1;
+    refreshSelectors();
+  });
+
+  if ($('oilDiagMode')) {
+    $('oilDiagMode').addEventListener('change', () => {
+      const comp = componentsMap[activeCompId];
+      if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) return;
+      comp.samples[activeSampleIdx].diagOverride = $('oilDiagMode').value;
+      renderDiagnosis(comp, activeSampleIdx, false);
+    });
+  }
+  if ($('oilDiagRegen')) {
+    $('oilDiagRegen').addEventListener('click', () => {
+      const comp = componentsMap[activeCompId];
+      if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) return;
+      comp.samples[activeSampleIdx].diagAnalysis = '';
+      comp.samples[activeSampleIdx].diagRecommendation = '';
+      renderDiagnosis(comp, activeSampleIdx, true);
+      notify('Análisis técnico y recomendación regenerados desde los datos.', 'info');
+    });
+  }
+  if ($('oilDiagAnalysis')) {
+    $('oilDiagAnalysis').addEventListener('input', () => {
+      const comp = componentsMap[activeCompId];
+      if (comp && activeSampleIdx >= 0 && comp.samples[activeSampleIdx]) {
+        comp.samples[activeSampleIdx].diagAnalysis = $('oilDiagAnalysis').value;
+      }
+    });
+  }
+  if ($('oilDiagRecommendation')) {
+    $('oilDiagRecommendation').addEventListener('input', () => {
+      const comp = componentsMap[activeCompId];
+      if (comp && activeSampleIdx >= 0 && comp.samples[activeSampleIdx]) {
+        comp.samples[activeSampleIdx].diagRecommendation = $('oilDiagRecommendation').value;
+      }
+    });
+  }
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {
