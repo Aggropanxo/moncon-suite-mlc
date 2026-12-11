@@ -85,6 +85,53 @@
 
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-8 py-6 space-y-5">
 
+    <!-- PANEL HISTÓRICO DE ANÁLISIS SUBIDOS (CONTROL DE AVISOS Y SEGUIMIENTO) -->
+    <details id="oilHistoryBoard" class="glass-card mp-card rounded-2xl p-4">
+      <summary class="cursor-pointer select-none flex flex-wrap items-center justify-between gap-3 list-none">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-sm font-extrabold text-slate-900">
+            <i class="fa-solid fa-clipboard-list text-blue-600 mr-1.5"></i>Histórico de Análisis Subidos — Control de Avisos y Seguimiento
+          </span>
+          <span id="oilHistBadgeCrit" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">0 Aviso A2</span>
+          <span id="oilHistBadgeWarn" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">0 Seguimiento A1</span>
+          <span id="oilHistBadgeNorm" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">0 Normal</span>
+        </div>
+        <span class="text-[11px] font-semibold text-blue-600">Clic para ver / filtrar <i class="fa-solid fa-chevron-down ml-1"></i></span>
+      </summary>
+
+      <div class="mt-3 pt-3 border-t border-slate-200 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="oilHistFilters" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-hfilter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white transition">Todos</button>
+            <button type="button" data-hfilter="critico" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Requiere Aviso (A2)</button>
+            <button type="button" data-hfilter="alerta" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">Requiere Seguimiento (A1)</button>
+            <button type="button" data-hfilter="normal" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">Normal</button>
+            <button type="button" data-hfilter="today" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">Subidos hoy</button>
+          </div>
+          <span id="oilHistCountLabel" class="text-[11px] font-semibold text-slate-500">—</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-slate-200">
+          <table class="w-full text-xs text-left border-collapse" data-no-auto-paginate="true">
+            <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600">
+              <tr>
+                <th class="py-2 px-2.5">Equipo (MH)</th>
+                <th class="py-2 px-2.5">Componente</th>
+                <th class="py-2 px-2 text-center">Últ. Muestra</th>
+                <th class="py-2 px-2 text-center">Fe / Si / ISO</th>
+                <th class="py-2 px-2 text-center">Acción Requerida</th>
+                <th class="py-2 px-2 text-center">Aviso SAP</th>
+                <th class="py-2 px-2 text-right">Ver</th>
+              </tr>
+            </thead>
+            <tbody id="oilHistTableBody" class="divide-y divide-slate-100 bg-white">
+              <tr><td colspan="7" class="py-4 text-center text-slate-400">Cargando histórico de análisis...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
     <!-- Selector de Equipo, Componente y Muestra + Diagnóstico Automático -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="lg:col-span-4 glass-card mp-card rounded-2xl p-4 space-y-3">
@@ -384,6 +431,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11p"></script>
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11q"></script>
 </body>
 </html>

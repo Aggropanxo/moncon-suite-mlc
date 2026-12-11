@@ -1973,6 +1973,134 @@ async function exportOilPdf() {
     });
   }
   if ($('oilBatchGenerate')) $('oilBatchGenerate').addEventListener('click', generateBatchOilPdf);
+
+  // ==========================================================================
+  // Panel Histórico de Análisis Subidos (Control de Avisos y Seguimiento)
+  // ==========================================================================
+  let histBoardItems = [];
+  let histBoardFilter = 'all';
+
+  function renderHistoryBoard() {
+    const tbody = $('oilHistTableBody');
+    const lblCount = $('oilHistCountLabel');
+    if (!tbody) return;
+
+    const critN = histBoardItems.filter((x) => x.state === 'critico').length;
+    const warnN = histBoardItems.filter((x) => x.state === 'alerta').length;
+    const normN = histBoardItems.filter((x) => x.state === 'normal').length;
+    if ($('oilHistBadgeCrit')) $('oilHistBadgeCrit').textContent = `${critN} Aviso A2`;
+    if ($('oilHistBadgeWarn')) $('oilHistBadgeWarn').textContent = `${warnN} Seguimiento A1`;
+    if ($('oilHistBadgeNorm')) $('oilHistBadgeNorm').textContent = `${normN} Normal`;
+
+    const filtered = histBoardItems.filter((x) => {
+      if (histBoardFilter === 'all') return true;
+      if (histBoardFilter === 'today') return x.isToday;
+      return x.state === histBoardFilter;
+    });
+
+    if (lblCount) lblCount.textContent = `Mostrando ${filtered.length} de ${histBoardItems.length} componente(s)`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="py-4 text-center text-slate-400">Sin análisis en este filtro.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map((item) => {
+      const actionBadge = item.state === 'critico'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">REQUIERE AVISO A2</span>'
+        : item.state === 'alerta'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">SEGUIMIENTO · A1</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">NORMAL</span>';
+      const todayTag = item.isToday ? ' <span class="px-1 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
+      return `
+        <tr class="hover:bg-slate-50/90">
+          <td class="py-2 px-2.5 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(item.mh)}${todayTag}</td>
+          <td class="py-2 px-2.5 text-slate-700 font-semibold">${escapeHtml(item.comp.label || item.compId)}</td>
+          <td class="py-2 px-2 text-center text-slate-600 whitespace-nowrap">${escapeHtml(formatDisplayDate(item.sample.fecha))}</td>
+          <td class="py-2 px-2 text-center font-mono text-[11px] text-slate-700 whitespace-nowrap">Fe:${escapeHtml(item.fe)} · Si:${escapeHtml(item.si)} · ISO:${escapeHtml(item.iso)}</td>
+          <td class="py-2 px-2 text-center whitespace-nowrap">${actionBadge}</td>
+          <td class="py-2 px-2 text-center font-mono text-[11px] text-slate-600">${escapeHtml(item.sample.avisoSap || '—')}</td>
+          <td class="py-2 px-2 text-right">
+            <button type="button" data-open-mh="${escapeHtml(item.mh)}" data-open-comp="${escapeHtml(item.compId)}"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+              Abrir
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('button[data-open-mh]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const mh = btn.dataset.openMh;
+        const cid = btn.dataset.openComp;
+        await selectEquipo(mh);
+        if (cid && componentsMap[cid]) {
+          activeCompId = cid;
+          activeSampleIdx = -1;
+          selectedExactIndices.clear();
+          refreshSelectors();
+        }
+        notify(`Cargado ${mh} (${cid}).`, 'info');
+      });
+    });
+  }
+
+  if ($('oilHistFilters')) {
+    $('oilHistFilters').querySelectorAll('button[data-hfilter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        histBoardFilter = btn.dataset.hfilter || 'all';
+        $('oilHistFilters').querySelectorAll('button[data-hfilter]').forEach((b) => {
+          b.classList.toggle('ring-2', b === btn);
+          b.classList.toggle('ring-blue-500', b === btn);
+        });
+        renderHistoryBoard();
+      });
+    });
+  }
+
+  onValue(ref(db, NODE_OIL), (snap) => {
+    const allData = snap.val() || {};
+    const list = [];
+    const findVal = (comp, sample, re) => {
+      const v = (comp.variables || []).find((x) => re.test(String(x.name || '')));
+      if (!v) return '—';
+      const raw = sample.values && sample.values[v.key];
+      return raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw).trim() : '—';
+    };
+
+    Object.entries(allData).forEach(([mh, comps]) => {
+      if (!MH_RE.test(mh) || !comps || typeof comps !== 'object') return;
+      Object.entries(comps).forEach(([compId, comp]) => {
+        if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
+        const lastIdx = comp.samples.length - 1;
+        const sample = comp.samples[lastIdx];
+        const rep = buildTribologyReport(comp, lastIdx);
+        const mode = sample.diagOverride || 'auto';
+        const state = mode === 'auto' ? rep.autoState : mode;
+        const priority = state === 'critico' ? 3 : state === 'alerta' ? 2 : 1;
+        const iso6 = findVal(comp, sample, /^>\s*6$/);
+        const iso14 = findVal(comp, sample, /^>\s*14$/);
+        list.push({
+          mh,
+          compId,
+          comp,
+          sample,
+          state,
+          priority,
+          isToday: isSameLocalDay(comp.updatedAt),
+          updatedAt: comp.updatedAt || 0,
+          fe: findVal(comp, sample, /fierro|\(fe\)/i),
+          si: findVal(comp, sample, /silicio|\(si\)/i),
+          iso: (iso6 !== '—' || iso14 !== '—') ? `${iso6}/${iso14}` : '—'
+        });
+      });
+    });
+
+    list.sort((a, b) => (b.priority - a.priority) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+    histBoardItems = list;
+    renderHistoryBoard();
+  });
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {
