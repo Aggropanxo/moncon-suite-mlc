@@ -844,6 +844,7 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
   const fBox = $('oilFindingsBox');
   const fList = $('oilFindingsList');
   const modeSel = $('oilDiagMode');
+  const tipoAvisoSel = $('oilTipoAviso');
   const analysisEl = $('oilDiagAnalysis');
   const recEl = $('oilDiagRecommendation');
 
@@ -859,7 +860,12 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
 
   const mode = sample.diagOverride || 'auto';
   if (modeSel) modeSel.value = mode;
+  const tipoAviso = sample.tipoAviso || 'auto';
+  if (tipoAvisoSel) tipoAvisoSel.value = tipoAviso;
+
   const effectiveState = mode === 'auto' ? rep.autoState : mode;
+  const defaultAviso = effectiveState === 'critico' ? 'AVISO A2' : (effectiveState === 'alerta' ? 'AVISO A1' : 'SIN AVISO');
+  const effectiveAviso = tipoAviso === 'auto' ? defaultAviso : tipoAviso;
 
   if (effectiveState === 'critico') {
     banner.className = 'rounded-xl border border-rose-300 bg-rose-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
@@ -867,20 +873,20 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
     title.textContent = `CONDICIÓN CRÍTICA — ${comp.label}`;
     sub.className = 'text-xs text-rose-700 mt-0.5';
     sub.textContent = mode === 'auto'
-      ? `${rep.critCount} variable(s) sobre límite crítico${rep.warnCount ? ` y ${rep.warnCount} en alerta` : ''}. Revisar análisis técnico y recomendación.`
-      : 'Criterio ajustado manualmente por el analista a Crítico · Aviso A2.';
+      ? `${rep.critCount} variable(s) sobre límite${rep.warnCount ? ` y ${rep.warnCount} en seguimiento` : ''}. Revisar análisis y recomendación.`
+      : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-600 text-white';
-    badge.textContent = 'CRÍTICO · AVISO A2';
+    badge.textContent = `CRÍTICO · ${effectiveAviso}`;
   } else if (effectiveState === 'alerta') {
     banner.className = 'rounded-xl border border-amber-300 bg-amber-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-amber-900 mt-0.5';
-    title.textContent = `ALERTA / SEGUIMIENTO — ${comp.label}`;
+    title.textContent = `SEGUIMIENTO / ALERTA — ${comp.label}`;
     sub.className = 'text-xs text-amber-800 mt-0.5';
     sub.textContent = mode === 'auto'
-      ? `${rep.warnCount} variable(s) en rango de alerta o tendencia alcista. Revisar análisis técnico y recomendación.`
-      : 'Criterio ajustado manualmente por el analista a Alerta · Aviso A1.';
+      ? `${rep.warnCount + rep.critCount} variable(s) a observar. Revisar análisis y recomendación.`
+      : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-500 text-slate-950';
-    badge.textContent = 'ALERTA · AVISO A1';
+    badge.textContent = `SEGUIMIENTO · ${effectiveAviso}`;
   } else {
     banner.className = 'rounded-xl border border-emerald-300 bg-emerald-50 p-3.5 flex flex-wrap items-center justify-between gap-3';
     title.className = 'text-base font-extrabold text-emerald-900 mt-0.5';
@@ -888,9 +894,9 @@ function renderDiagnosis(comp, sampleIdx, forceRegen = false) {
     sub.className = 'text-xs text-emerald-700 mt-0.5';
     sub.textContent = mode === 'auto'
       ? 'Variables dentro de los límites establecidos. Continuar monitoreo según programa.'
-      : 'Criterio ajustado manualmente por el analista a Normal.';
+      : 'Condición ajustada manualmente por el analista.';
     badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white';
-    badge.textContent = 'NORMAL';
+    badge.textContent = effectiveAviso === 'SIN AVISO' ? 'NORMAL' : `NORMAL · ${effectiveAviso}`;
   }
 
   if (rep.findings.length) {
@@ -1406,6 +1412,7 @@ async function saveCurrentComponent() {
     s.condicion = $('oilCondicion').value.trim();
     s.esLineaBase = Boolean($('oilBaselineCheck') && $('oilBaselineCheck').checked);
     s.diagOverride = $('oilDiagMode') ? $('oilDiagMode').value : 'auto';
+    s.tipoAviso = $('oilTipoAviso') ? $('oilTipoAviso').value : 'auto';
     s.diagAnalysis = $('oilDiagAnalysis') ? $('oilDiagAnalysis').value.trim() : '';
     s.diagRecommendation = $('oilDiagRecommendation') ? $('oilDiagRecommendation').value.trim() : '';
   }
@@ -1648,8 +1655,11 @@ async function exportOilPdf() {
 
   const mode = s.diagOverride || ($('oilDiagMode') ? $('oilDiagMode').value : 'auto');
   const effState = mode === 'auto' ? (critCount > 0 ? 'critico' : warnCount > 0 ? 'alerta' : 'normal') : mode;
+  const tipoAviso = s.tipoAviso || ($('oilTipoAviso') ? $('oilTipoAviso').value : 'auto');
+  const defAviso = effState === 'critico' ? 'AVISO A2' : effState === 'alerta' ? 'AVISO A1' : 'SIN AVISO';
+  const effAviso = tipoAviso === 'auto' ? defAviso : tipoAviso;
   const statusTone = effState === 'critico' ? 'critical' : effState === 'alerta' ? 'warning' : 'normal';
-  const statusText = effState === 'critico' ? 'CRÍTICO · AVISO A2' : effState === 'alerta' ? 'ALERTA · AVISO A1' : 'NORMAL';
+  const statusText = effState === 'critico' ? `CRÍTICO · ${effAviso}` : effState === 'alerta' ? `SEGUIMIENTO · ${effAviso}` : (effAviso === 'SIN AVISO' ? 'NORMAL' : `NORMAL · ${effAviso}`);
 
   const analysisText = $('oilDiagAnalysis') ? $('oilDiagAnalysis').value.trim() : '';
   const recommendationText = $('oilDiagRecommendation') ? $('oilDiagRecommendation').value.trim() : '';
@@ -1784,6 +1794,14 @@ async function exportOilPdf() {
       const comp = componentsMap[activeCompId];
       if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) return;
       comp.samples[activeSampleIdx].diagOverride = $('oilDiagMode').value;
+      renderDiagnosis(comp, activeSampleIdx, false);
+    });
+  }
+  if ($('oilTipoAviso')) {
+    $('oilTipoAviso').addEventListener('change', () => {
+      const comp = componentsMap[activeCompId];
+      if (!comp || activeSampleIdx < 0 || !comp.samples[activeSampleIdx]) return;
+      comp.samples[activeSampleIdx].tipoAviso = $('oilTipoAviso').value;
       renderDiagnosis(comp, activeSampleIdx, false);
     });
   }

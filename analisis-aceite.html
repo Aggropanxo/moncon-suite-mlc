@@ -248,12 +248,23 @@
               <i class="fa-solid fa-stethoscope text-cyan-600 mr-1.5"></i>Análisis Técnico y Recomendación
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <label for="oilDiagMode" class="text-[10px] font-bold text-slate-500">Criterio:</label>
+              <label for="oilDiagMode" class="text-[10px] font-bold text-slate-500">Condición:</label>
               <select id="oilDiagMode" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-800">
                 <option value="auto">Automático (según datos)</option>
-                <option value="normal">Forzar Normal</option>
-                <option value="alerta">Forzar Alerta · Aviso A1</option>
-                <option value="critico">Forzar Crítico · Aviso A2</option>
+                <option value="normal">Normal</option>
+                <option value="alerta">Seguimiento / Alerta</option>
+                <option value="critico">Crítico</option>
+              </select>
+              <label for="oilTipoAviso" class="text-[10px] font-bold text-slate-500">Tipo Aviso:</label>
+              <select id="oilTipoAviso" class="rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-800">
+                <option value="auto">Automático</option>
+                <option value="SIN AVISO">Sin Aviso</option>
+                <option value="AVISO A1">Aviso A1</option>
+                <option value="AVISO A2">Aviso A2</option>
+                <option value="CONTRAMUESTRA">Contramuestra</option>
+                <option value="CAMBIO DE ACEITE">Cambio de Aceite</option>
+                <option value="FILTRACIÓN">Filtración / Diálisis</option>
+                <option value="SEGUIMIENTO">Seguimiento</option>
               </select>
               <button id="oilDiagRegen" type="button" class="rounded-lg bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition">
                 <i class="fa-solid fa-rotate mr-1 text-blue-600"></i>Regenerar
@@ -431,6 +442,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11u"></script>
+  <script type="module" src="./js/analisis-aceite.js?v=2026-12-11v"></script>
 </body>
 </html>
