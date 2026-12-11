@@ -190,7 +190,7 @@ function formatDisplayDate(ymd) {
 function getVarLimit(v) {
   const excelLim = parseNum(v.limit);
   if (excelLim !== null) {
-    return { warn: Math.round(excelLim * 0.75 * 10) / 10, crit: excelLim, source: 'Excel' };
+    return { warn: Math.round(excelLim * 0.85 * 10) / 10, crit: excelLim, source: 'Excel' };
   }
   const def = DEFAULT_LIMITS[normKey(v.name)];
   if (def) return { ...def, source: 'Ref' };
@@ -654,6 +654,7 @@ function buildTribologyReport(comp, sampleIdx) {
   const posInWindow = filtered.indexOf(sampleIdx);
   const recentWindow = posInWindow >= 0 ? filtered.slice(Math.max(0, posInWindow - 3), posInWindow + 1) : [sampleIdx];
 
+  let primaryCritCount = 0;
   comp.variables.forEach((v) => {
     const raw = sample.values[v.key];
     const n = parseNum(raw);
@@ -677,10 +678,13 @@ function buildTribologyReport(comp, sampleIdx) {
 
     if (ev.level === 3) {
       critCount++;
-      findings.push(`<strong class="text-rose-700">[CRÍTICO] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
+      if (/desgaste|agua/i.test(`${gNorm} ${nNorm}`) && !/part|iso|ferrocheck/i.test(`${gNorm} ${nNorm}`)) {
+        primaryCritCount++;
+      }
+      findings.push(`<strong class="text-rose-700">[SOBRE LÍMITE] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
     } else if (ev.level === 2) {
       warnCount++;
-      findings.push(`<strong class="text-amber-700">[ALERTA] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
+      findings.push(`<strong class="text-amber-700">[SEGUIMIENTO] ${escapeHtml(fullName)}:</strong> ${n}${lim ? ` (Límite: ${lim.crit})` : ''}${prev.val !== null ? ` · Anterior: ${prev.val}` : ''}.`);
     } else if (prev.val !== null && prev.val > 0 && n > prev.val) {
       const pct = Math.round(((n - prev.val) / prev.val) * 100);
       if (pct >= 50 && n >= 10 && !/aditivos/i.test(gNorm)) {
@@ -702,50 +706,51 @@ function buildTribologyReport(comp, sampleIdx) {
     }
   });
 
-  const autoState = critCount > 0 ? 'critico' : (warnCount > 0 ? 'alerta' : 'normal');
+  // Diagnóstico equilibrado (no alarmista): Crítico solo si hay metal de desgaste/agua sobre límite o >= 2 variables críticas simultáneas
+  const autoState = (primaryCritCount > 0 || critCount >= 2) ? 'critico' : ((critCount > 0 || warnCount > 0) ? 'alerta' : 'normal');
   const fechaTxt = formatDisplayDate(sample.fecha);
   const compTxt = comp.label || activeCompId;
 
-  // Construir Análisis Técnico narrativo
+  // Construir Análisis Técnico narrativo (tono técnico y medido)
   const analysisParts = [];
   analysisParts.push(`Muestra del ${fechaTxt}${sample.muestraNro ? ` (#${sample.muestraNro})` : ''} correspondiente a ${compTxt}.`);
 
   if (wearAlerts.length || ferroAlerts.length) {
     const items = [...wearAlerts, ...ferroAlerts].slice(0, 4).join('; ');
-    analysisParts.push(`Se evidencia actividad de desgaste metálico elevado (${items}).`);
+    analysisParts.push(`Se observa incremento en indicadores de desgaste metálico (${items}).`);
   }
   if (risingTrends.length) {
-    analysisParts.push(`Tendencia alcista sostenida en la ventana analizada: ${risingTrends.slice(0, 3).join('; ')}.`);
+    analysisParts.push(`Tendencia al alza en las últimas muestras: ${risingTrends.slice(0, 3).join('; ')}.`);
   }
   if (particleAlerts.length) {
-    analysisParts.push(`Conteo de partículas con presencia relevante de desgaste mecánico (${particleAlerts.slice(0, 3).join('; ')}).`);
+    analysisParts.push(`Conteo de partículas con valores a monitorear (${particleAlerts.slice(0, 3).join('; ')}).`);
   }
   if (isoAlerts.length || contamAlerts.length) {
     const items = [...contamAlerts, ...isoAlerts].slice(0, 4).join('; ');
-    analysisParts.push(`Condición de limpieza/contaminación fuera de objetivo (${items}), lo que acelera el desgaste abrasivo.`);
+    analysisParts.push(`Limpieza/contaminación por sobre el objetivo (${items}), conveniente de controlar.`);
   }
   if (!wearAlerts.length && !ferroAlerts.length && !particleAlerts.length && !isoAlerts.length && !contamAlerts.length) {
-    analysisParts.push('Los metales de desgaste, contaminación, conteo de partículas y código ISO se mantienen dentro de rangos esperados para la operación normal.');
+    analysisParts.push('Los parámetros de desgaste, contaminación, partículas y limpieza ISO se mantienen dentro de rangos normales de operación.');
   }
 
-  // Construir Recomendación accionable
+  // Construir Recomendación accionable y proporcional
   const recs = [];
   if (autoState === 'critico') {
-    recs.push('1. Generar o actualizar Aviso SAP A2 y coordinar inspección mecánica prioritaria del componente (engranajes, rodamientos y alineamiento).');
+    recs.push('1. Evaluar generación de Aviso SAP A2 y coordinar inspección mecánica programada del componente.');
   } else if (autoState === 'alerta') {
-    recs.push('1. Generar Aviso SAP A1 para seguimiento y acortar la frecuencia de muestreo (remuestreo en 15–30 días) para confirmar tendencia.');
+    recs.push('1. Mantener en seguimiento (evaluar Aviso SAP A1) y confirmar evolución en el próximo muestreo.');
   } else {
-    recs.push('1. Mantener el plan de monitoreo tribológico vigente según programa.');
+    recs.push('1. Continuar con el programa habitual de monitoreo tribológico.');
   }
 
   if (isoAlerts.length || contamAlerts.length) {
-    recs.push('2. Realizar filtración / diálisis del lubricante y revisar sellos, respiraderos y estanqueidad para controlar ingreso de contaminantes.');
+    recs.push('2. Programar filtración / diálisis del lubricante y revisar respiraderos y sellos en próxima oportunidad.');
   }
   if (wearAlerts.length || ferroAlerts.length || particleAlerts.length) {
-    recs.push(`${recs.length + 1}. Complementar con inspección de vibraciones, termografía y revisión de tapón magnético / filtros; evaluar cambio de aceite si persiste el alza.`);
+    recs.push(`${recs.length + 1}. Cruzar con mediciones de vibraciones/temperatura y revisar tapón magnético o filtros en mantención programada.`);
   }
   if (autoState === 'normal' && recs.length === 1) {
-    recs.push('2. Verificar nivel de lubricante y estado de respiraderos en inspección rutinaria.');
+    recs.push('2. Verificar nivel de lubricante y estado de respiraderos en inspección de rutina.');
   }
 
   return {
@@ -1688,6 +1693,239 @@ async function exportOilPdf() {
       }
     });
   }
+
+  // ==========================================================================
+  // PDF Consolidado Multi-Equipo (elegir equipos o los subidos hoy)
+  // ==========================================================================
+  let batchItems = [];
+  const batchSelected = new Set();
+
+  function isSameLocalDay(ts) {
+    if (!ts) return false;
+    const d = new Date(ts);
+    const now = new Date();
+    return d.getFullYear() === now.getFullYear()
+      && d.getMonth() === now.getMonth()
+      && d.getDate() === now.getDate();
+  }
+
+  function updateBatchCount() {
+    if ($('oilBatchSelCount')) {
+      $('oilBatchSelCount').textContent = `${batchSelected.size} seleccionado(s)`;
+    }
+  }
+
+  function renderBatchList() {
+    const box = $('oilBatchList');
+    if (!box) return;
+    if (!batchItems.length) {
+      box.innerHTML = '<div class="p-3 text-center text-slate-400">No hay análisis de aceite guardados en Firebase.</div>';
+      updateBatchCount();
+      return;
+    }
+    box.innerHTML = '';
+    batchItems.forEach((item) => {
+      const row = document.createElement('label');
+      row.className = 'flex items-center justify-between gap-2 px-2.5 py-2 hover:bg-white cursor-pointer rounded-lg';
+      const checked = batchSelected.has(item.uid);
+      const todayBadge = item.isToday ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[9px] font-extrabold">HOY</span>' : '';
+      const stateCls = item.state === 'critico'
+        ? 'bg-rose-100 text-rose-700'
+        : item.state === 'alerta'
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-emerald-100 text-emerald-700';
+      row.innerHTML = `
+        <div class="flex items-center gap-2 min-w-0">
+          <input type="checkbox" data-batch-uid="${escapeHtml(item.uid)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600" />
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800 truncate">${escapeHtml(item.mh)} · ${escapeHtml(item.comp.label || item.compId)} ${todayBadge}</div>
+            <div class="text-[10px] text-slate-500">Últ. muestra: ${escapeHtml(formatDisplayDate(item.sample.fecha))}${item.sample.muestraNro ? ` (#${escapeHtml(item.sample.muestraNro)})` : ''}</div>
+          </div>
+        </div>
+        <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${stateCls}">${item.stateLabel}</span>
+      `;
+      box.appendChild(row);
+    });
+
+    box.querySelectorAll('input[data-batch-uid]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) batchSelected.add(cb.dataset.batchUid);
+        else batchSelected.delete(cb.dataset.batchUid);
+        updateBatchCount();
+      });
+    });
+    updateBatchCount();
+  }
+
+  async function openBatchPdfModal() {
+    const modal = $('oilBatchPdfModal');
+    const box = $('oilBatchList');
+    if (!modal || !box) return;
+    modal.classList.remove('hidden');
+    box.innerHTML = '<div class="p-3 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Cargando equipos desde Firebase...</div>';
+
+    try {
+      const snap = await get(ref(db, NODE_OIL));
+      const allData = snap.val() || {};
+      batchItems = [];
+      batchSelected.clear();
+
+      Object.entries(allData).forEach(([mh, comps]) => {
+        if (!MH_RE.test(mh) || !comps || typeof comps !== 'object') return;
+        Object.entries(comps).forEach(([compId, comp]) => {
+          if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
+          const lastIdx = comp.samples.length - 1;
+          const sample = comp.samples[lastIdx];
+          const rep = buildTribologyReport(comp, lastIdx);
+          const mode = sample.diagOverride || 'auto';
+          const state = mode === 'auto' ? rep.autoState : mode;
+          const stateLabel = state === 'critico' ? 'CRÍTICO · A2' : state === 'alerta' ? 'SEGUIMIENTO · A1' : 'NORMAL';
+          const isToday = isSameLocalDay(comp.updatedAt);
+          const uid = `${mh}::${compId}`;
+          batchItems.push({ uid, mh, compId, comp, sample, lastIdx, rep, state, stateLabel, isToday, updatedAt: comp.updatedAt || 0 });
+        });
+      });
+
+      batchItems.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      // Pre-seleccionar los subidos hoy; si no hay de hoy, el equipo actual
+      const todayItems = batchItems.filter((x) => x.isToday);
+      if (todayItems.length) {
+        todayItems.forEach((x) => batchSelected.add(x.uid));
+      } else if (currentMh && activeCompId) {
+        const curUid = `${currentMh}::${activeCompId}`;
+        if (batchItems.some((x) => x.uid === curUid)) batchSelected.add(curUid);
+      }
+      renderBatchList();
+    } catch (err) {
+      console.error('Error cargando lista multi-equipo:', err);
+      box.innerHTML = '<div class="p-3 text-center text-rose-600">No se pudo leer la lista de equipos desde Firebase.</div>';
+    }
+  }
+
+  async function generateBatchOilPdf() {
+    const chosen = batchItems.filter((x) => batchSelected.has(x.uid));
+    if (!chosen.length) {
+      notify('Selecciona al menos un equipo para generar el PDF consolidado.', 'warning');
+      return;
+    }
+
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yy = String(now.getFullYear()).slice(-2);
+    const stamp = `${dd}-${mm}-${yy}`;
+    const identidad = CONFIG_PLANTA.identidad || {};
+
+    let critTotal = 0;
+    let warnTotal = 0;
+    let normTotal = 0;
+    const summaryRows = [];
+    const summaryHighlight = {};
+
+    const findVarVal = (comp, sample, regex) => {
+      const v = (comp.variables || []).find((x) => regex.test(String(x.name || '')));
+      if (!v) return '—';
+      const raw = sample.values && sample.values[v.key];
+      return raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw).trim() : '—';
+    };
+
+    const detailSections = [];
+    chosen.forEach((item, idx) => {
+      if (item.state === 'critico') { critTotal++; summaryHighlight[idx] = 'critical'; }
+      else if (item.state === 'alerta') { warnTotal++; summaryHighlight[idx] = 'warning'; }
+      else { normTotal++; }
+
+      const feVal = findVarVal(item.comp, item.sample, /fierro|\(fe\)/i);
+      const siVal = findVarVal(item.comp, item.sample, /silicio|\(si\)/i);
+      const iso6 = findVarVal(item.comp, item.sample, /^>\s*6$/);
+      const iso14 = findVarVal(item.comp, item.sample, /^>\s*14$/);
+      const isoTxt = (iso6 !== '—' || iso14 !== '—') ? `${iso6}/${iso14}` : '—';
+
+      summaryRows.push([
+        item.mh,
+        item.comp.label || item.compId,
+        formatDisplayDate(item.sample.fecha),
+        feVal,
+        siVal,
+        isoTxt,
+        item.stateLabel
+      ]);
+
+      const analysisTxt = item.sample.diagAnalysis || item.rep.analysisText;
+      const recTxt = item.sample.diagRecommendation || item.rep.recommendationText;
+      detailSections.push({
+        heading: `${item.mh} — ${item.comp.label || item.compId} (${formatDisplayDate(item.sample.fecha)} · ${item.stateLabel})`,
+        tone: item.state === 'critico' ? 'critical' : item.state === 'alerta' ? 'warning' : 'normal',
+        paragraphs: [
+          `Análisis Técnico: ${analysisTxt}`,
+          ...recTxt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l, i) => (i === 0 ? `Recomendación: ${l}` : l))
+        ]
+      });
+    });
+
+    const overallTone = critTotal > 0 ? 'critical' : warnTotal > 0 ? 'warning' : 'normal';
+    const overallStatus = critTotal > 0 ? `${critTotal} CRÍTICO(S)` : warnTotal > 0 ? `${warnTotal} EN SEGUIMIENTO` : 'TODOS NORMALES';
+
+    try {
+      await generateCorporatePdf({
+        title: `Informe Consolidado de Análisis de Aceite (${chosen.length} equipos)`,
+        subtitle: `${identidad.organizacion || 'CPF Ingeniería Ltda'} · ${identidad.planta || 'Mina Los Colorados'} · Fecha ${stamp}`,
+        fileName: `Aceite_Consolidado_${chosen.length}eq_${stamp}.pdf`,
+        reference: `OIL-BATCH-${dd}${mm}${yy}`,
+        status: { text: overallStatus, tone: overallTone },
+        meta: [
+          { label: 'Fecha Emisión', value: stamp },
+          { label: 'Equipos Incluidos', value: chosen.map((x) => x.mh).filter((v, i, a) => a.indexOf(v) === i).join(', ') }
+        ],
+        kpis: [
+          { label: 'Componentes', value: String(chosen.length), tone: 'navy' },
+          { label: 'Críticos (A2)', value: String(critTotal), tone: critTotal > 0 ? 'critical' : 'normal' },
+          { label: 'Seguimiento (A1)', value: String(warnTotal), tone: warnTotal > 0 ? 'warning' : 'normal' },
+          { label: 'Normales', value: String(normTotal), tone: 'normal' }
+        ],
+        sections: [
+          {
+            heading: 'Resumen Ejecutivo de Equipos Evaluados',
+            table: {
+              headers: ['Equipo', 'Componente', 'Fecha', 'Fe (ppm)', 'Si (ppm)', 'ISO 6/14', 'Estado'],
+              rows: summaryRows,
+              widths: [0.9, 2.2, 0.9, 0.8, 0.8, 0.9, 1.1],
+              highlight: summaryHighlight
+            }
+          },
+          ...detailSections
+        ]
+      });
+      $('oilBatchPdfModal').classList.add('hidden');
+    } catch (err) {
+      console.error('Error generando PDF consolidado:', err);
+      notify('No se pudo generar el PDF consolidado.', 'error');
+    }
+  }
+
+  if ($('oilBtnBatchPdf')) $('oilBtnBatchPdf').addEventListener('click', openBatchPdfModal);
+  if ($('oilBatchClose')) $('oilBatchClose').addEventListener('click', () => $('oilBatchPdfModal').classList.add('hidden'));
+  if ($('oilBatchCancel')) $('oilBatchCancel').addEventListener('click', () => $('oilBatchPdfModal').classList.add('hidden'));
+  if ($('oilBatchTodayBtn')) {
+    $('oilBatchTodayBtn').addEventListener('click', () => {
+      batchSelected.clear();
+      batchItems.filter((x) => x.isToday).forEach((x) => batchSelected.add(x.uid));
+      renderBatchList();
+    });
+  }
+  if ($('oilBatchAllBtn')) {
+    $('oilBatchAllBtn').addEventListener('click', () => {
+      batchItems.forEach((x) => batchSelected.add(x.uid));
+      renderBatchList();
+    });
+  }
+  if ($('oilBatchNoneBtn')) {
+    $('oilBatchNoneBtn').addEventListener('click', () => {
+      batchSelected.clear();
+      renderBatchList();
+    });
+  }
+  if ($('oilBatchGenerate')) $('oilBatchGenerate').addEventListener('click', generateBatchOilPdf);
 }
 
 if (window.MonconAuth && window.MonconAuth.user) {

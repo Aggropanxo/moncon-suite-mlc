@@ -164,9 +164,10 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-500 mb-1.5" for="asset-tag">TAG del Equipo</label>
-                    <input type="text" id="asset-tag" value="MH2702" oninput="schedulePersist()" class="glass-input w-full rounded-lg px-3 py-2 text-sm font-mono font-semibold uppercase text-blue-700" placeholder="Ej. MH2702" />
+                <div class="relative">
+                    <label class="block text-xs font-semibold text-slate-500 mb-1.5" for="asset-tag">TAG del Equipo (Buscador MH)</label>
+                    <input type="text" id="asset-tag" value="MH2702" autocomplete="off" oninput="onAssetTagSearch()" onkeydown="onAssetTagKeydown(event)" class="glass-input w-full rounded-lg px-3 py-2 text-sm font-mono font-semibold uppercase text-blue-700" placeholder="Ej. MH2705 o escribe 27..." />
+                    <div id="asset-tag-suggest" class="hidden absolute left-0 right-0 top-full mt-1 z-40 max-h-56 overflow-y-auto rounded-xl bg-white border border-slate-300 shadow-xl divide-y divide-slate-100"></div>
                 </div>
 
                 <div class="lg:col-span-2">
@@ -289,6 +290,10 @@
                             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">2. Histórico Vibración & Aceite</h2>
                         </div>
                         <div class="flex items-center gap-1.5">
+                            <button type="button" id="btn-fetch-historicos" onclick="fetchEquipmentHistoricos()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1" title="Leer históricos de Vibraciones y Aceite del equipo MH desde Firebase">
+                                <i class="fa-solid fa-database"></i>
+                                <span>Cargar Históricos (Vib + Aceite)</span>
+                            </button>
                             <button type="button" onclick="toggleCsvImportModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition flex items-center gap-1" title="Pegar datos históricos desde Excel o CSV">
                                 <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                                 <span>Importar CSV</span>
@@ -297,6 +302,44 @@
                                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                                 <span>Lectura</span>
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Panel de selección de punto de Vibración y componente de Aceite desde históricos -->
+                    <div id="sync-hist-panel" class="hidden mb-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-[11px] font-extrabold text-emerald-900">
+                                <i class="fa-solid fa-link mr-1 text-emerald-600"></i>Históricos detectados para <span id="sync-hist-mh" class="mono">—</span>
+                            </div>
+                            <span id="sync-hist-status" class="text-[11px] font-semibold text-emerald-800">—</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-4">
+                                <label for="sync-vib-point" class="block text-[10px] font-bold text-slate-600 mb-0.5">Punto de Vibración / Temp a analizar</label>
+                                <select id="sync-vib-point" class="glass-input w-full rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800">
+                                    <option value="__max__">Máximo global del equipo</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label for="sync-oil-comp" class="block text-[10px] font-bold text-slate-600 mb-0.5">Componente de Aceite a analizar</label>
+                                <select id="sync-oil-comp" class="glass-input w-full rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-800">
+                                    <option value="">Sin datos de aceite</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label for="sync-window" class="block text-[10px] font-bold text-slate-600 mb-0.5">Rango</label>
+                                <select id="sync-window" class="glass-input w-full rounded-lg px-2 py-1.5 text-xs text-slate-800">
+                                    <option value="2026" selected>Año 2026</option>
+                                    <option value="12m">Último año</option>
+                                    <option value="last10">Últimas 10</option>
+                                    <option value="all">Todo el historial</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <button type="button" onclick="applyHistoricosToRul()" class="w-full px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+                                    <i class="fa-solid fa-check mr-1"></i>Aplicar
+                                </button>
+                            </div>
                         </div>
                     </div>
 
@@ -510,7 +553,8 @@
   </footer>
 
     <script type="module">
-        import { db, ref, onValue, set, remove } from './js/firebase-config.js';
+        import { db, ref, onValue, set, remove, get } from './js/firebase-config.js';
+        import { CONFIG_PLANTA } from './js/config-planta.js?v=2026-12-09l';
         import { generateCorporatePdf } from './js/pdf-report.js?v=2026-12-11a';
 
         (function () {
@@ -2204,6 +2248,291 @@ ${oilReportLines}
             if (saved) showToast('PDF descargado correctamente.', 'success');
         }
 
+        // ====================================================================
+        // Integración directa con Históricos Firebase (Vibraciones + Aceite)
+        // ====================================================================
+        const NODE_TAG_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.medicionesTag) || 'moncon_mediciones_tag_v1';
+        const NODE_OIL_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.analisisAceite) || 'moncon_analisis_aceite_v1';
+        const MH_RE_HIST = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.reglaMh && CONFIG_PLANTA.firebase.reglaMh.expresion) || /^MH\d{3,6}[A-Z]?$/;
+
+        let cachedVibRecords = [];
+        let cachedOilComps = {};
+        let activosMap = {};
+
+        function initActivosCatalog() {
+            const colActivos = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
+            onValue(ref(db, colActivos), (snap) => {
+                activosMap = snap.val() || {};
+            });
+        }
+
+        function selectAssetFromSuggest(mh) {
+            const clean = String(mh || '').trim().toUpperCase();
+            if (!clean) return;
+            const tagEl = document.getElementById('asset-tag');
+            const descEl = document.getElementById('asset-desc');
+            const box = document.getElementById('asset-tag-suggest');
+            if (tagEl) tagEl.value = clean;
+            const act = activosMap[clean];
+            if (descEl && act && (act.descripcion || act.nombre)) {
+                descEl.value = act.descripcion || act.nombre;
+            }
+            if (box) box.classList.add('hidden');
+            schedulePersist();
+            if (MH_RE_HIST.test(clean)) fetchEquipmentHistoricos();
+        }
+
+        function onAssetTagSearch() {
+            schedulePersist();
+            const q = (document.getElementById('asset-tag').value || '').trim().toUpperCase();
+            const box = document.getElementById('asset-tag-suggest');
+            if (!box) return;
+            if (q.length < 2) {
+                box.classList.add('hidden');
+                return;
+            }
+            const matches = Object.keys(activosMap)
+                .filter((mh) => MH_RE_HIST.test(mh) && `${mh} ${(activosMap[mh] && (activosMap[mh].descripcion || activosMap[mh].nombre)) || ''} ${(activosMap[mh] && activosMap[mh].area) || ''}`.toUpperCase().includes(q))
+                .sort()
+                .slice(0, 12);
+            if (!matches.length) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.innerHTML = '';
+            matches.forEach((mh) => {
+                const act = activosMap[mh] || {};
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left px-3 py-2 hover:bg-blue-50 flex items-center justify-between gap-2 text-xs';
+                btn.innerHTML = `<span class="font-bold font-mono text-blue-700 shrink-0">${mh}</span><span class="text-slate-600 truncate flex-1">${escapeHtml(act.descripcion || act.nombre || '')}</span><span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(act.area || '')}</span>`;
+                btn.addEventListener('click', () => selectAssetFromSuggest(mh));
+                box.appendChild(btn);
+            });
+            box.classList.remove('hidden');
+        }
+
+        function onAssetTagKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const box = document.getElementById('asset-tag-suggest');
+                if (box) box.classList.add('hidden');
+                fetchEquipmentHistoricos();
+            } else if (e.key === 'Escape') {
+                const box = document.getElementById('asset-tag-suggest');
+                if (box) box.classList.add('hidden');
+            }
+        }
+
+        function parseHistNum(v) {
+            if (v === null || v === undefined || v === '') return null;
+            if (typeof v === 'number') return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null;
+            let s = String(v).trim().replace(/^<\s*=?\s*/, '').replace(/\s*(mm\/s|°\s*c|ppm|cst|%|ge|cf\+?)$/i, '').trim();
+            if (!s || /^(s\/m|s\/d|-|n\/a|n\/d|nd|sinreg|\?|no\s*se\s*analiza|sin\s*insumos)$/i.test(s)) return null;
+            if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+            else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+            else if (/^-?\d+,\d+$/.test(s)) s = s.replace(',', '.');
+            const n = Number(s);
+            return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : null;
+        }
+
+        function mapOilVarToRulKey(v) {
+            const n = String(v.name || '').trim().toLowerCase();
+            if (/fierro|\(fe\)/i.test(n)) return 'fe_ppm';
+            if (/aluminio|\(al\)/i.test(n)) return 'al_ppm';
+            if (/silicio|\(si\)/i.test(n)) return 'si_ppm';
+            if (/cobre|\(cu\)/i.test(n)) return 'cu_ppm';
+            if (/cromo|\(cr\)/i.test(n)) return 'cr_ppm';
+            if (/plomo|\(pb\)/i.test(n)) return 'pb_ppm';
+            if (/^>\s*6$/.test(n)) return 'iso6_code';
+            if (/^>\s*14$/.test(n)) return 'iso14_code';
+            if (/ferrocheck|\bpq\b/i.test(n)) return 'pq_index';
+            return null;
+        }
+
+        function asArray(v) {
+            if (Array.isArray(v)) return v.filter((x) => x !== null && x !== undefined);
+            if (v && typeof v === 'object') return Object.values(v).filter((x) => x !== null && x !== undefined);
+            return [];
+        }
+
+        async function fetchEquipmentHistoricos() {
+            const mh = (document.getElementById('asset-tag').value || '').trim().toUpperCase();
+            if (!MH_RE_HIST.test(mh)) {
+                showToast('Ingresa un TAG válido en "TAG del Equipo" (ej. MH2705) antes de cargar históricos.', 'warning');
+                return;
+            }
+            const btn = document.getElementById('btn-fetch-historicos');
+            if (btn) btn.disabled = true;
+            try {
+                const [vibSnap, oilSnap] = await Promise.all([
+                    get(ref(db, `${NODE_TAG_HIST}/${mh}`)).catch(() => null),
+                    get(ref(db, `${NODE_OIL_HIST}/${mh}`)).catch(() => null)
+                ]);
+
+                const vibRaw = (vibSnap && vibSnap.val()) || {};
+                cachedVibRecords = asArray(vibRaw)
+                    .filter((r) => r && r.fecha && /^\d{4}-\d{2}-\d{2}$/.test(String(r.fecha)))
+                    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+
+                cachedOilComps = (oilSnap && oilSnap.val()) || {};
+                const oilCompIds = Object.keys(cachedOilComps);
+
+                // Poblar selector de puntos de vibración/temperatura
+                const vibSel = document.getElementById('sync-vib-point');
+                vibSel.innerHTML = '<option value="__max__">Máximo global del equipo (todas las secciones)</option>';
+                const seenPts = new Set();
+                cachedVibRecords.forEach((rec) => {
+                    asArray(rec.sections).forEach((sec) => {
+                        const cols = asArray(sec.columns);
+                        const textCols = cols.filter((c) => c.type === 'text' && !/^(área|area|equipo|tag)$/i.test(c.label || ''));
+                        const groups = new Set(cols.filter((c) => c.type === 'vib' || c.type === 'temp').map((c) => c.group || ''));
+                        asArray(sec.rows).forEach((row) => {
+                            const idTxt = textCols.map((c) => String(row[c.key] || '').trim()).filter(Boolean).join(' — ');
+                            if (!idTxt) return;
+                            groups.forEach((grp) => {
+                                const ptKey = `${idTxt}::${grp}`;
+                                if (seenPts.has(ptKey)) return;
+                                seenPts.add(ptKey);
+                                const opt = document.createElement('option');
+                                opt.value = ptKey;
+                                opt.textContent = grp ? `${idTxt} — ${grp}` : idTxt;
+                                vibSel.appendChild(opt);
+                            });
+                        });
+                    });
+                });
+
+                // Poblar selector de componentes de aceite (ordenados por muestra más reciente)
+                const oilSel = document.getElementById('sync-oil-comp');
+                oilSel.innerHTML = '<option value="">(Solo vibraciones / sin aceite)</option>';
+                let bestOilId = '';
+                let bestOilDate = '';
+                oilCompIds.forEach((cid) => {
+                    const comp = cachedOilComps[cid];
+                    const samples = comp ? asArray(comp.samples) : [];
+                    if (!samples.length) return;
+                    const maxD = samples.reduce((mx, s) => (s && s.fecha && String(s.fecha) > mx ? String(s.fecha) : mx), '');
+                    if (maxD && (!bestOilDate || maxD > bestOilDate)) {
+                        bestOilDate = maxD;
+                        bestOilId = cid;
+                    }
+                    const opt = document.createElement('option');
+                    opt.value = cid;
+                    opt.textContent = `${comp.label || cid} (${samples.length} muestras${maxD ? ` · últ. ${maxD}` : ''})`;
+                    oilSel.appendChild(opt);
+                });
+                if (bestOilId) oilSel.value = bestOilId;
+
+                document.getElementById('sync-hist-mh').textContent = mh;
+                document.getElementById('sync-hist-status').textContent = `${cachedVibRecords.length} med. vibración · ${oilCompIds.length} comp. aceite`;
+                document.getElementById('sync-hist-panel').classList.remove('hidden');
+
+                if (!cachedVibRecords.length && !oilCompIds.length) {
+                    showToast(`No se encontraron históricos guardados en Firebase para ${mh}.`, 'warning');
+                } else {
+                    applyHistoricosToRul();
+                }
+            } catch (err) {
+                console.error('Error cargando históricos para RUF/RUL:', err);
+                showToast(`Error leyendo históricos: ${(err && err.message) || 'revisa la consola'}`, 'error');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        function applyHistoricosToRul() {
+            const ptKey = (document.getElementById('sync-vib-point') && document.getElementById('sync-vib-point').value) || '__max__';
+            const oilCompId = (document.getElementById('sync-oil-comp') && document.getElementById('sync-oil-comp').value) || '';
+            const win = (document.getElementById('sync-window') && document.getElementById('sync-window').value) || '2026';
+
+            const byDate = {};
+            const ensureDateRow = (d) => {
+                if (!byDate[d]) {
+                    byDate[d] = { date: d, hours: 0, vel: null, temp: null, fe_ppm: null, al_ppm: null, si_ppm: null, cu_ppm: null, cr_ppm: null, pb_ppm: null, iso6_code: null, iso14_code: null, pq_index: null };
+                }
+                return byDate[d];
+            };
+
+            // 1. Extraer Vibraciones y Temperatura del punto elegido (o máximo global)
+            cachedVibRecords.forEach((rec) => {
+                const d = String(rec.fecha || '');
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+                let bestVib = null;
+                let bestTemp = null;
+                asArray(rec.sections).forEach((sec) => {
+                    const cols = asArray(sec.columns);
+                    const textCols = cols.filter((c) => c.type === 'text' && !/^(área|area|equipo|tag)$/i.test(c.label || ''));
+                    asArray(sec.rows).forEach((row) => {
+                        const idTxt = textCols.map((c) => String(row[c.key] || '').trim()).filter(Boolean).join(' — ');
+                        cols.forEach((col) => {
+                            if (col.type !== 'vib' && col.type !== 'temp') return;
+                            const curKey = `${idTxt}::${col.group || ''}`;
+                            if (ptKey !== '__max__' && curKey !== ptKey) return;
+                            const n = parseHistNum(row[col.key]);
+                            if (n === null) return;
+                            if (col.type === 'vib' && (bestVib === null || n > bestVib)) bestVib = n;
+                            if (col.type === 'temp' && (bestTemp === null || n > bestTemp)) bestTemp = n;
+                        });
+                    });
+                });
+                if (bestVib !== null || bestTemp !== null) {
+                    const rowObj = ensureDateRow(d);
+                    if (bestVib !== null) rowObj.vel = bestVib;
+                    if (bestTemp !== null) rowObj.temp = bestTemp;
+                }
+            });
+
+            // 2. Extraer elementos de Aceite del componente elegido
+            if (oilCompId && cachedOilComps[oilCompId]) {
+                const comp = cachedOilComps[oilCompId];
+                const keyMap = {};
+                asArray(comp.variables).forEach((v) => {
+                    const rk = mapOilVarToRulKey(v);
+                    if (rk) keyMap[v.key] = rk;
+                });
+                asArray(comp.samples).forEach((s) => {
+                    const sf = s && s.fecha ? String(s.fecha) : '';
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(sf)) return;
+                    const rowObj = ensureDateRow(sf);
+                    Object.entries(keyMap).forEach(([vKey, rulKey]) => {
+                        const n = parseHistNum(s.values && s.values[vKey]);
+                        if (n !== null) rowObj[rulKey] = n;
+                    });
+                });
+            }
+
+            let merged = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+            if (win === '2026') {
+                merged = merged.filter((r) => r.date >= '2026-01-01' && r.date <= '2026-12-31');
+            } else if (win === '12m' && merged.length) {
+                const lastD = new Date(`${merged[merged.length - 1].date}T00:00:00`);
+                lastD.setFullYear(lastD.getFullYear() - 1);
+                const cutoff = isoDate(lastD);
+                merged = merged.filter((r) => r.date >= cutoff);
+            } else if (win === 'last10') {
+                merged = merged.slice(-10);
+            }
+
+            if (!merged.length) {
+                showToast('No hay lecturas en el rango seleccionado. Prueba cambiar el rango a "Todo el historial".', 'warning');
+                return;
+            }
+
+            // Calcular horas acumuladas desde la primera lectura
+            const t0 = new Date(`${merged[0].date}T00:00:00`).getTime();
+            merged.forEach((r) => {
+                const t = new Date(`${r.date}T00:00:00`).getTime();
+                r.hours = Math.max(0, Math.round((t - t0) / 3600000));
+            });
+
+            measurements = merged;
+            renderMeasurementsTable();
+            recalculateAll();
+            schedulePersist();
+            showToast(`Cargadas ${merged.length} lecturas reales desde históricos (Vibraciones + Aceite).`, 'success');
+        }
+
         function init() {
             const restored = restoreState();
             updateIsoThresholds(false);
@@ -2211,8 +2540,12 @@ ${oilReportLines}
             recalculateAll();
             if (window.MonconAuth && window.MonconAuth.user) {
                 initCloud();
+                initActivosCatalog();
             } else {
-                document.addEventListener('moncon-auth-ready', initCloud, { once: true });
+                document.addEventListener('moncon-auth-ready', () => {
+                    initCloud();
+                    initActivosCatalog();
+                }, { once: true });
             }
             if (restored) {
                 showToast('Se restauró el borrador local del último análisis.', 'info');
@@ -2249,7 +2582,11 @@ ${oilReportLines}
             recalculateAll,
             saveAnalysisToCloud,
             loadSelectedAnalysis,
-            deleteSelectedAnalysis
+            deleteSelectedAnalysis,
+            fetchEquipmentHistoricos,
+            applyHistoricosToRul,
+            onAssetTagSearch,
+            onAssetTagKeydown
         });
     </script>
 </body>
