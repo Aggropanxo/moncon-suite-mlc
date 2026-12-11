@@ -190,7 +190,7 @@ function formatDisplayDate(ymd) {
 function getVarLimit(v) {
   const excelLim = parseNum(v.limit);
   if (excelLim !== null) {
-    return { warn: Math.round(excelLim * 0.90 * 10) / 10, crit: excelLim, source: 'Excel' };
+    return { warn: Math.round(excelLim * 0.95 * 10) / 10, crit: excelLim, source: 'Excel' };
   }
   const def = DEFAULT_LIMITS[normKey(v.name)];
   if (def) return { ...def, source: 'Ref' };
@@ -649,6 +649,7 @@ function buildTribologyReport(comp, sampleIdx) {
   const isoAlerts = [];
   const ferroAlerts = [];
   const risingTrends = [];
+  const drasticJumps = [];
 
   const filtered = getFilteredSampleIndices(comp);
   const posInWindow = filtered.indexOf(sampleIdx);
@@ -704,6 +705,15 @@ function buildTribologyReport(comp, sampleIdx) {
         risingTrends.push(`${fullName} (${seqVals.join(' → ')})`);
       }
     }
+
+    // Detectar salto brusco aislado de una muestra a otra (posible mala muestra o contaminación externa en planta de fierro)
+    if (!/aditivos/i.test(gNorm) && prev.val !== null) {
+      const isJump = (prev.val > 0 && n >= prev.val * 3 && (n - prev.val) >= 15)
+        || (prev.val === 0 && n >= 25 && !/part/i.test(gNorm));
+      if (isJump && !isSteadyRise) {
+        drasticJumps.push(`${fullName} (${prev.val} → ${n})`);
+      }
+    }
   });
 
   // Diagnóstico equilibrado (no alarmista): Crítico solo si hay metal de desgaste/agua sobre límite o >= 2 variables críticas simultáneas
@@ -711,46 +721,109 @@ function buildTribologyReport(comp, sampleIdx) {
   const fechaTxt = formatDisplayDate(sample.fecha);
   const compTxt = comp.label || activeCompId;
 
-  // Construir Análisis Técnico narrativo (tono técnico y medido)
-  const analysisParts = [];
-  analysisParts.push(`Muestra del ${fechaTxt}${sample.muestraNro ? ` (#${sample.muestraNro})` : ''} correspondiente a ${compTxt}.`);
+  // ==========================================================================
+  // Motor de Correlación Tribológica (estándar ISO 18436-4 / Noria / Mobil Serv)
+  // ==========================================================================
+  const getElState = (re) => {
+    const v = comp.variables.find((x) => re.test(normKey(x.name)));
+    if (!v) return { val: null, prev: null, level: 0, rising: false };
+    const raw = sample.values[v.key];
+    const val = parseNum(raw);
+    const prevObj = findPrevValidValue(comp, sampleIdx, v.key);
+    const ev = evalVariable(v, raw);
+    const rising = val !== null && prevObj.val !== null && val > prevObj.val && ((val - prevObj.val) >= 3 || (prevObj.val > 0 && (val - prevObj.val) / prevObj.val >= 0.35));
+    return { val, prev: prevObj.val, level: ev.level, rising };
+  };
 
-  if (wearAlerts.length || ferroAlerts.length) {
-    const items = [...wearAlerts, ...ferroAlerts].slice(0, 4).join('; ');
-    analysisParts.push(`Se observa incremento en indicadores de desgaste metálico (${items}).`);
-  }
-  if (risingTrends.length) {
-    analysisParts.push(`Tendencia al alza en las últimas muestras: ${risingTrends.slice(0, 3).join('; ')}.`);
-  }
-  if (particleAlerts.length) {
-    analysisParts.push(`Conteo de partículas con valores a monitorear (${particleAlerts.slice(0, 3).join('; ')}).`);
-  }
-  if (isoAlerts.length || contamAlerts.length) {
-    const items = [...contamAlerts, ...isoAlerts].slice(0, 4).join('; ');
-    analysisParts.push(`Limpieza/contaminación por sobre el objetivo (${items}), conveniente de controlar.`);
-  }
-  if (!wearAlerts.length && !ferroAlerts.length && !particleAlerts.length && !isoAlerts.length && !contamAlerts.length) {
-    analysisParts.push('Los parámetros de desgaste, contaminación, partículas y limpieza ISO se mantienen dentro de rangos normales de operación.');
+  const elFe = getElState(/fierro|\(fe\)/i);
+  const elAl = getElState(/aluminio|\(al\)/i);
+  const elSi = getElState(/silicio|\(si\)/i);
+  const elNa = getElState(/sodio|\(na\)/i);
+  const elK = getElState(/potasio|\(k\)/i);
+  const elCu = getElState(/cobre|\(cu\)/i);
+  const elPb = getElState(/plomo|\(pb\)/i);
+  const elSn = getElState(/esta[ñn]o|\(sn\)/i);
+  const elAgua = getElState(/agua/i);
+  const elFerro = getElState(/ferrocheck/i);
+
+  const isHighOrRising = (el) => el.level >= 2 || el.rising;
+  const hasFe = isHighOrRising(elFe);
+  const hasAl = isHighOrRising(elAl) || (elAl.val !== null && elAl.val >= 5 && elAl.rising);
+  const hasSi = isHighOrRising(elSi);
+  const hasNa = isHighOrRising(elNa) || (elNa.val !== null && elNa.val >= 10);
+  const hasK = isHighOrRising(elK) || (elK.val !== null && elK.val >= 10);
+  const hasAgua = elAgua.level >= 2 || (elAgua.val !== null && elAgua.val >= 200);
+  const hasBronze = isHighOrRising(elCu) || isHighOrRising(elPb) || isHighOrRising(elSn);
+  const hasPartOrFerro = particleAlerts.length > 0 || elFerro.level >= 2 || ferroAlerts.length > 0;
+
+  const diagCauses = [];
+  const diagRecs = [];
+
+  // 1. Correlación Tierra / Polvo Ambiental (Fe + Al + Si) vs Silicio aislado (destape / silicona)
+  if (hasSi && (hasAl || hasFe)) {
+    diagCauses.push(`El aumento conjunto de Silicio${hasAl ? ', Aluminio' : ''}${hasFe ? ' y Fierro' : ''} indica probable ingreso de tierra/polvo ambiental al sistema, generando desgaste abrasivo.`);
+    diagRecs.push('Revisar respiraderos, sellos y tapas de inspección, y programar filtración o cambio de aceite.');
+  } else if (hasSi && !hasAl && !hasFe) {
+    diagCauses.push('El aumento aislado de Silicio (sin alza de Aluminio ni Fierro) suele corresponder a restos de silicona/sellante tras un destape o intervención, y no necesariamente a ingreso de tierra.');
+    diagRecs.push('Mantener seguimiento en el próximo muestreo para confirmar que el Silicio se estabilice o baje.');
   }
 
-  // Construir Recomendación accionable y proporcional
-  const recs = [];
-  if (autoState === 'critico') {
-    recs.push('1. Evaluar generación de Aviso SAP A2 y coordinar inspección mecánica programada del componente.');
+  // 2. Correlación Agua / Refrigerante (Na, K, Agua)
+  if (hasAgua || (hasNa && hasK)) {
+    diagCauses.push('La presencia de Agua y/o alza de Sodio y Potasio sugiere contaminación con agua o refrigerante en el lubricante.');
+    diagRecs.push('Revisar sellos, enfriador y drenar agua libre; evaluar cambio de aceite o deshidratación.');
+  } else if (hasNa) {
+    diagCauses.push('El aumento de Sodio indica posible ingreso de humedad o contaminación con agua en el sistema.');
+    diagRecs.push('Verificar estanqueidad, respiraderos y confirmar presencia de humedad en el próximo muestreo.');
+  }
+
+  // 3. Correlación Desgaste Ferroso (solo Fe o Fe + partículas/Ferrocheck)
+  if (hasFe && !hasSi) {
+    if (hasPartOrFerro) {
+      diagCauses.push('El alza de Fierro acompañada de partículas de desgaste/Ferrocheck sugiere desgaste mecánico activo en engranajes o rodamientos.');
+      diagRecs.push('Evaluar cambio de aceite o filtración, cruzar con vibraciones/temperatura y revisar tapón magnético en la próxima mantención.');
+    } else {
+      diagCauses.push('El aumento aislado de Fierro sugiere un inicio de desgaste mecánico en componentes ferrosos (engranajes o rodamientos).');
+      diagRecs.push('Mantener seguimiento en el próximo muestreo y complementar con mediciones de vibración y temperatura.');
+    }
+  }
+
+  // 4. Correlación Bronce / Cojinetes (Cu, Pb, Sn)
+  if (hasBronze) {
+    diagCauses.push('El alza de Cobre/Plomo/Estaño apunta a desgaste en elementos de bronce o metales blandos (jaulas, bujes o coronas).');
+    diagRecs.push('Revisar temperatura de operación y confirmar evolución en el próximo muestreo.');
+  }
+
+  // 5. Limpieza ISO sin metales altos
+  if (isoAlerts.length && !hasFe && !hasSi && !hasBronze) {
+    diagCauses.push('El código de limpieza ISO 4406 está fuera de objetivo, aunque todavía sin reflejarse en un desgaste metálico alto.');
+    diagRecs.push('Programar filtración / diálisis del aceite para recuperar la limpieza y evitar desgaste futuro.');
+  }
+
+  // 6. Salto drástico de una muestra a otra (posible mala muestra o contaminación externa)
+  if (drasticJumps.length) {
+    diagCauses.push(`Se detectó un salto brusco en ${drasticJumps.slice(0, 3).join(', ')} respecto a la muestra anterior, lo que podría deberse a una mala toma de muestra o contaminación externa propia del entorno de planta de fierro.`);
+    diagRecs.unshift('Se recomienda tomar una contramuestra antes de intervenir el equipo para confirmar si la variación es real o corresponde a contaminación externa en el muestreo.');
+  }
+
+  let analysisText = '';
+  let recommendationText = '';
+
+  if (diagCauses.length) {
+    analysisText = `Muestra del ${fechaTxt}: ${diagCauses.join(' ')}${risingTrends.length ? ` (Tendencia al alza: ${risingTrends.slice(0, 2).join('; ')}).` : ''}`;
+    recommendationText = Array.from(new Set(diagRecs)).join(' ');
+    if (autoState === 'critico' && !/cambio de aceite/i.test(recommendationText)) {
+      recommendationText += ' Por superar parámetros establecidos, evaluar cambio de aceite y generar aviso SAP.';
+    }
+  } else if (autoState === 'critico') {
+    analysisText = `En la muestra del ${fechaTxt} hay valores por sobre sus parámetros establecidos.`;
+    recommendationText = 'Se recomienda realizar cambio de aceite o filtración y revisar el componente en la próxima mantención programada.';
   } else if (autoState === 'alerta') {
-    recs.push('1. Mantener en seguimiento (evaluar Aviso SAP A1) y confirmar evolución en el próximo muestreo.');
+    analysisText = `En la muestra del ${fechaTxt} aumentaron algunos valores, pero el equipo aún se mantiene en un rango aceptable de operación.`;
+    recommendationText = 'Mantener seguimiento en el próximo muestreo para verificar si los valores se estabilizan.';
   } else {
-    recs.push('1. Continuar con el programa habitual de monitoreo tribológico.');
-  }
-
-  if (isoAlerts.length || contamAlerts.length) {
-    recs.push('2. Programar filtración / diálisis del lubricante y revisar respiraderos y sellos en próxima oportunidad.');
-  }
-  if (wearAlerts.length || ferroAlerts.length || particleAlerts.length) {
-    recs.push(`${recs.length + 1}. Cruzar con mediciones de vibraciones/temperatura y revisar tapón magnético o filtros en mantención programada.`);
-  }
-  if (autoState === 'normal' && recs.length === 1) {
-    recs.push('2. Verificar nivel de lubricante y estado de respiraderos en inspección de rutina.');
+    analysisText = `En la muestra del ${fechaTxt} todos los valores del análisis de aceite se mantienen estables y dentro de parámetros normales.`;
+    recommendationText = 'Continuar con el programa normal de muestreo; no se requieren acciones adicionales.';
   }
 
   return {
@@ -758,8 +831,8 @@ function buildTribologyReport(comp, sampleIdx) {
     critCount,
     warnCount,
     findings,
-    analysisText: analysisParts.join(' '),
-    recommendationText: recs.join('\n')
+    analysisText,
+    recommendationText
   };
 }
 
@@ -1821,7 +1894,18 @@ async function exportOilPdf() {
         if (!MH_RE.test(mh) || !comps || typeof comps !== 'object') return;
         Object.entries(comps).forEach(([compId, comp]) => {
           if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
-          const lastIdx = comp.samples.length - 1;
+          // Tomar la muestra más reciente y filtrar solo componentes con muestras 2026
+          let lastIdx = -1;
+          let maxDate = '';
+          comp.samples.forEach((s, i) => {
+            const f = s && s.fecha ? String(s.fecha) : '';
+            if (/^\d{4}-\d{2}-\d{2}$/.test(f) && f >= maxDate) {
+              maxDate = f;
+              lastIdx = i;
+            }
+          });
+          if (lastIdx < 0 || maxDate < '2026-01-01') return;
+
           const sample = comp.samples[lastIdx];
           const rep = buildTribologyReport(comp, lastIdx);
           const mode = sample.diagOverride || 'auto';
@@ -1829,11 +1913,11 @@ async function exportOilPdf() {
           const stateLabel = state === 'critico' ? 'CRÍTICO · A2' : state === 'alerta' ? 'SEGUIMIENTO · A1' : 'NORMAL';
           const isToday = isSameLocalDay(comp.updatedAt);
           const uid = `${mh}::${compId}`;
-          batchItems.push({ uid, mh, compId, comp, sample, lastIdx, rep, state, stateLabel, isToday, updatedAt: comp.updatedAt || 0 });
+          batchItems.push({ uid, mh, compId, comp, sample, lastIdx, rep, state, stateLabel, isToday, maxDate, updatedAt: comp.updatedAt || 0 });
         });
       });
 
-      batchItems.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      batchItems.sort((a, b) => (b.maxDate || '').localeCompare(a.maxDate || '') || ((b.updatedAt || 0) - (a.updatedAt || 0)));
       // Pre-seleccionar los subidos hoy; si no hay de hoy, el equipo actual
       const todayItems = batchItems.filter((x) => x.isToday);
       if (todayItems.length) {
@@ -2073,7 +2157,18 @@ async function exportOilPdf() {
       if (!MH_RE.test(mh) || !comps || typeof comps !== 'object') return;
       Object.entries(comps).forEach(([compId, comp]) => {
         if (!comp || !Array.isArray(comp.samples) || !comp.samples.length) return;
-        const lastIdx = comp.samples.length - 1;
+        // Tomar la muestra con fecha más reciente y excluir componentes sin muestras 2026
+        let lastIdx = -1;
+        let maxDate = '';
+        comp.samples.forEach((s, i) => {
+          const f = s && s.fecha ? String(s.fecha) : '';
+          if (/^\d{4}-\d{2}-\d{2}$/.test(f) && f >= maxDate) {
+            maxDate = f;
+            lastIdx = i;
+          }
+        });
+        if (lastIdx < 0 || maxDate < '2026-01-01') return;
+
         const sample = comp.samples[lastIdx];
         const rep = buildTribologyReport(comp, lastIdx);
         const mode = sample.diagOverride || 'auto';
@@ -2088,6 +2183,7 @@ async function exportOilPdf() {
           sample,
           state,
           priority,
+          maxDate,
           isToday: isSameLocalDay(comp.updatedAt),
           updatedAt: comp.updatedAt || 0,
           fe: findVal(comp, sample, /fierro|\(fe\)/i),
@@ -2097,7 +2193,7 @@ async function exportOilPdf() {
       });
     });
 
-    list.sort((a, b) => (b.priority - a.priority) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+    list.sort((a, b) => (b.priority - a.priority) || (b.maxDate || '').localeCompare(a.maxDate || ''));
     histBoardItems = list;
     renderHistoryBoard();
   });
