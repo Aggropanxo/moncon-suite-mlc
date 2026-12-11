@@ -10,6 +10,7 @@
 import { db, ref, onValue, set, update, push, get, remove } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const PATH_ACTIVOS = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.activosCriticos) || 'activos_criticos';
 const PATH_HISTORIAL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.historialInformes) || 'historial_informes';
@@ -1213,7 +1214,9 @@ function tokenSimilarityScore(a, b) {
 
 async function handleDynamoxExcelImport(file) {
   if (!file) return;
-  if (typeof window.XLSX === 'undefined') {
+  try {
+    await ensureXLSX();
+  } catch {
     notify('La librería SheetJS (XLSX) no está cargada.', 'error');
     return;
   }

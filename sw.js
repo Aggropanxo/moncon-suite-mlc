@@ -16,7 +16,7 @@ const APP_SHELL_URLS = [
   './js/firebase-config.js',
   './js/config-planta.js?v=2026-12-09l',
   './js/auth.js?v=2026-12-09o',
-  './js/ui.js?v=2026-12-09g',
+  './js/ui.js?v=2026-12-10i',
   './js/audit.js?v=2026-04-06a',
   './js/terreno-db.js?v=2026-12-09a',
   './js/terreno-media.js?v=2026-12-09a',

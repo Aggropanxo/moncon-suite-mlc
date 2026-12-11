@@ -127,6 +127,21 @@ body {
   font-family: var(--mp-font-sans);
 }
 
+/* Aparición suave al cambiar de módulo.
+   Cada página oculta su contenido con html.auth-pending hasta que Firebase Auth
+   valida la sesión (js/auth.js quita la clase). La opacidad parte en 0 solo
+   mientras el contenido está oculto y sube a 1 al mostrarse, así el cambio de
+   módulo entra con un fundido en lugar de aparecer de golpe.
+   Se aplica únicamente a los hijos de <body> distintos de #authGate, nunca a
+   <body> completo: la pantalla de inicio de sesión vive dentro de #authGate
+   mientras auth-pending sigue activo y debe permanecer visible. */
+html.auth-pending body > *:not(#authGate) { opacity: 0; }
+html:not(.auth-pending) body > *:not(#authGate) { opacity: 1; transition: opacity 220ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.auth-pending) body > *:not(#authGate) { transition: none; }
+}
+
 /* Foco visible usando el color de información del tema activo. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--status-info);

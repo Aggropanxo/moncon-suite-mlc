@@ -6,6 +6,7 @@
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_TAG = COL.medicionesTag || 'moncon_mediciones_tag_v1';
@@ -1082,7 +1083,9 @@ async function handleCsvImport(e) {
   const allBlocks = [];
   try {
     if (/\.(xlsx|xls)$/i.test(file.name)) {
-      if (typeof window.XLSX === 'undefined') {
+      try {
+        await ensureXLSX();
+      } catch {
         notify('Librería Excel (SheetJS) aún no cargó. Verifica tu conexión y recarga.', 'error');
         return;
       }

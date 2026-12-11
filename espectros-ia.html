@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Diagnóstico Espectral IA — FFT &amp; Vibraciones | Mina Los Colorados</title>
@@ -8,21 +9,9 @@
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="./js/tailwind-config.js?v=2026-12-10i"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            slate: { 850: '#151e32', 900: '#0f172a', 950: '#090d16' },
-            amber: { 450: '#f59e0b' }
-          }
-        }
-      }
-    };
-  </script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
     body {
@@ -68,7 +57,7 @@
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -80,7 +69,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-10i"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>

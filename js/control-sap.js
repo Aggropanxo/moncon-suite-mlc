@@ -10,6 +10,7 @@
 import { db, ref, onValue, update, remove } from './firebase-config.js';
 import { CONFIG_PLANTA, normalizarAreaPlanta } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.controlSap;
 const CICLOS_RECORDS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.ciclosRecords) || 'moncon_ciclos_records_v3';
@@ -839,7 +840,9 @@ async function handleExcelFile(file) {
     toast('Tu perfil es de solo lectura. No puedes importar reportes SAP.', 'warning');
     return;
   }
-  if (!window.XLSX) {
+  try {
+    await ensureXLSX();
+  } catch {
     toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
     return;
   }
@@ -993,8 +996,10 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
   }
 }
 
-function downloadSampleSapExcel() {
-  if (!window.XLSX) {
+async function downloadSampleSapExcel() {
+  try {
+    await ensureXLSX();
+  } catch {
     toast('SheetJS no está disponible para generar el Excel de ejemplo.', 'error');
     return;
   }

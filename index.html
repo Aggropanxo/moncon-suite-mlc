@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Suite Operativa MONCON | Mina Los Colorados</title>
@@ -80,7 +81,7 @@
       border-color: rgba(248, 113, 113, 0.68);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
 
   <!-- Guard de sesión: el contenido se muestra cuando Firebase Auth resuelve -->
   <style>
@@ -92,7 +93,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-10i"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07g"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -923,6 +924,19 @@
     // Renderizado reactivo de las 8 tarjetas KPI Ejecutivas
     // -------------------------------------------------------------------------
 
+    const pendingKpiRenders = new Set();
+    let kpiRenderFrame = 0;
+    function scheduleKpiRender(...renderers) {
+      renderers.forEach((fn) => pendingKpiRenders.add(fn));
+      if (kpiRenderFrame) return;
+      kpiRenderFrame = requestAnimationFrame(() => {
+        kpiRenderFrame = 0;
+        const run = Array.from(pendingKpiRenders);
+        pendingKpiRenders.clear();
+        run.forEach((fn) => fn());
+      });
+    }
+
     function renderPlantHealthKpis() {
       // 1. Críticos Activos (activos_criticos cruzado con componentes, historial_informes y hallazgos)
       const activosEntries = Object.entries(state.activosRaw || {})
@@ -1178,20 +1192,19 @@
       onValue(ref(db, nodeActivos), (snap) => {
         markOk(nodeActivos);
         state.activosRaw = snap.val() || {};
-        renderPlantHealthKpis();
+        scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeActivos, err));
 
       onValue(ref(db, nodeHistorial), (snap) => {
         markOk(nodeHistorial);
         state.historialRaw = snap.val() || {};
-        renderPlantHealthKpis();
-        renderSapAndOmKpis();
+        scheduleKpiRender(renderPlantHealthKpis, renderSapAndOmKpis);
       }, (err) => markError(nodeHistorial, err));
 
       onValue(ref(db, nodeHallazgos), (snap) => {
         markOk(nodeHallazgos);
         state.hallazgosRaw = snap.val() || {};
-        renderPlantHealthKpis();
+        scheduleKpiRender(renderPlantHealthKpis);
         try {
           const allH = Object.values(state.hallazgosRaw || {}).filter((h) => h && typeof h === 'object');
           const totalH = allH.length;
@@ -1236,26 +1249,25 @@
         } catch (e) {}
         const val = snap.val();
         state.ciclosRecordsRaw = val ? (Array.isArray(val) ? val : Object.values(val)) : [];
-        renderPlantHealthKpis();
+        scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeCiclosRec, err));
 
       onValue(ref(db, nodeCiclosCfg), (snap) => {
         markOk(nodeCiclosCfg);
         state.ciclosConfigRaw = snap.val() || {};
-        renderPlantHealthKpis();
+        scheduleKpiRender(renderPlantHealthKpis);
       }, (err) => markError(nodeCiclosCfg, err));
 
       onValue(ref(db, nodeDynamox), (snap) => {
         markOk(nodeDynamox);
         state.dynamoxRaw = snap.val() || {};
-        renderDynamoxKpi();
-        renderPlantHealthKpis();
+        scheduleKpiRender(renderDynamoxKpi, renderPlantHealthKpis);
       }, (err) => markError(nodeDynamox, err));
 
       onValue(ref(db, nodeControlSap), (snap) => {
         markOk(nodeControlSap);
         state.sapRaw = snap.val() || {};
-        renderSapAndOmKpis();
+        scheduleKpiRender(renderSapAndOmKpis);
       }, (err) => markError(nodeControlSap, err));
 
       if (window.MonconAuth && window.MonconAuth.role === 'administrador') {

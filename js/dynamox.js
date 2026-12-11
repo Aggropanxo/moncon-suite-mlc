@@ -11,6 +11,7 @@
 import { db, ref, onValue, update, remove } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COLLECTION_PATH = CONFIG_PLANTA.firebase.colecciones.sensoresDynamox;
 const HALLAZGOS_PATH = (CONFIG_PLANTA.firebase.colecciones && CONFIG_PLANTA.firebase.colecciones.hallazgos) || 'moncon_hallazgos_v4';
@@ -683,6 +684,7 @@ function parseTableObjectsFromMatrix(matrix) {
 }
 
 async function readFileAsMatrix(file) {
+  await ensureXLSX();
   const buffer = await file.arrayBuffer();
   const workbook = window.XLSX.read(buffer, { type: 'array', raw: true });
   const firstSheetName = workbook.SheetNames[0];
@@ -1061,7 +1063,9 @@ async function handleSelectedFiles(fileList) {
     toast('Tu perfil es de solo lectura. No puedes importar reportes.', 'warning');
     return;
   }
-  if (!window.XLSX) {
+  try {
+    await ensureXLSX();
+  } catch {
     toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
     return;
   }
@@ -1106,7 +1110,9 @@ async function handleExcelFile(file) {
     toast('Tu perfil es de solo lectura. No puedes importar reportes.', 'warning');
     return;
   }
-  if (!window.XLSX) {
+  try {
+    await ensureXLSX();
+  } catch {
     toast('La librería SheetJS (XLSX) no se cargó. Revisa tu conexión a Internet.', 'error');
     return;
   }
@@ -1294,8 +1300,10 @@ async function commitExcelUpsert(rows, fileName, skipped = 0, isAutomatic = fals
   }
 }
 
-function downloadSampleDynamoxExcel() {
-  if (!window.XLSX) {
+async function downloadSampleDynamoxExcel() {
+  try {
+    await ensureXLSX();
+  } catch {
     toast('SheetJS no está disponible para generar el archivo de ejemplo.', 'error');
     return;
   }

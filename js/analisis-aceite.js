@@ -7,6 +7,7 @@
 
 import { db, ref, onValue, set, get } from './firebase-config.js';
 import { CONFIG_PLANTA } from './config-planta.js?v=2026-12-09l';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COL = CONFIG_PLANTA.firebase.colecciones;
 const NODE_OIL = COL.analisisAceite || 'moncon_analisis_aceite_v1';
@@ -736,7 +737,9 @@ async function handleExcelImport(e) {
   e.target.value = '';
   if (!file) return;
 
-  if (typeof window.XLSX === 'undefined') {
+  try {
+    await ensureXLSX();
+  } catch {
     notify('Librería Excel (SheetJS) aún no cargó. Recarga la página.', 'error');
     return;
   }

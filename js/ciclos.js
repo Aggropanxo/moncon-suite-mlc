@@ -32,6 +32,7 @@ import {
   esMotivoDetencion
 } from './ciclos-sync.js?v=2026-12-06g';
 import { generateCorporatePdf } from './pdf-report.js?v=2026-12-06n';
+import { ensureXLSX } from './vendor-loader.js?v=2026-12-10g';
 
 const COL = (CONFIG_PLANTA.firebase && CONFIG_PLANTA.firebase.colecciones) || {};
 const NODE_RECORDS = PATH_CICLOS_RECORDS;
@@ -525,6 +526,15 @@ function setSyncBadgeState(state, detail = '') {
   }
 }
 
+let renderAllFrame = 0;
+function scheduleRenderAll() {
+  if (renderAllFrame) return;
+  renderAllFrame = requestAnimationFrame(() => {
+    renderAllFrame = 0;
+    renderAll();
+  });
+}
+
 function initFirebaseSync() {
   if (firebaseSyncStarted) return;
   firebaseSyncStarted = true;
@@ -548,7 +558,7 @@ function initFirebaseSync() {
     }
     populateFilterDropdowns();
     applyInitialUrlFilters();
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.warn('Error leyendo activos_criticos en ciclos:', error);
   });
@@ -567,7 +577,7 @@ function initFirebaseSync() {
     setSyncBadgeState('ok');
     populateFilterDropdowns();
     applyInitialUrlFilters();
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.error('Error sincronizando ciclos:', error);
     setSyncBadgeState('error', 'Error sincronizando ciclos');
@@ -585,7 +595,7 @@ function initFirebaseSync() {
       }
     });
     populateFilterDropdowns();
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.error('Error sincronizando configuración de ciclos:', error);
   });
@@ -593,7 +603,7 @@ function initFirebaseSync() {
   // Escucha en vivo de Informes OM para reflejar mediciones de terreno al instante
   onValue(ref(db, NODE_HISTORIAL_OM), (snapshot) => {
     historialInformesMap = snapshot.val() || {};
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.warn('Lectura opcional de historial_informes no disponible:', error);
   });
@@ -602,7 +612,7 @@ function initFirebaseSync() {
   onValue(ref(db, NODE_DYNAMOX), (snapshot) => {
     dynamoxSensorsMap = snapshot.val() || {};
     populateFilterDropdowns();
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.warn('Lectura opcional de sensores Dynamox no disponible:', error);
   });
@@ -610,7 +620,7 @@ function initFirebaseSync() {
   // Escucha en vivo de Control SAP para enriquecer trazabilidad de órdenes OM/PMS
   onValue(ref(db, NODE_CONTROL_SAP), (snapshot) => {
     controlSapMap = snapshot.val() || {};
-    renderAll();
+    scheduleRenderAll();
   }, (error) => {
     console.warn('Lectura opcional de Control SAP no disponible:', error);
   });
@@ -1236,9 +1246,10 @@ function handleExcelUpload(event) {
   }
 
   const reader = new FileReader();
-  reader.onload = function (e) {
+  reader.onload = async function (e) {
     try {
       const data = new Uint8Array(e.target.result);
+      await ensureXLSX();
       const workbook = window.XLSX.read(data, { type: 'array', cellDates: true });
 
       const critSet = new Set();

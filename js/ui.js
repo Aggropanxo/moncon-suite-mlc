@@ -89,6 +89,41 @@ function injectStyles() {
     .moncon-nav-actions, #themeToggleSlot { display: flex !important; align-items: center !important; gap: 0.35rem !important; }
     #themeToggle { display: inline-flex !important; align-items: center !important; gap: 0.4rem !important; padding: 0.3rem 0.75rem !important; border-radius: 9999px !important; border: 1px solid rgba(255, 255, 255, 0.18) !important; background: rgba(255, 255, 255, 0.10) !important; color: #F8FAFC !important; font-size: 0.6875rem !important; font-weight: 600 !important; cursor: pointer !important; transition: all 0.15s ease !important; white-space: nowrap !important; }
     #themeToggle:hover { background: rgba(255, 255, 255, 0.20) !important; border-color: rgba(255, 255, 255, 0.35) !important; color: #FFFFFF !important; }
+
+    /* Avisos (toast) y confirmación en Modo Sala de Control: siguen los tokens del tema.
+       Solo aplican con data-theme="dark"; el Modo Terreno conserva su estilo original. */
+    html[data-theme="dark"] [data-ui-toast] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.65); }
+    html[data-theme="dark"] [data-ui-toast] p { color: var(--mp-text); }
+    html[data-theme="dark"] [data-ui-toast] p.uppercase { color: var(--mp-text-muted); }
+    html[data-theme="dark"] [data-ui-toast] > button { color: var(--mp-text-muted); }
+    html[data-theme="dark"] [data-ui-toast] > button:hover { color: var(--mp-text); background-color: var(--mp-surface-2); }
+    html[data-theme="dark"] [data-ui-toast-tone="success"] .bg-emerald-500 { background-color: var(--status-ok); }
+    html[data-theme="dark"] [data-ui-toast-tone="info"] .bg-blue-600 { background-color: var(--status-info); }
+    html[data-theme="dark"] [data-ui-toast-tone="warning"] .bg-amber-500 { background-color: var(--status-warn); }
+    html[data-theme="dark"] [data-ui-toast-tone="error"] .bg-rose-500 { background-color: var(--status-crit); }
+    html[data-theme="dark"] [data-ui-toast-tone="success"] .bg-emerald-50 { background-color: var(--status-ok-bg); border-color: var(--status-ok-border); }
+    html[data-theme="dark"] [data-ui-toast-tone="success"] .text-emerald-600 { color: var(--status-ok); }
+    html[data-theme="dark"] [data-ui-toast-tone="info"] .bg-blue-50 { background-color: var(--status-info-bg); border-color: var(--status-info-border); }
+    html[data-theme="dark"] [data-ui-toast-tone="info"] .text-blue-700 { color: var(--status-info); }
+    html[data-theme="dark"] [data-ui-toast-tone="warning"] .bg-amber-50 { background-color: var(--status-warn-bg); border-color: var(--status-warn-border); }
+    html[data-theme="dark"] [data-ui-toast-tone="warning"] .text-amber-700 { color: var(--status-warn); }
+    html[data-theme="dark"] [data-ui-toast-tone="error"] .bg-rose-50 { background-color: var(--status-crit-bg); border-color: var(--status-crit-border); }
+    html[data-theme="dark"] [data-ui-toast-tone="error"] .text-rose-600 { color: var(--status-crit); }
+    html[data-theme="dark"] [data-ui-dialog] { background-color: var(--mp-surface); border-color: var(--mp-border); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.85); }
+    html[data-theme="dark"] [data-ui-dialog] h2 { color: var(--mp-text); }
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-message] { color: var(--mp-text-muted); }
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel] { background-color: var(--mp-surface); border-color: var(--mp-border); color: var(--mp-text-muted); }
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-cancel]:hover { background-color: var(--mp-surface-2); color: var(--mp-text); }
+    html[data-theme="dark"] [data-ui-dialog] .border-t-blue-600 { border-top-color: var(--status-info); }
+    html[data-theme="dark"] [data-ui-dialog] .border-t-rose-500 { border-top-color: var(--status-crit); }
+    html[data-theme="dark"] [data-ui-dialog] .text-blue-700 { color: var(--status-info); }
+    html[data-theme="dark"] [data-ui-dialog] .text-rose-600 { color: var(--status-crit); }
+    html[data-theme="dark"] [data-ui-dialog] .bg-blue-50 { background-color: var(--status-info-bg); border-color: var(--status-info-border); }
+    html[data-theme="dark"] [data-ui-dialog] .bg-rose-50 { background-color: var(--status-crit-bg); border-color: var(--status-crit-border); }
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-blue-600,
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-blue-600:hover { background-color: var(--status-info); color: #FFFFFF; }
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-rose-600,
+    html[data-theme="dark"] [data-ui-dialog] [data-ui-confirm].bg-rose-600:hover { background-color: var(--status-crit); color: #FFFFFF; }
   `;
   document.head.appendChild(style);
 }
@@ -125,6 +160,7 @@ function toast(message, options = {}) {
 
   const el = document.createElement('div');
   el.dataset.uiToast = '1';
+  el.dataset.uiToastTone = type;
   el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.className = 'pointer-events-auto relative overflow-hidden rounded-xl bg-white border border-slate-200 shadow-[0_18px_40px_-18px_rgba(15,23,42,0.35)] pl-4 pr-3 py-3 flex items-start gap-3 ui-toast-in';
 
@@ -183,6 +219,7 @@ function confirmDialog(options = {}) {
 
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
+    overlay.dataset.uiDialog = '1';
     overlay.className = 'fixed inset-0 z-[10001] bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-4 ui-fade-in';
     overlay.innerHTML = `
       <div role="dialog" aria-modal="true" aria-labelledby="uiDialogTitle" class="w-full max-w-md rounded-2xl bg-white border border-slate-200 border-t-4 ${accent} shadow-[0_30px_80px_-20px_rgba(2,6,23,0.55)] p-6 ui-pop-in">
@@ -625,6 +662,7 @@ function cleanupPresence() {
   if (sweepTimer) { clearInterval(sweepTimer); sweepTimer = null; }
   if (typeof presenceUnsubTree === 'function') { presenceUnsubTree(); presenceUnsubTree = null; }
   if (typeof presenceUnsubConn === 'function') { presenceUnsubConn(); presenceUnsubConn = null; }
+  document.removeEventListener('visibilitychange', onPresenceVisibilityChange);
 
   if (presenceSessionRef) {
     try { remove(presenceSessionRef); } catch (e) {}
@@ -684,12 +722,14 @@ function tryStartPresence() {
     renderPresenceUI();
   }, SWEEP_MS);
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      publishPresence();
-      renderPresenceUI();
-    }
-  });
+  document.addEventListener('visibilitychange', onPresenceVisibilityChange);
+}
+
+function onPresenceVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    publishPresence();
+    renderPresenceUI();
+  }
 }
 
 function syncRemoteClockTracker(tree) {
@@ -791,13 +831,19 @@ function aggregateUsersForHeader(activeSessions) {
   return users;
 }
 
+function setHtmlIfChanged(el, html) {
+  if (el.dataset.presenceSig === html) return;
+  el.dataset.presenceSig = html;
+  el.innerHTML = html;
+}
+
 function renderPresenceAvatars(activeSessions) {
   const slot = document.getElementById('monconPresenceSlot');
   if (!slot) return;
 
   const users = aggregateUsersForHeader(activeSessions);
   if (!users.length) {
-    slot.innerHTML = '';
+    setHtmlIfChanged(slot, '');
     return;
   }
 
@@ -832,12 +878,13 @@ function renderPresenceAvatars(activeSessions) {
     ? `<span class="moncon-presence-avatar" style="background:#334155 !important;" title="${overflow} usuario(s) adicional(es) conectado(s)">+${overflow}</span>`
     : '';
 
-  slot.innerHTML = `
+  const pillHtml = `
     <div class="moncon-presence-pill" role="group" aria-label="Usuarios conectados en tiempo real">
       <div class="moncon-presence-list">${avatarsHtml}${overflowHtml}</div>
       <span class="moncon-presence-count">${users.length} en línea</span>
     </div>
   `;
+  setHtmlIfChanged(slot, pillHtml);
 }
 
 function formatNamesList(names) {
@@ -890,7 +937,7 @@ function renderConcurrencyBanner(activeSessions) {
     </span>
   `).join('');
 
-  wrap.innerHTML = `
+  const bannerHtml = `
     <div class="moncon-concurrency-banner">
       <div>
         ⚠️ <strong>${escapeText(names)}</strong> también ${verb} trabajando en este módulo ahora mismo. Coordina antes de guardar o importar datos masivos para evitar sobrescribir cambios.
@@ -898,6 +945,7 @@ function renderConcurrencyBanner(activeSessions) {
       ${editingChips ? `<div class="flex flex-wrap items-center gap-1.5">${editingChips}</div>` : ''}
     </div>
   `;
+  setHtmlIfChanged(wrap, bannerHtml);
 }
 
 function renderPresenceUI() {
@@ -1070,6 +1118,9 @@ window.MonconUI = {
     }
 
     const shown = Math.min(limit, total);
+    const pagerSig = `${shown}/${total}`;
+    if (bar.dataset.pagerSig === pagerSig) return;
+    bar.dataset.pagerSig = pagerSig;
     bar.innerHTML = `
       <span class="text-slate-400">Mostrando ${shown} de ${total}</span>
       <button type="button" data-pager-more class="px-3 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 font-semibold">Mostrar ${PAGE_SIZE} más</button>
@@ -1094,15 +1145,34 @@ window.MonconUI = {
     scanTimer = setTimeout(scanTables, 180);
   }
 
+  const TABLE_TAGS = /^(TABLE|THEAD|TBODY|TR)$/;
+
+  function hasTableNode(nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      if (node.nodeType !== 1) continue;
+      if (TABLE_TAGS.test(node.tagName) || node.querySelector('table, tr')) return true;
+    }
+    return false;
+  }
+
+  function onTableMutations(mutations) {
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      if (m.target.nodeType === 1 && TABLE_TAGS.test(m.target.tagName)) return scheduleScan();
+      if (hasTableNode(m.addedNodes) || hasTableNode(m.removedNodes)) return scheduleScan();
+    }
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       scanTables();
-      const obs = new MutationObserver(scheduleScan);
+      const obs = new MutationObserver(onTableMutations);
       obs.observe(document.body, { childList: true, subtree: true });
     });
   } else {
     scanTables();
-    const obs = new MutationObserver(scheduleScan);
+    const obs = new MutationObserver(onTableMutations);
     obs.observe(document.body, { childList: true, subtree: true });
   }
 })();

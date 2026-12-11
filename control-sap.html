@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Control Gestión SAP (PMS & KPI) | Mina Los Colorados</title>
@@ -8,23 +9,10 @@
   <script>(function(){try{var p=new URLSearchParams(location.search).get('tv');var s=localStorage.getItem('moncon_tv');if(p==='1'||(p===null&&s==='1'))document.documentElement.classList.add('tv-mode');}catch(e){}})();</script>
   <script>(function(){try{var t=localStorage.getItem('moncon_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+  <script src="./js/tailwind-config.js?v=2026-12-10i"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" integrity="sha384-JUh163oCRItcbPme8pYnROHQMC6fNKTBWtRG3I3I0erJkzNgL7uxKlNwcrcFKeqF" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            slate: { 850: '#151e32', 900: '#0f172a', 950: '#090d16' },
-            amber: { 450: '#f59e0b' }
-          }
-        }
-      }
-    };
-  </script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
     body {
@@ -74,7 +62,7 @@
       transform: scale(1.005);
     }
   </style>
-  <link rel="stylesheet" href="./css/theme.css?v=2026-12-09g" />
+  <link rel="stylesheet" href="./css/theme.css?v=2026-12-10c" />
 
   <!-- Guard de sesión: oculta el contenido hasta validar el login -->
   <style>
@@ -86,7 +74,7 @@
     })();
   </script>
   <script type="module" src="./js/auth.js?v=2026-12-09o"></script>
-  <script type="module" src="./js/ui.js?v=2026-12-09g"></script>
+  <script type="module" src="./js/ui.js?v=2026-12-10i"></script>
   <script type="module" src="./js/tv.js?v=2026-12-07f"></script>
   <script type="module" src="./js/audit.js?v=2026-12-06l"></script>
 </head>
@@ -127,7 +115,7 @@
           <span>Reporte WhatsApp</span>
         </button>
 
-        <button id="btnExportPdfConsolidado" type="button" class="bg-indigo-600/90 hover:bg-indigo-500 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-2 border border-indigo-400/40" title="Exportar Informe PDF Consolidado (KPIs, Gráficos, Resumen por Área, Emergentes y Detalle Operativo al día)">
+        <button id="btnExportPdfConsolidado" type="button" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-lg transition flex items-center gap-2 shadow-lg shadow-emerald-950/40" title="Exportar Informe PDF Consolidado (KPIs, Gráficos, Resumen por Área, Emergentes y Detalle Operativo al día)">
           <i class="fa-regular fa-file-pdf"></i>
           <span>Informe PDF Consolidado</span>
         </button>
@@ -765,6 +753,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/control-sap.js?v=2026-12-10a"></script>
+  <script type="module" src="./js/control-sap.js?v=2026-12-10d"></script>
 </body>
 </html>
